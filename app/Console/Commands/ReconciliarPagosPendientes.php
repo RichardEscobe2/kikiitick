@@ -71,7 +71,7 @@ class ReconciliarPagosPendientes extends Command
             $seConfirmoAhora = $this->compraService->confirmarPagoAprobado($venta);
 
             if ($seConfirmoAhora) {
-                $venta->refresh()->load(['usuario', 'accesos', 'detalles.boletoEvento.zonaTeatro', 'detalles.boletoEvento.evento.teatro']);
+                $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
 
                 if ($venta->usuario?->correo) {
                     Mail::to($venta->usuario->correo)->queue(new ConfirmacionCompraMail($venta));

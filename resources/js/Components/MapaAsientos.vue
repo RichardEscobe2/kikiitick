@@ -1,0 +1,182 @@
+<template>
+  <div class="card overflow-hidden">
+    <!-- Barra de herramientas -->
+    <div class="px-5 py-3.5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3 bg-gray-50/70">
+      <div>
+        <h2 class="text-sm font-bold text-gray-900">{{ titulo }}</h2>
+        <p class="text-[11px] text-gray-500">{{ subtitulo }}</p>
+      </div>
+      <div class="flex items-center gap-1.5 bg-white rounded-xl p-1 border border-gray-200" role="group" aria-label="Zoom del plano">
+        <button type="button" @click="zoomOut" aria-label="Alejar" class="w-8 h-8 rounded-lg text-gray-600 font-black hover:bg-gray-100 cursor-pointer">−</button>
+        <span class="text-[11px] font-bold text-gray-600 w-11 text-center tabular-nums">{{ Math.round(zoomLevel * 100) }}%</span>
+        <button type="button" @click="zoomIn" aria-label="Acercar" class="w-8 h-8 rounded-lg text-gray-600 font-black hover:bg-gray-100 cursor-pointer">+</button>
+        <button type="button" @click="resetZoom" class="ml-1 px-2.5 h-8 rounded-lg text-gray-500 text-[11px] font-bold hover:bg-gray-100 cursor-pointer">Centrar</button>
+      </div>
+    </div>
+
+    <!-- Lienzo con zoom / pan -->
+    <div
+      ref="viewport"
+      class="relative overflow-hidden bg-gray-50/60 select-none touch-none h-[400px] sm:h-[500px]"
+      :class="arrastrando ? 'cursor-grabbing' : 'cursor-grab'"
+      @wheel.prevent="alRueda"
+      @pointerdown="iniciarPan"
+      @pointermove="moverPan"
+      @pointerup="detenerPan"
+      @pointercancel="detenerPan"
+      @pointerleave="detenerPan"
+      @click.capture="bloquearClickTrasArrastre"
+    >
+      <div
+        ref="contenido"
+        class="absolute inset-0 flex items-start justify-center transition-transform origin-top"
+        :class="{ 'duration-200 ease-out': !arrastrando }"
+        :style="{ transform: `translate(${panX}px, ${panY}px) scale(${zoomLevel})` }"
+      >
+        <div class="p-4">
+          <!-- Cuadrícula del plano: el escenario, los pasillos y los espacios vacíos vienen dibujados en el propio plano -->
+          <div v-if="!hayEscenarioEnGrid" class="mb-5 mx-auto w-2/3 max-w-xs py-1.5 text-center text-[10px] font-black tracking-[0.3em] text-amber-900 bg-gradient-to-b from-amber-300 to-amber-200 rounded-b-[2rem] shadow-card">ESCENARIO</div>
+          <div class="space-y-2 flex flex-col items-center">
+            <div v-for="(asientosFila, filaNombre) in filas" :key="filaNombre" class="flex items-center gap-2">
+              <span class="w-6 text-xs font-bold text-gray-400 text-center uppercase shrink-0 font-mono">{{ rotulo(filaNombre) }}</span>
+              <div class="flex items-center gap-1.5">
+                <template v-for="asiento in asientosFila" :key="asiento.id">
+                  <div
+                    v-if="asiento.tipo === 'escenario'"
+                    class="w-8 h-8 shrink-0 rounded-md bg-amber-500 text-gray-950 text-[8px] font-black flex items-center justify-center"
+                    title="Escenario"
+                  >ESC</div>
+                  <div v-else-if="asiento.es_pasillo" class="w-8 h-8 shrink-0" :title="asiento.tipo === 'pasillo' ? 'Pasillo' : ''"></div>
+                  <button
+                    v-else
+                    type="button"
+                    @click="alClicAsiento(asiento)"
+                    :disabled="!puedeSeleccionar(asiento)"
+                    :aria-pressed="estaSeleccionado(asiento.id)"
+                    :aria-label="tituloAsiento(asiento)"
+                    :title="tituloAsiento(asiento)"
+                    :style="colorDisponible(asiento)"
+                    :class="[
+                      'w-8 h-8 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 transition-all',
+                      estaSeleccionado(asiento.id)
+                        ? 'bg-indigo-600 text-white shadow-lg ring-2 ring-white outline outline-2 outline-indigo-600 z-10 scale-110 cursor-pointer'
+                        : asiento.estatus === 'reservado'
+                          ? 'bg-amber-100 text-amber-700 border border-amber-300 cursor-not-allowed'
+                          : asiento.estatus !== 'disponible'
+                            ? 'bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed'
+                            : 'text-white hover:brightness-110 hover:scale-110 hover:shadow-md cursor-pointer',
+                    ]"
+                  >{{ asiento.estatus === 'vendido' ? '✕' : asiento.numero }}</button>
+                </template>
+              </div>
+              <span class="w-6 text-xs font-bold text-gray-400 text-center uppercase shrink-0 font-mono">{{ rotulo(filaNombre) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Leyenda de estados y tarifas -->
+    <div class="px-5 py-4 border-t border-gray-100 bg-white flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-xs">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-gray-600">
+        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-indigo-600"></span> Seleccionado</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-100 border border-amber-300"></span> En reserva</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-gray-200 border border-gray-300 text-[9px] text-gray-400 flex items-center justify-center">✕</span> Ocupado</span>
+        <span v-if="hayEscenarioEnGrid" class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-500"></span> Escenario</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span v-for="z in zonas" :key="z.id" class="inline-flex items-center gap-2 font-medium text-gray-800 bg-gray-50 border border-gray-100 rounded-full pl-2 pr-3 py-1">
+          <span class="w-3 h-3 rounded-full ring-2 ring-white shadow" :style="{ backgroundColor: z.color_bg }"></span>
+          {{ z.nombre_zona }} <span class="font-bold tabular-nums text-gray-900">${{ precio(z.precio_base) }}</span>
+        </span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, nextTick, watch } from 'vue';
+
+const props = defineProps({
+  asientos: { type: Array, required: true },
+  zonas: { type: Array, required: true },       // cada zona trae color_bg
+  seleccionados: { type: Array, default: () => [] }, // ids
+  bloqueado: { type: Boolean, default: false },
+  titulo: { type: String, default: '🪑 Elige tus asientos' },
+  subtitulo: { type: String, default: 'Toca los asientos disponibles. Arrastra para mover el plano.' },
+});
+const emit = defineEmits(['toggle']);
+
+const precio = (v) => (Number(v) || 0).toFixed(2);
+// Las filas sin butacas (p. ej. la del escenario) se rotulan '~N' internamente y no se muestran.
+const rotulo = (nombre) => (String(nombre).startsWith('~') ? '' : nombre);
+
+// ---- Derivados ----
+const filas = computed(() => {
+  const grupos = {};
+  props.asientos.forEach((a) => { (grupos[a.fila] ||= []).push(a); });
+  return grupos;
+});
+const hayEscenarioEnGrid = computed(() => props.asientos.some((a) => a.tipo === 'escenario'));
+
+const idsSel = computed(() => new Set(props.seleccionados.map(String)));
+const estaSeleccionado = (id) => idsSel.value.has(String(id));
+const puedeSeleccionar = (a) =>
+  !props.bloqueado && (a.estatus === 'disponible' || estaSeleccionado(a.id));
+
+const zonaDe = (a) => props.zonas.find((z) => String(z.id) === String(a.zona_evento_id)) || null;
+const tituloAsiento = (a) =>
+  `Fila ${a.fila} · Asiento ${a.numero} · ${zonaDe(a)?.nombre_zona || 'General'} · $${precio(a.precio_base)} MXN` +
+  (a.estatus === 'disponible' ? '' : ` (${a.estatus})`);
+const colorDisponible = (a) =>
+  a.estatus === 'disponible' && !estaSeleccionado(a.id) ? { backgroundColor: zonaDe(a)?.color_bg || '#059669' } : {};
+const alClicAsiento = (a) => { if (puedeSeleccionar(a)) emit('toggle', a); };
+
+// ---- Zoom / pan (mouse y táctil) ----
+const zoomLevel = ref(1);
+const panX = ref(0);
+const panY = ref(0);
+const arrastrando = ref(false);
+let inicio = { x: 0, y: 0, panX: 0, panY: 0 };
+let huboArrastre = false;
+
+const zoomIn = () => { zoomLevel.value = Math.min(2.5, +(zoomLevel.value + 0.25).toFixed(2)); };
+const zoomOut = () => { zoomLevel.value = Math.max(0.5, +(zoomLevel.value - 0.25).toFixed(2)); };
+const viewport = ref(null);
+const contenido = ref(null);
+// Ajusta el zoom para que todo el plano quepa en el ancho visible (evita asientos recortados).
+const ajustar = () => {
+  const v = viewport.value;
+  const inner = contenido.value?.firstElementChild;
+  panX.value = 0; panY.value = 0;
+  if (!v || !inner) { zoomLevel.value = 1; return; }
+  const ancho = inner.scrollWidth;
+  zoomLevel.value = ancho > 0 ? Math.max(0.5, Math.min(1, +((v.clientWidth - 8) / ancho).toFixed(2))) : 1;
+};
+const resetZoom = ajustar;
+onMounted(() => nextTick(ajustar));
+watch(() => props.asientos.length, () => nextTick(ajustar));
+
+
+const alRueda = (e) => { (e.deltaY < 0 ? zoomIn : zoomOut)(); };
+
+const iniciarPan = (e) => {
+  arrastrando.value = true;
+  huboArrastre = false;
+  inicio = { x: e.clientX, y: e.clientY, panX: panX.value, panY: panY.value };
+};
+const moverPan = (e) => {
+  if (!arrastrando.value) return;
+  const dx = e.clientX - inicio.x;
+  const dy = e.clientY - inicio.y;
+  if (Math.abs(dx) + Math.abs(dy) > 6) huboArrastre = true;
+  panX.value = inicio.panX + dx;
+  panY.value = inicio.panY + dy;
+};
+const detenerPan = () => { arrastrando.value = false; };
+// Un arrastre no debe contar como "clic" sobre el asiento donde terminó el gesto.
+const bloquearClickTrasArrastre = (e) => {
+  if (huboArrastre) { e.stopPropagation(); e.preventDefault(); huboArrastre = false; }
+};
+
+</script>

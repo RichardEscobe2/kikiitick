@@ -83,7 +83,7 @@ class CancelarVentasPendientesExpiradas extends Command
                 // aquí en vez de cancelar, y se envía el correo igual que en
                 // ReconciliarPagosPendientes para no dejar al comprador sin sus boletos.
                 if ($this->compraService->confirmarPagoAprobado($venta)) {
-                    $venta->refresh()->load(['usuario', 'accesos', 'detalles.boletoEvento.zonaTeatro', 'detalles.boletoEvento.evento.teatro']);
+                    $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
 
                     if ($venta->usuario?->correo) {
                         Mail::to($venta->usuario->correo)->queue(new ConfirmacionCompraMail($venta));

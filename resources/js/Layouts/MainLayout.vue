@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[#f0f2f5] flex flex-col transition-colors">
+  <div class="min-h-screen bg-canvas flex flex-col transition-colors">
     <!-- Navbar Global -->
     <Navbar />
 

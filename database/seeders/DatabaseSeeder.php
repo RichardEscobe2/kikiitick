@@ -2,14 +2,12 @@
 
 namespace Database\Seeders;
 
-use App\Models\Asiento;
-use App\Models\BoletoEvento;
 use App\Models\Evento;
 use App\Models\Taquilla;
 use App\Models\Teatro;
 use App\Models\User;
-use App\Models\ZonaTeatro;
-use App\Services\SeatGeneratorService;
+use App\Services\EventoComercialService;
+use App\Services\LayoutRecintoService;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -42,8 +40,8 @@ class DatabaseSeeder extends Seeder
                 'ubicacion'          => 'Av. Chimalhuácatl s/n, Nezahualcóyotl',
                 'filas_totales'      => 18,
                 'asientos_por_fila'  => 20,
-                'pasillos_slots'     => [5, 15],
-                'posicion_escenario' => 'arriba',
+                'pasillos_slots'     => [],
+                'posicion_escenario' => 'centro',
             ],
             [
                 ['nombre_zona' => 'Pista', 'nivel_proximidad' => '1x', 'fila_inicio' => 'A', 'fila_fin' => 'F'],
@@ -184,84 +182,71 @@ class DatabaseSeeder extends Seeder
         return [$admin, $organizador, $vendedor, $cliente];
     }
 
+    /** Zonas comerciales por recinto (nombre → rango de filas). Se aplican a cada evento del recinto. */
+    private array $zonasPorRecinto = [];
+
     /**
-     * Crea un Teatro, genera su matriz física de asientos y configura sus zonas,
-     * replicando el mismo flujo que TeatroController::store()/storeZona() para que
-     * el estado quede idéntico al que produciría un organizador real desde la UI.
+     * Crea un Teatro con su plano físico inicial (escenario, pasillos y asientos materializados) —
+     * el mismo flujo que TeatroController::store(). El recinto NO tiene zonas: la zonificación
+     * ($zonas, por rango de filas) se guarda aquí solo para aplicarla a cada evento en crearEvento().
      */
     private function crearRecinto(User $organizador, array $datosTeatro, array $zonas): Teatro
     {
         $teatro = Teatro::create([
-            'usuario_id'         => $organizador->id,
-            'nombre'             => $datosTeatro['nombre'],
-            'ubicacion'          => $datosTeatro['ubicacion'],
-            'capacidad_total'    => $datosTeatro['filas_totales'] * $datosTeatro['asientos_por_fila'],
-            'filas_totales'      => $datosTeatro['filas_totales'],
-            'asientos_por_fila'  => $datosTeatro['asientos_por_fila'],
-            'pasillos_slots'     => $datosTeatro['pasillos_slots'],
-            'posicion_escenario' => $datosTeatro['posicion_escenario'],
+            'usuario_id'      => $organizador->id,
+            'nombre'          => $datosTeatro['nombre'],
+            'ubicacion'       => $datosTeatro['ubicacion'],
+            'capacidad_total' => $datosTeatro['filas_totales'] * $datosTeatro['asientos_por_fila'],
         ]);
 
-        SeatGeneratorService::generarAsientosParaTeatro($teatro);
+        app(LayoutRecintoService::class)->crearInicial($teatro, [
+            'tipo'              => $datosTeatro['posicion_escenario'] === 'centro' ? 'centro' : 'frontal',
+            'filas'             => $datosTeatro['filas_totales'],
+            'asientos_por_fila' => $datosTeatro['asientos_por_fila'],
+            'pasillos'          => $datosTeatro['pasillos_slots'],
+        ]);
+        $this->zonasPorRecinto[$teatro->id] = $zonas;
 
-        foreach ($zonas as $zonaDef) {
-            $filasRango = range($zonaDef['fila_inicio'], $zonaDef['fila_fin']);
-
-            $capacidadCalculada = Asiento::where('teatro_id', $teatro->id)
-                ->whereIn('fila', $filasRango)
-                ->where('tipo', 'asiento')
-                ->count();
-
-            $zona = ZonaTeatro::create([
-                'teatro_id'          => $teatro->id,
-                'nombre_zona'        => $zonaDef['nombre_zona'],
-                'nivel_proximidad'   => $zonaDef['nivel_proximidad'],
-                'capacidad_asientos' => $capacidadCalculada,
-                'fila_inicio'        => $zonaDef['fila_inicio'],
-                'fila_fin'           => $zonaDef['fila_fin'],
-                'es_numerada'        => true,
-            ]);
-
-            Asiento::where('teatro_id', $teatro->id)
-                ->whereIn('fila', $filasRango)
-                ->update(['zona_teatro_id' => $zona->id]);
-        }
-
-        return $teatro->fresh(['zonas', 'asientos']);
+        return $teatro->fresh();
     }
 
     /**
-     * Crea un Evento público, inicializa el inventario de asientos_evento y asigna
-     * la tarifa zonal (boletos_evento) indicada en $preciosPorZona (clave = nombre_zona).
+     * Crea un Evento que hereda el plano activo del recinto, materializa su inventario, define sus
+     * zonas con tarifa ($preciosPorZona, clave = nombre de zona), las asigna sobre las butacas y lo
+     * publica (activo) por el mismo camino que usa un organizador real.
      */
     private function crearEvento(Teatro $teatro, array $datosEvento, array $preciosPorZona): Evento
     {
         $evento = Evento::create([
             'teatro_id'             => $teatro->id,
+            'layout_id'             => $teatro->layout_activo_id,
             'titulo'                => $datosEvento['titulo'],
             'descripcion'           => $datosEvento['descripcion'],
             'imagen_url'            => $datosEvento['imagen_url'],
             'categoria'             => $datosEvento['categoria'],
             'fecha_hora'            => $datosEvento['fecha_hora'],
             'comision_fija_empresa' => 25.00,
-            'estatus'               => 'activo',
+            'estatus'               => 'borrador',
         ]);
 
-        SeatGeneratorService::inicializarAsientosEvento($evento);
+        $comercial = app(EventoComercialService::class);
+        $comercial->inicializarInventario($evento);
 
-        foreach ($teatro->zonas as $zona) {
-            if (!array_key_exists($zona->nombre_zona, $preciosPorZona)) {
+        foreach ($this->zonasPorRecinto[$teatro->id] as $def) {
+            if (! array_key_exists($def['nombre_zona'], $preciosPorZona)) {
                 continue;
             }
-
-            BoletoEvento::create([
-                'evento_id'        => $evento->id,
-                'zona_teatro_id'   => $zona->id,
-                'precio_base'      => $preciosPorZona[$zona->nombre_zona],
-                'stock_disponible' => $zona->capacidad_asientos,
+            $zona = $comercial->crearZona($evento, [
+                'nombre'           => $def['nombre_zona'],
+                'nivel_proximidad' => $def['nivel_proximidad'],
+                'precio_base'      => $preciosPorZona[$def['nombre_zona']],
             ]);
+            $comercial->asignar($evento, [[
+                'zona_evento_id' => $zona->id,
+                'filas'          => range($def['fila_inicio'], $def['fila_fin']),
+            ]]);
         }
 
-        return $evento;
+        return $comercial->publicar($evento);
     }
 }

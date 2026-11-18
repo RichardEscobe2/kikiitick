@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Teatro;
 use App\Mail\CodigoVerificacionMail;
-use App\Services\SeatGeneratorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -106,14 +105,15 @@ class AuthController extends Controller
                 'nombre'             => $validated['teatro_nombre'],
                 'ubicacion'          => $validated['teatro_ubicacion'],
                 'capacidad_total'    => $validated['teatro_capacidad'],
-                'filas_totales'      => $validated['teatro_filas_totales'] ?? 15,
-                'asientos_por_fila'  => $validated['teatro_asientos_por_fila'] ?? 20,
-                'pasillos_slots'     => $validated['teatro_pasillos_slots'] ?? [5, 15],
-                'posicion_escenario' => $validated['teatro_posicion_escenario'] ?? 'arriba',
             ]);
 
-            // Generar matriz inicial
-            SeatGeneratorService::generarAsientosParaTeatro($teatro);
+            // Plano inicial (escenario, pasillos y asientos materializados) según el asistente.
+            app(\App\Services\LayoutRecintoService::class)->crearInicial($teatro, [
+                'tipo'              => ($validated['teatro_posicion_escenario'] ?? 'arriba') === 'centro' ? 'centro' : 'frontal',
+                'filas'             => $validated['teatro_filas_totales'] ?? 15,
+                'asientos_por_fila' => $validated['teatro_asientos_por_fila'] ?? 20,
+                'pasillos'          => $validated['teatro_pasillos_slots'] ?? [5, 15],
+            ], true);
 
             return [$usuario, $teatro];
         }, attempts: 3);

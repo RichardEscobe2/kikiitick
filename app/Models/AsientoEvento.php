@@ -14,7 +14,10 @@ class AsientoEvento extends Model
     protected $fillable = [
         'evento_id',
         'asiento_id',
+        'zona_evento_id',
+        'venta_id',
         'estado',
+        'lock_version',
         'reservado_por_usuario_id',
         'reservado_hasta',
     ];
@@ -26,6 +29,11 @@ class AsientoEvento extends Model
     public function evento()
     {
         return $this->belongsTo(Evento::class, 'evento_id');
+    }
+
+    public function zonaEvento()
+    {
+        return $this->belongsTo(ZonaEvento::class, 'zona_evento_id');
     }
 
     public function asiento()

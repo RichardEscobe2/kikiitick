@@ -139,6 +139,15 @@ class PerfilYAuditoriaTest extends TestCase
         $response->assertStatus(403);
     }
 
+    /**
+     * Marca de tiempo de prueba: SIEMPRE posterior a cualquier línea real, para que las entradas sintéticas
+     * caigan dentro de las 500 más recientes que devuelve el visor aunque el log real crezca.
+     */
+    private function marca(int $segundos): string
+    {
+        return now()->addDays(2)->startOfDay()->addSeconds($segundos)->format('Y-m-d H:i:s');
+    }
+
     public function test_admin_puede_ver_y_parsear_los_logs_de_auditoria(): void
     {
         $admin = User::factory()->admin()->create();
@@ -152,9 +161,9 @@ class PerfilYAuditoriaTest extends TestCase
         $this->archivosLogTemporales[] = $archivo;
 
         file_put_contents($archivo, implode("\n", [
-            '[2026-08-11 10:00:00] local.WARNING: AUDITORIA_AUTH_LOGIN: Intento de login fallido {"correo_intentado":"' . $correoUnico . '","ip":"10.0.0.1"} ',
-            '[2026-08-11 10:00:05] local.INFO: AUDITORIA_AUTH_LOGIN: Login exitoso {"usuario_id":999,"correo":"' . $correoUnico . '","ip":"10.0.0.1"} ',
-            '[2026-08-11 10:05:00] local.INFO: AUDITORIA_AUTH_LOGOUT: Logout {"usuario_id":999,"correo":"' . $correoUnico . '","ip":"10.0.0.1"} ',
+            '[' . $this->marca(36000) . '] local.WARNING: AUDITORIA_AUTH_LOGIN: Intento de login fallido {"correo_intentado":"' . $correoUnico . '","ip":"10.0.0.1"} ',
+            '[' . $this->marca(36005) . '] local.INFO: AUDITORIA_AUTH_LOGIN: Login exitoso {"usuario_id":999,"correo":"' . $correoUnico . '","ip":"10.0.0.1"} ',
+            '[' . $this->marca(36300) . '] local.INFO: AUDITORIA_AUTH_LOGOUT: Logout {"usuario_id":999,"correo":"' . $correoUnico . '","ip":"10.0.0.1"} ',
         ]) . "\n");
 
         $response = $this->actingAs($admin)->getJson('/api/admin/logs/auditoria');
@@ -186,13 +195,17 @@ class PerfilYAuditoriaTest extends TestCase
 
         file_put_contents(
             $archivo,
-            '[2026-08-11 10:10:00] local.INFO: AUDITORIA_RESERVA: Asientos bloqueados temporalmente {"usuario_id":' . $cliente->id . ',"evento_id":4,"asiento_ids":[1,2],"expira_en":"2026-08-11T10:15:00+00:00"} ' . "\n"
+            '[' . $this->marca(36600) . '] local.INFO: AUDITORIA_RESERVA: Asientos bloqueados temporalmente {"usuario_id":' . $cliente->id . ',"evento_id":4,"asiento_ids":[1,2],"expira_en":"2026-08-11T10:15:00+00:00"} ' . "\n"
         );
 
         $response = $this->actingAs($admin)->getJson('/api/admin/logs/auditoria');
         $response->assertStatus(200);
 
-        $entrada = collect($response->json())->firstWhere('usuario_id', $cliente->id);
+        // storage/logs/auditoria-*.log es real y acumula líneas de otras pruebas con el mismo
+        // usuario_id (los ids de BD en memoria se repiten), así que se acota también por evento.
+        $entrada = collect($response->json())
+            ->where('event_name', 'Asientos bloqueados temporalmente')
+            ->firstWhere('usuario_id', $cliente->id);
 
         $this->assertNotNull($entrada);
         $this->assertSame('apartado_boleto', $entrada['category']);
@@ -213,7 +226,7 @@ class PerfilYAuditoriaTest extends TestCase
 
         file_put_contents(
             $archivo,
-            '[2026-08-11 10:20:00] local.INFO: AUDITORIA_VENTA_POS: Venta en taquilla realizada {"venta_id":1,"vendedor_usuario_id":' . $vendedor->id . ',"cliente_email":"comprador.mostrador@ejemplo.com","metodo_pago":"efectivo","monto_total":300.0,"asiento_ids":[1]} ' . "\n"
+            '[' . $this->marca(37200) . '] local.INFO: AUDITORIA_VENTA_POS: Venta en taquilla realizada {"venta_id":1,"vendedor_usuario_id":' . $vendedor->id . ',"cliente_email":"comprador.mostrador@ejemplo.com","metodo_pago":"efectivo","monto_total":300.0,"asiento_ids":[1]} ' . "\n"
         );
 
         $response = $this->actingAs($admin)->getJson('/api/admin/logs/auditoria');

@@ -13,15 +13,9 @@ parameters:
 			path: app/Http/Controllers/AdminController.php
 
 		-
-			message: '#^Relation ''detalles'' is not found in App\\Models\\Venta model\.$#'
-			identifier: larastan.relationExistence
-			count: 2
-			path: app/Http/Controllers/CompraController.php
-
-		-
 			message: '#^Relation ''teatro'' is not found in App\\Models\\Evento model\.$#'
 			identifier: larastan.relationExistence
-			count: 4
+			count: 1
 			path: app/Http/Controllers/EventoController.php
 
 		-
@@ -35,21 +29,3 @@ parameters:
 			identifier: larastan.relationExistence
 			count: 5
 			path: app/Http/Controllers/TaquillaController.php
-
-		-
-			message: '#^Relation ''asientos'' is not found in App\\Models\\Teatro model\.$#'
-			identifier: larastan.relationExistence
-			count: 3
-			path: app/Http/Controllers/TeatroController.php
-
-		-
-			message: '#^Relation ''teatro'' is not found in App\\Models\\ZonaTeatro model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: app/Http/Controllers/TeatroController.php
-
-		-
-			message: '#^Relation ''zonas'' is not found in App\\Models\\Teatro model\.$#'
-			identifier: larastan.relationExistence
-			count: 4
-			path: app/Http/Controllers/TeatroController.php

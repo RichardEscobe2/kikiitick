@@ -21,7 +21,7 @@ class AdminProteccionTest extends TestCase
      */
     private function contenidoNuevoDeAuditoria(callable $accion): string
     {
-        $archivo = storage_path('logs/auditoria-' . now()->format('Y-m-d') . '.log');
+        $archivo = $this->archivoAuditoriaDeHoy();
         $offsetInicial = file_exists($archivo) ? filesize($archivo) : 0;
 
         $accion();

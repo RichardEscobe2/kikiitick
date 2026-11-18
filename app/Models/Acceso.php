@@ -10,7 +10,8 @@ class Acceso extends Model
 
     protected $fillable = [
         'venta_id',
-        'boleto_evento_id',
+        'detalle_venta_id',
+        'asiento_evento_id',
         'tipo_boleto',
         'clave_evento',
         'numero_control',
@@ -27,13 +28,18 @@ class Acceso extends Model
         'escaneado_at' => 'datetime',
     ];
 
+    public function detalleVenta()
+    {
+        return $this->belongsTo(DetalleVenta::class, 'detalle_venta_id');
+    }
+
+    public function asientoEvento()
+    {
+        return $this->belongsTo(AsientoEvento::class, 'asiento_evento_id');
+    }
+
     public function venta()
     {
         return $this->belongsTo(Venta::class);
-    }
-
-    public function boletoEvento()
-    {
-        return $this->belongsTo(BoletoEvento::class);
     }
 }

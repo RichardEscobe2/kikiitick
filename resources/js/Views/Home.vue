@@ -70,6 +70,16 @@
           </button>
         </div>
 
+        <!-- Chips rápidos de fecha -->
+        <div class="mt-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Filtro rápido por fecha">
+          <button v-for="f in fechasRapidas" :key="f.v" type="button" @click="fechaSeleccionada = (fechaSeleccionada === f.v ? '' : f.v)"
+            :aria-pressed="fechaSeleccionada === f.v"
+            :class="['px-3.5 py-1.5 text-xs font-bold rounded-full border transition-all cursor-pointer',
+              fechaSeleccionada === f.v ? 'bg-indigo-500 border-indigo-400 text-white' : 'border-white/25 text-white/90 hover:bg-white/10']">
+            {{ f.t }}
+          </button>
+        </div>
+
         <!-- PILLS DE CATEGORÍA -->
         <div v-if="categoriasDisponibles.length > 0" class="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -104,10 +114,26 @@
         {{ errorMsg }}
       </div>
 
+      <!-- Evento destacado: el más próximo con precio -->
+      <router-link v-if="destacado && !cargando" :to="{ name: 'EventoLanding', params: { id: destacado.id } }"
+        class="group relative block overflow-hidden rounded-3xl bg-ink-950 text-white mb-12 shadow-lift focus-visible:outline-offset-4">
+        <img :src="destacado.imagen_url" :alt="''" class="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:scale-105 transition-transform duration-700" @error="e => e.target.style.display = 'none'" />
+        <div class="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/70 to-transparent"></div>
+        <div class="relative p-6 sm:p-10 lg:p-12 max-w-2xl">
+          <span class="badge bg-white/15 text-white backdrop-blur ring-1 ring-white/30 uppercase tracking-wider">⭐ Destacado · {{ destacado.categoria }}</span>
+          <h2 class="mt-3 text-3xl sm:text-4xl font-black tracking-tight leading-tight text-balance">{{ destacado.titulo }}</h2>
+          <p class="mt-2 text-sm text-gray-300">📅 {{ new Date(destacado.fecha_hora).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) }} · 📍 {{ destacado.teatro_nombre }}</p>
+          <div class="mt-5 flex items-center gap-4">
+            <span class="btn-cta px-6 py-3 text-sm">Ver boletos →</span>
+            <span v-if="destacado.precio_desde" class="text-sm text-gray-300">Desde <strong class="text-white text-lg">${{ Number(destacado.precio_desde).toLocaleString('es-MX') }}</strong> MXN</span>
+          </div>
+        </div>
+      </router-link>
+
       <section>
         <div class="flex items-end justify-between gap-3 mb-6">
           <div>
-            <p class="text-xs font-bold text-indigo-600 uppercase tracking-wider">Sugeridos para ti</p>
+            <p class="eyebrow">Sugeridos para ti</p>
             <h2 class="text-2xl font-extrabold text-gray-900 tracking-tight mt-0.5">Eventos Destacados</h2>
           </div>
           <button
@@ -156,7 +182,7 @@
            backend, en un carrusel horizontal para variar del grid de arriba. -->
       <section v-if="eventosProximos.length > 0" class="mt-14">
         <div class="mb-6">
-          <p class="text-xs font-bold text-indigo-600 uppercase tracking-wider">No te los pierdas</p>
+          <p class="eyebrow">No te los pierdas</p>
           <h2 class="text-2xl font-extrabold text-gray-900 tracking-tight mt-0.5">Próximos Eventos</h2>
         </div>
 
@@ -258,7 +284,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import EventCard from '../Components/EventCard.vue';
 import { axios } from '../composables/useAuth';
 
@@ -266,12 +293,15 @@ const eventos = ref([]);
 const cargando = ref(true);
 const errorMsg = ref('');
 
-const busqueda = ref('');
+const route = useRoute();
+const busqueda = ref(String(route.query.q || ''));
+watch(() => route.query.q, (q) => { busqueda.value = String(q || ''); });
 const categoriaSeleccionada = ref('');
 const fechaSeleccionada = ref('');
 const recintoSeleccionado = ref('');
 const mostrarTodos = ref(false);
 
+const fechasRapidas = [{ v: 'hoy', t: 'Hoy' }, { v: 'semana', t: 'Esta semana' }, { v: 'mes', t: 'Este mes' }];
 const resultadosRef = ref(null);
 const correoNewsletter = ref('');
 const mostrarAvisoNewsletter = ref(false);
@@ -334,6 +364,7 @@ const eventosFiltrados = computed(() => {
 // fecha_hora desde el backend. Si "Ver todos" ya expandió Destacados a la
 // lista completa, esta sección queda vacía a propósito (v-if en el template) —
 // no tendría sentido repetir lo mismo dos veces.
+const destacado = computed(() => eventosFiltrados.value.find(e => e.precio_desde && e.imagen_url) || null);
 const eventosProximos = computed(() => (mostrarTodos.value ? [] : eventosFiltrados.value.slice(4)));
 
 const limpiarFiltros = () => {

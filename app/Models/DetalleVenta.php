@@ -13,18 +13,33 @@ class DetalleVenta extends Model
 
     protected $fillable = [
         'venta_id',
-        'boleto_evento_id',
+        'evento_id',
+        'asiento_evento_id',
+        'zona_evento_id',
+        'zona_nombre',
+        'precio_unitario',
+        'comision_unitaria',
         'cantidad',
         'subtotal',
     ];
 
+    public function evento()
+    {
+        return $this->belongsTo(Evento::class, 'evento_id')->withTrashed();
+    }
+
+    public function asientoEvento()
+    {
+        return $this->belongsTo(AsientoEvento::class, 'asiento_evento_id');
+    }
+
+    public function zonaEvento()
+    {
+        return $this->belongsTo(ZonaEvento::class, 'zona_evento_id');
+    }
+
     public function venta()
     {
         return $this->belongsTo(Venta::class, 'venta_id');
-    }
-
-    public function boletoEvento()
-    {
-        return $this->belongsTo(BoletoEvento::class, 'boleto_evento_id');
     }
 }

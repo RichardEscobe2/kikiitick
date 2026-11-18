@@ -13,6 +13,7 @@ class Venta extends Model
 
     protected $fillable = [
         'usuario_id',
+        'evento_id',
         'vendido_por_usuario_id',
         'taquilla_id',
         'vendedor_id',
@@ -23,6 +24,12 @@ class Venta extends Model
         'metodo_pago',
         'fecha_venta',
     ];
+
+    public function evento(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        // withTrashed: un evento archivado (soft delete) sigue siendo el evento de sus ventas históricas.
+        return $this->belongsTo(Evento::class, 'evento_id')->withTrashed();
+    }
 
     public function usuario()
     {

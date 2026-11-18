@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Teatro;
 use App\Models\User;
 use App\Mail\OrganizadorAprobadoMail;
-use App\Services\SeatGeneratorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -150,13 +149,12 @@ class AdminController extends Controller
                     'nombre'             => $solicitud->recinto_nombre,
                     'ubicacion'          => $solicitud->recinto_direccion,
                     'capacidad_total'    => $solicitud->recinto_capacidad,
-                    'filas_totales'      => 15,
-                    'asientos_por_fila'  => 20,
-                    'pasillos_slots'     => [5, 15],
-                    'posicion_escenario' => 'arriba',
                 ]);
 
-                SeatGeneratorService::generarAsientosParaTeatro($teatro);
+                // Mismos valores por defecto del asistente (15 filas × 20 asientos, 2 pasillos, escenario arriba).
+                app(\App\Services\LayoutRecintoService::class)->crearInicial($teatro, [
+                    'tipo' => 'frontal', 'filas' => 15, 'asientos_por_fila' => 20, 'pasillos' => [5, 15],
+                ], true);
             }
 
             $usuario->rol = 'organizador';

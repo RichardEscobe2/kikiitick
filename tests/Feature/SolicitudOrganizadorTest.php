@@ -301,7 +301,8 @@ class SolicitudOrganizadorTest extends TestCase
         ]);
 
         $teatro = Teatro::where('usuario_id', $cliente->id)->firstOrFail();
-        $this->assertDatabaseHas('asientos', ['teatro_id' => $teatro->id]);
+        $this->assertNotNull($teatro->layout_activo_id);
+        $this->assertTrue(\App\Models\Asiento::where('layout_id', $teatro->layout_activo_id)->where('tipo', 'asiento')->exists()); // plano inicial generado
     }
 
     public function test_aprobar_no_duplica_teatro_si_ya_existe(): void

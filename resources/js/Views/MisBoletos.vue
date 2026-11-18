@@ -1,8 +1,8 @@
 <template>
-  <div class="min-h-screen bg-gray-50 py-10 px-4">
+  <div class="min-h-screen bg-canvas py-10 px-4">
     <div class="max-w-6xl mx-auto">
       <div class="mb-6">
-        <h1 class="text-2xl font-black text-gray-900">🎫 Mis Boletos</h1>
+        <h1 class="text-3xl font-black tracking-tight text-gray-900">🎫 Mis boletos</h1>
         <p class="text-sm text-gray-500 mt-1">Órdenes con pago confirmado. Presenta el código QR de cada boleto en el acceso al evento.</p>
       </div>
 
@@ -24,83 +24,75 @@
         <div class="text-4xl mb-3">🪑</div>
         <h3 class="text-lg font-bold text-gray-900 mb-1">Aún no tienes boletos confirmados</h3>
         <p class="text-xs text-gray-500 mb-4">Cuando completes una compra, tus boletos aparecerán aquí con su código QR.</p>
-        <router-link to="/" class="inline-block px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl">
+        <router-link to="/" class="btn-primary px-4 py-2 text-xs">
           Explorar Eventos
         </router-link>
       </div>
 
-      <!-- GRID DE ÓRDENES -->
-      <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div
-          v-for="orden in ordenes"
-          :key="orden.id"
-          class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden flex flex-col"
-        >
-          <div class="h-28 bg-gray-900 relative shrink-0">
-            <img v-if="orden.evento?.imagen_url" :src="orden.evento.imagen_url" class="w-full h-full object-cover opacity-60" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
-            <div class="absolute bottom-3 left-4 right-4 text-white">
-              <h2 class="text-sm font-black leading-tight line-clamp-1">{{ orden.evento?.titulo || 'Evento' }}</h2>
-              <p class="text-[11px] text-gray-300">
-                📅 {{ formatearFecha(orden.evento?.fecha_hora) }}
-              </p>
+      <!-- ÓRDENES: pases tipo wallet -->
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <article v-for="orden in ordenes" :key="orden.id" class="rounded-3xl overflow-hidden bg-ink-950 text-white shadow-lift flex flex-col">
+          <div class="relative h-36 shrink-0">
+            <img v-if="orden.evento?.imagen_url" :src="orden.evento.imagen_url" alt="" class="absolute inset-0 w-full h-full object-cover opacity-60" />
+            <div class="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/50 to-transparent"></div>
+            <span class="absolute top-3 right-3 badge bg-emerald-500 text-white">✓ Pago confirmado</span>
+            <div class="absolute bottom-3 left-5 right-5">
+              <h2 class="text-lg font-black leading-tight line-clamp-1">{{ orden.evento?.titulo || 'Evento' }}</h2>
+              <p class="text-xs text-gray-300">📅 {{ formatearFecha(orden.evento?.fecha_hora) }} · 📍 {{ orden.evento?.teatro?.nombre || 'Recinto' }}</p>
             </div>
           </div>
 
-          <div class="p-4 flex-1 flex flex-col">
-            <p class="text-[11px] text-gray-400 mb-2">📍 {{ orden.evento?.teatro?.nombre || 'Recinto' }}</p>
+          <!-- Perforación del boleto -->
+          <div class="relative h-0 border-t-2 border-dashed border-white/20 mx-5" aria-hidden="true">
+            <span class="absolute -left-8 -top-3 w-6 h-6 rounded-full bg-canvas"></span>
+            <span class="absolute -right-8 -top-3 w-6 h-6 rounded-full bg-canvas"></span>
+          </div>
 
-            <div class="space-y-2 flex-1">
-              <button
-                v-for="boleto in orden.boletos"
-                :key="boleto.numero_control"
-                type="button"
-                @click="abrirModal(orden, boleto)"
-                class="w-full flex items-center justify-between gap-2 bg-gray-50 hover:bg-indigo-50 border border-gray-100 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer"
-              >
-                <div class="min-w-0">
-                  <p class="text-xs font-bold text-gray-900 truncate">{{ boleto.seccion_pasillo }}</p>
-                  <p class="text-[11px] text-gray-500">Fila {{ boleto.fila_palco }} · Asiento #{{ boleto.numero_asiento }}</p>
-                </div>
-                <span class="text-[10px] font-bold text-indigo-600 whitespace-nowrap shrink-0">Ver QR ▸</span>
-              </button>
-            </div>
-
-            <div class="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px]">
-              <span class="font-mono text-gray-400">{{ orden.folio }}</span>
-              <span class="font-bold text-gray-700">${{ formatearPrecio(orden.monto_total) }} MXN</span>
+          <div class="p-5 flex-1 flex flex-col gap-2">
+            <button v-for="boleto in orden.boletos" :key="boleto.numero_control" type="button" @click="abrirModal(orden, boleto)"
+              :aria-label="`Ver QR del asiento ${boleto.numero_asiento}, fila ${boleto.fila_palco}`"
+              class="w-full flex items-center justify-between gap-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl px-4 py-3 text-left transition-colors cursor-pointer">
+              <div class="min-w-0">
+                <p class="text-[10px] uppercase tracking-widest text-indigo-300 font-bold truncate">{{ boleto.seccion_pasillo }}</p>
+                <p class="text-sm font-bold">Fila {{ boleto.fila_palco }} <span class="text-gray-400">·</span> Asiento {{ boleto.numero_asiento }}</p>
+              </div>
+              <span class="shrink-0 flex items-center gap-2 text-xs font-bold text-white bg-indigo-600 rounded-lg px-3 py-1.5">▦ Ver QR</span>
+            </button>
+            <div class="mt-auto pt-3 flex items-center justify-between text-[11px] text-gray-400">
+              <span class="font-mono">{{ orden.folio }}</span>
+              <span class="font-bold text-gray-200">${{ formatearPrecio(orden.monto_total) }} MXN</span>
             </div>
           </div>
-        </div>
+        </article>
       </div>
     </div>
 
     <!-- MODAL: QR DE ENTRADA -->
     <Teleport to="body">
-      <div
-        v-if="modalAbierto"
-        class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-        @click.self="cerrarModal"
-      >
-        <div class="bg-white rounded-3xl shadow-xl max-w-xs w-full overflow-hidden">
-          <div class="bg-gray-900 text-white text-center py-3 relative">
-            <p class="text-xs uppercase tracking-widest text-gray-300">{{ ordenSeleccionada?.evento?.titulo }}</p>
-            <button
-              type="button"
-              @click="cerrarModal"
-              class="absolute top-2 right-3 text-gray-300 hover:text-white text-lg cursor-pointer"
-            >✕</button>
+      <div v-if="modalAbierto" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Pase de entrada" @click.self="cerrarModal">
+        <div class="w-full max-w-sm rounded-[2rem] overflow-hidden shadow-pop bg-white">
+          <div class="bg-gradient-to-br from-indigo-600 to-violet-700 text-white px-6 pt-5 pb-6 relative">
+            <button type="button" @click="cerrarModal" aria-label="Cerrar" class="absolute top-3 right-4 text-white/80 hover:text-white text-lg cursor-pointer">✕</button>
+            <p class="text-[10px] uppercase tracking-[0.2em] text-indigo-200 font-bold">Pase de entrada</p>
+            <h3 class="text-xl font-black leading-tight mt-1 pr-6">{{ ordenSeleccionada?.evento?.titulo }}</h3>
+            <p class="text-xs text-indigo-100 mt-1">{{ formatearFecha(ordenSeleccionada?.evento?.fecha_hora) }}</p>
+            <p class="text-xs text-indigo-100">📍 {{ ordenSeleccionada?.evento?.teatro?.nombre }}</p>
+            <dl class="grid grid-cols-3 gap-3 mt-4 text-center bg-white/10 rounded-2xl py-3">
+              <div><dt class="text-[9px] uppercase tracking-widest text-indigo-200">Zona</dt><dd class="text-sm font-black truncate px-1">{{ boletoSeleccionado?.seccion_pasillo }}</dd></div>
+              <div><dt class="text-[9px] uppercase tracking-widest text-indigo-200">Fila</dt><dd class="text-sm font-black">{{ boletoSeleccionado?.fila_palco }}</dd></div>
+              <div><dt class="text-[9px] uppercase tracking-widest text-indigo-200">Asiento</dt><dd class="text-sm font-black">{{ boletoSeleccionado?.numero_asiento }}</dd></div>
+            </dl>
           </div>
-
-          <div class="p-6 text-center">
+          <div class="relative h-0 border-t-2 border-dashed border-gray-200 mx-6" aria-hidden="true">
+            <span class="absolute -left-9 -top-3 w-6 h-6 rounded-full bg-black/70"></span>
+            <span class="absolute -right-9 -top-3 w-6 h-6 rounded-full bg-black/70"></span>
+          </div>
+          <div class="px-6 py-6 text-center">
             <div v-if="qrCargando" class="py-14 text-3xl animate-spin">🎟️</div>
-            <img v-else-if="qrModalUrl" :src="qrModalUrl" alt="Código QR de entrada" class="w-48 h-48 mx-auto rounded-xl border border-gray-100" />
-
-            <div class="mt-4 space-y-1">
-              <p class="text-sm font-bold text-gray-900">{{ boletoSeleccionado?.seccion_pasillo }}</p>
-              <p class="text-xs text-gray-500">Fila {{ boletoSeleccionado?.fila_palco }} · Asiento #{{ boletoSeleccionado?.numero_asiento }}</p>
-              <p class="text-[10px] font-mono text-gray-400">Folio: {{ boletoSeleccionado?.numero_control }}</p>
-            </div>
+            <img v-else-if="qrModalUrl" :src="qrModalUrl" alt="Código QR de entrada" class="w-56 h-56 mx-auto" />
+            <span class="badge-ok mt-3">✓ Válido para ingresar</span>
+            <p class="mt-2 text-[10px] font-mono text-gray-500 break-all">Folio {{ boletoSeleccionado?.numero_control }}</p>
+            <p class="mt-1 text-[11px] text-gray-500">Sube el brillo de tu pantalla al llegar a la puerta.</p>
           </div>
         </div>
       </div>

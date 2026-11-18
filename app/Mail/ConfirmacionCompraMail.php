@@ -30,8 +30,7 @@ class ConfirmacionCompraMail extends Mailable
 
     public function content(): Content
     {
-        $primerDetalle = $this->venta->detalles->first();
-        $evento = $primerDetalle?->boletoEvento?->evento;
+        $evento = $this->venta->evento;
         $accesosConQr = $this->venta->accesos->map(fn ($acceso) => [
             'acceso'  => $acceso,
             'qr_data_uri' => $this->generarQrDataUri($acceso->token_qr),

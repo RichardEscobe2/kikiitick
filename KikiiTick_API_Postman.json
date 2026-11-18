@@ -5,11 +5,31 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "base_url", "value": "http://localhost", "type": "string" },
-    { "key": "correo", "value": "cliente@ejemplo.com", "type": "string" },
-    { "key": "contrasena", "value": "Password123!", "type": "string" },
-    { "key": "teatro_id", "value": "1", "type": "string" },
-    { "key": "evento_id", "value": "1", "type": "string" }
+    {
+      "key": "base_url",
+      "value": "http://localhost",
+      "type": "string"
+    },
+    {
+      "key": "correo",
+      "value": "cliente@ejemplo.com",
+      "type": "string"
+    },
+    {
+      "key": "contrasena",
+      "value": "Password123!",
+      "type": "string"
+    },
+    {
+      "key": "teatro_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "evento_id",
+      "value": "1",
+      "type": "string"
+    }
   ],
   "item": [
     {
@@ -19,12 +39,32 @@
           "name": "CSRF Cookie (Sanctum)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{base_url}}/sanctum/csrf-cookie", "host": ["{{base_url}}"], "path": ["sanctum", "csrf-cookie"] },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sanctum/csrf-cookie",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sanctum",
+                "csrf-cookie"
+              ]
+            },
             "description": "Debe llamarse ANTES de /api/login. Responde 204 y setea la cookie XSRF-TOKEN necesaria para el header X-XSRF-TOKEN de las siguientes peticiones."
           },
           "response": [
-            { "name": "204 No Content", "originalRequest": {}, "status": "No Content", "code": 204, "body": "" }
+            {
+              "name": "204 No Content",
+              "originalRequest": {},
+              "status": "No Content",
+              "code": 204,
+              "body": ""
+            }
           ]
         },
         {
@@ -32,15 +72,33 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrf_token}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"correo\": \"{{correo}}\",\n  \"contrasena\": \"{{contrasena}}\"\n}"
             },
-            "url": { "raw": "{{base_url}}/api/login", "host": ["{{base_url}}"], "path": ["api", "login"] },
+            "url": {
+              "raw": "{{base_url}}/api/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
             "description": "Rate limit: throttle:auth-throttle (5 intentos/min en producción, 20 en desarrollo). Requiere correo_verificado_at no nulo (ver Verificar Código)."
           },
           "response": [
@@ -72,15 +130,33 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrf_token}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"correo\": \"{{correo}}\",\n  \"codigo\": \"123456\"\n}"
             },
-            "url": { "raw": "{{base_url}}/api/verificar-codigo", "host": ["{{base_url}}"], "path": ["api", "verificar-codigo"] },
+            "url": {
+              "raw": "{{base_url}}/api/verificar-codigo",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "verificar-codigo"
+              ]
+            },
             "description": "Código de 6 dígitos enviado por correo al registrarse (válido 10 minutos). Verificación exitosa inicia sesión automáticamente."
           },
           "response": [
@@ -105,10 +181,25 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrf_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
             ],
-            "url": { "raw": "{{base_url}}/api/logout", "host": ["{{base_url}}"], "path": ["api", "logout"] },
+            "url": {
+              "raw": "{{base_url}}/api/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout"
+              ]
+            },
             "description": "Requiere sesión activa (auth:sanctum). Invalida la sesión y regenera el token CSRF."
           },
           "response": [
@@ -130,8 +221,23 @@
           "name": "Listar Teatros del Organizador",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{base_url}}/api/organizador/teatros", "host": ["{{base_url}}"], "path": ["api", "organizador", "teatros"] },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/teatros",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "teatros"
+              ]
+            },
             "description": "Requiere auth:sanctum + middleware 'organizador' (rol organizador aprobado, o admin). Devuelve solo los recintos del organizador autenticado."
           },
           "response": [
@@ -156,16 +262,40 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrf_token}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Arena Central\",\n  \"ubicacion\": \"Calle Reforma 456\",\n  \"capacidad_total\": 600,\n  \"filas_totales\": 15,\n  \"asientos_por_fila\": 20,\n  \"pasillos_slots\": [5, 15],\n  \"posicion_escenario\": \"arriba\"\n}"
+              "raw": "{\n  \"nombre\": \"Teatro Demo\",\n  \"ubicacion\": \"CDMX\",\n  \"capacidad_total\": 300,\n  \"filas_totales\": 10,\n  \"asientos_por_fila\": 16,\n  \"pasillos_slots\": [\n    6,\n    12\n  ],\n  \"posicion_escenario\": \"arriba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{base_url}}/api/organizador/teatros", "host": ["{{base_url}}"], "path": ["api", "organizador", "teatros"] },
-            "description": "'nombre' solo admite letras y espacios (sin números). filas_totales * asientos_por_fila no puede superar capacidad_total. Genera automáticamente la matriz física de asientos (SeatGeneratorService)."
+            "url": {
+              "raw": "{{base_url}}/api/organizador/teatros",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "teatros"
+              ]
+            },
+            "description": "Crea el recinto y su primer plano (escenario, pasillos y asientos ya materializados). posicion_escenario: arriba (frontal) | centro (arena 360° con bloque central). El recinto NO tiene zonas ni precios."
           },
           "response": [
             {
@@ -183,6 +313,291 @@
               "body": "{\n  \"message\": \"La cantidad de sillas en la matriz (filas x asientos) no puede exceder el aforo máximo del recinto.\"\n}"
             }
           ]
+        },
+        {
+          "name": "Actualizar datos del Teatro",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/teatros/{{teatro_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "teatros",
+                "{{teatro_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Teatro Demo\",\n  \"ubicacion\": \"CDMX\",\n  \"capacidad_total\": 300\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Solo datos generales; la estructura física se edita en los layouts."
+          }
+        },
+        {
+          "name": "Eliminar (archivar) Teatro",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/teatros/{{teatro_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "teatros",
+                "{{teatro_id}}"
+              ]
+            },
+            "description": "Soft delete. 409 si tiene eventos."
+          }
+        },
+        {
+          "name": "Previsualizar plano (asistente)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/layouts/previsualizar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "layouts",
+                "previsualizar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo_escenario\": \"centro\",\n  \"filas\": 9,\n  \"asientos_por_fila\": 12,\n  \"pasillos_slots\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Devuelve la cuadrícula generada sin guardar nada."
+          }
+        },
+        {
+          "name": "Listar versiones del plano",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/teatros/{{teatro_id}}/layouts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "teatros",
+                "{{teatro_id}}",
+                "layouts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Nueva versión (generar o clonar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/teatros/{{teatro_id}}/layouts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "teatros",
+                "{{teatro_id}}",
+                "layouts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"modo\": \"clonar\",\n  \"layout_origen_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "modo: generar (tipo_escenario, filas, asientos_por_fila, pasillos_slots) | clonar (layout_origen_id). Nace en borrador."
+          }
+        },
+        {
+          "name": "Ver plano",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/layouts/{{layout_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "layouts",
+                "{{layout_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Guardar plano",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/layouts/{{layout_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "layouts",
+                "{{layout_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filas\": 2,\n  \"columnas\": 2,\n  \"tipo_escenario\": \"frontal\",\n  \"celdas\": [\n    {\n      \"fila\": 0,\n      \"columna\": 0,\n      \"tipo\": \"escenario\"\n    },\n    {\n      \"fila\": 0,\n      \"columna\": 1,\n      \"tipo\": \"escenario\"\n    },\n    {\n      \"fila\": 1,\n      \"columna\": 0,\n      \"tipo\": \"asiento\"\n    },\n    {\n      \"fila\": 1,\n      \"columna\": 1,\n      \"tipo\": \"asiento\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Solo geometría. 409 si un evento ya fija esta versión; 422 sin escenario, sin asientos o sobre el aforo."
+          }
+        },
+        {
+          "name": "Publicar plano",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/layouts/{{layout_id}}/publicar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "layouts",
+                "{{layout_id}}",
+                "publicar"
+              ]
+            },
+            "description": "Convierte el borrador en la versión activa y archiva la anterior."
+          }
         }
       ]
     },
@@ -193,8 +608,22 @@
           "name": "Listar Eventos Activos (público)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{base_url}}/api/eventos", "host": ["{{base_url}}"], "path": ["api", "eventos"] },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/eventos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "eventos"
+              ]
+            },
             "description": "Endpoint público, sin autenticación. Incluye precio_desde (mínimo de boletos_evento por evento) y teatro_ubicacion para el buscador del Home."
           },
           "response": [
@@ -212,15 +641,34 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrf_token}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"teatro_id\": {{teatro_id}},\n  \"titulo\": \"Concierto de Prueba\",\n  \"descripcion\": \"Descripción del evento.\",\n  \"categoria\": \"Concierto\",\n  \"fecha_hora\": \"2026-12-01 20:00:00\",\n  \"comision_fija_empresa\": 25.00,\n  \"estatus\": \"activo\"\n}"
             },
-            "url": { "raw": "{{base_url}}/api/organizador/eventos", "host": ["{{base_url}}"], "path": ["api", "organizador", "eventos"] },
+            "url": {
+              "raw": "{{base_url}}/api/organizador/eventos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "eventos"
+              ]
+            },
             "description": "Requiere estatus_organizador='aprobado' (o rol admin). fecha_hora debe ser futura. 'imagen' (multipart/form-data) es opcional como alternativa a imagen_url."
           },
           "response": [
@@ -239,6 +687,335 @@
               "body": "{\n  \"message\": \"Tu cuenta de organizador no ha sido aprobada por un administrador.\"\n}"
             }
           ]
+        },
+        {
+          "name": "Configuración comercial del Evento",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/eventos/{{evento_id}}/configuracion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "eventos",
+                "{{evento_id}}",
+                "configuracion"
+              ]
+            },
+            "description": "Plano fijado, zonas, asignación por butaca y lista de verificación de publicación."
+          }
+        },
+        {
+          "name": "Crear Zona del Evento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/eventos/{{evento_id}}/zonas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "eventos",
+                "{{evento_id}}",
+                "zonas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"VIP\",\n  \"nivel_proximidad\": \"1x\",\n  \"color\": \"#8b5cf6\",\n  \"precio_base\": 500,\n  \"comision_unitaria\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "precio_base debe ser > 0 (422). comision_unitaria opcional (0 por defecto): se suma a la comisión fija del evento."
+          }
+        },
+        {
+          "name": "Editar Zona del Evento",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/zonas-evento/{{zona_evento_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "zonas-evento",
+                "{{zona_evento_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precio_base\": 650,\n  \"comision_unitaria\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar Zona del Evento",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/zonas-evento/{{zona_evento_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "zonas-evento",
+                "{{zona_evento_id}}"
+              ]
+            },
+            "description": "409 si ya tiene ventas o butacas reservadas/vendidas."
+          }
+        },
+        {
+          "name": "Asignar zonas a butacas",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/eventos/{{evento_id}}/zonas/asignacion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "eventos",
+                "{{evento_id}}",
+                "zonas",
+                "asignacion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asignaciones\": [\n    {\n      \"zona_evento_id\": 1,\n      \"filas\": [\n        \"A\",\n        \"B\"\n      ]\n    },\n    {\n      \"zona_evento_id\": 2,\n      \"asiento_ids\": [\n        101,\n        102\n      ]\n    },\n    {\n      \"zona_evento_id\": null,\n      \"asiento_ids\": [\n        103\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Por filas, por ids de asiento, o zona_evento_id null para quitar. 409 si hay butacas reservadas/vendidas."
+          }
+        },
+        {
+          "name": "Publicar Evento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/eventos/{{evento_id}}/publicar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "eventos",
+                "{{evento_id}}",
+                "publicar"
+              ]
+            },
+            "description": "422 con detalle si alguna butaca no tiene zona con tarifa > 0."
+          }
+        },
+        {
+          "name": "Cambiar estatus del Evento",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/eventos/{{evento_id}}/estatus",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "eventos",
+                "{{evento_id}}",
+                "estatus"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estatus\": \"finalizado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Dashboard del Evento",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/organizador/eventos/{{evento_id}}/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "organizador",
+                "eventos",
+                "{{evento_id}}",
+                "dashboard"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Validar acceso (escáner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/accesos/validar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "accesos",
+                "validar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"<token_qr o número de control>\",\n  \"evento_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Roles: admin, organizador dueño o vendedor de su organizador. Rechaza ya usado, no pagado, revocado, otro evento y firma inválida."
+          }
         }
       ]
     },
@@ -249,11 +1026,23 @@
           "name": "Obtener Mapa Interactivo del Evento",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{base_url}}/api/eventos/{{evento_id}}/mapa",
-              "host": ["{{base_url}}"],
-              "path": ["api", "eventos", "{{evento_id}}", "mapa"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "eventos",
+                "{{evento_id}}",
+                "mapa"
+              ]
             },
             "description": "Endpoint público. Devuelve la matriz completa de asientos (incluyendo slots de pasillo marcados con es_pasillo=true), zonas con tarifas, y estatus en tiempo real de cada asiento (disponible/reservado/vendido/pasillo). 'teatro.pasillos' y 'teatro.total_columnas' exponen la geometría del recinto para que el frontend dibuje los huecos de pasillo en su posición exacta."
           },

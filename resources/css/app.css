@@ -3,7 +3,66 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/*
+ * Sistema visual KikiiTick.
+ * - Marca: índigo (ya usado en toda la app) + acento de conversión esmeralda (pago/éxito).
+ * - Neutros: escala "ink" azulada para texto/superficies oscuras (hero, escáner, pases).
+ * - Estados: peligro = rose, aviso = amber (se unifica el uso mezclado de red/rose).
+ */
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Superficies */
+    --color-canvas: #f4f5fb;      /* fondo de página */
+    --color-surface: #ffffff;     /* tarjetas */
+    --color-ink-950: #0b1020;     /* superficies oscuras (hero, pase, escáner) */
+    --color-ink-900: #11172b;
+    --color-ink-800: #1b2340;
+
+    /* Conversión */
+    --color-cta-500: #10b981;
+    --color-cta-600: #059669;
+    --color-cta-700: #047857;
+
+    /* Sombras sutiles en tres niveles */
+    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
+    --shadow-lift: 0 4px 6px -2px rgb(15 23 42 / 0.05), 0 12px 24px -6px rgb(15 23 42 / 0.12);
+    --shadow-pop: 0 20px 40px -12px rgb(15 23 42 / 0.28);
 }
+
+@layer base {
+    html { -webkit-tap-highlight-color: transparent; }
+    body { background-color: var(--color-canvas); color: #111827; text-rendering: optimizeLegibility; }
+
+    /* Foco visible y consistente (AA) en todo elemento interactivo */
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+        outline: 2px solid var(--color-indigo-600);
+        outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    }
+}
+
+/* Botones: primario (marca), cta (pago/confirmar), suave y fantasma */
+@utility btn { @apply inline-flex items-center justify-center gap-2 font-bold rounded-xl transition-all cursor-pointer select-none
+        disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.98]; }
+@utility btn-primary { @apply btn bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 active:bg-indigo-800; }
+@utility btn-cta { @apply btn bg-cta-600 text-white shadow-md shadow-emerald-600/20 hover:bg-cta-700 disabled:bg-gray-300 disabled:text-gray-500 disabled:shadow-none; }
+@utility btn-soft { @apply btn bg-indigo-50 text-indigo-700 hover:bg-indigo-100; }
+@utility btn-ghost { @apply btn bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 hover:border-gray-300; }
+
+    /* Tarjeta base y variantes */
+@utility card { @apply bg-surface rounded-2xl border border-gray-100 shadow-card; }
+@utility card-hover { @apply card transition-all duration-300 hover:shadow-lift hover:-translate-y-0.5; }
+
+    /* Insignias */
+@utility badge { @apply inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold rounded-full; }
+@utility badge-ok { @apply badge bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200; }
+@utility badge-warn { @apply badge bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200; }
+@utility badge-danger { @apply badge bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200; }
+@utility badge-brand { @apply badge bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200; }
+
+    /* Encabezados de sección (eyebrow + título) */
+@utility eyebrow { @apply text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-600; }

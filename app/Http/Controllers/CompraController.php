@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\CompraException;
 use App\Mail\ConfirmacionCompraMail;
+use App\Models\DetalleVenta;
+use App\Models\Evento;
 use App\Models\Venta;
 use App\Services\CompraService;
 use App\Services\MercadoPagoService;
@@ -30,11 +32,7 @@ class CompraController extends Controller
      */
     public function mostrarVenta(Request $request, $id)
     {
-        $venta = Venta::with([
-            'accesos',
-            'detalles.boletoEvento.zonaTeatro',
-            'detalles.boletoEvento.evento.teatro',
-        ])->find($id);
+        $venta = Venta::with(['accesos', 'evento.teatro'])->find($id);
 
         if (!$venta) {
             return response()->json(['message' => 'Orden no encontrada.'], 404);
@@ -62,8 +60,7 @@ class CompraController extends Controller
             }
         }
 
-        $primerDetalle = $venta->detalles->first();
-        $evento = $primerDetalle?->boletoEvento?->evento;
+        $evento = $venta->evento;
 
         return response()->json([
             'id'               => $venta->id,
@@ -137,7 +134,7 @@ class CompraController extends Controller
         $seConfirmoAhora = $this->compraService->confirmarPagoAprobado($venta);
 
         if ($seConfirmoAhora) {
-            $venta->refresh()->load(['usuario', 'accesos', 'detalles.boletoEvento.zonaTeatro', 'detalles.boletoEvento.evento.teatro']);
+            $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
 
             if ($venta->usuario?->correo) {
                 Mail::to($venta->usuario->correo)->queue(new ConfirmacionCompraMail($venta));
@@ -185,7 +182,7 @@ class CompraController extends Controller
         $seConfirmoAhora = $this->compraService->confirmarPagoAprobado($venta);
 
         if ($seConfirmoAhora) {
-            $venta->refresh()->load(['usuario', 'accesos', 'detalles.boletoEvento.zonaTeatro', 'detalles.boletoEvento.evento.teatro']);
+            $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
 
             if ($venta->usuario?->correo) {
                 Mail::to($venta->usuario->correo)->queue(new ConfirmacionCompraMail($venta));
@@ -202,19 +199,14 @@ class CompraController extends Controller
      */
     public function misBoletos(Request $request)
     {
-        $ventas = Venta::with([
-            'accesos',
-            'detalles.boletoEvento.zonaTeatro',
-            'detalles.boletoEvento.evento.teatro',
-        ])
+        $ventas = Venta::with(['accesos', 'evento.teatro'])
             ->where('usuario_id', $request->user()->id)
             ->where('estatus_pago', 'pagado')
             ->orderByDesc('fecha_venta')
             ->get();
 
         return response()->json($ventas->map(function ($venta) {
-            $primerDetalle = $venta->detalles->first();
-            $evento = $primerDetalle?->boletoEvento?->evento;
+            $evento = $venta->evento;
 
             return [
                 'id'          => $venta->id,
@@ -252,7 +244,7 @@ class CompraController extends Controller
     {
         $validated = $request->validate([
             'evento_id'      => 'required|exists:eventos,id',
-            'asiento_ids'    => 'required|array|min:1',
+            'asiento_ids'    => 'required|array|min:1|max:7', // máximo 7 boletos por orden en línea
             'asiento_ids.*'  => 'exists:asientos,id',
         ]);
 
@@ -285,7 +277,7 @@ class CompraController extends Controller
     {
         $validated = $request->validate([
             'evento_id'      => 'required|exists:eventos,id',
-            'asiento_ids'    => 'required|array|min:1',
+            'asiento_ids'    => 'required|array|min:1|max:7',
             'asiento_ids.*'  => 'exists:asientos,id',
             'metodo_pago'    => 'nullable|in:tarjeta,oxxo',
         ]);
@@ -314,18 +306,15 @@ class CompraController extends Controller
         ];
 
         try {
-            $venta->load(['detalles.boletoEvento.zonaTeatro', 'detalles.boletoEvento.evento']);
-
-            $boletos = $venta->detalles->map(function ($detalle) {
-                $zona = $detalle->boletoEvento->zonaTeatro;
-                $evento = $detalle->boletoEvento->evento;
-
-                return [
-                    'titulo'          => trim(($evento->titulo ?? 'Boleto') . ' - ' . ($zona->nombre_zona ?? 'General')),
-                    'cantidad'        => $detalle->cantidad,
-                    'precio_unitario' => (float) $detalle->boletoEvento->precio_base,
-                ];
-            })->all();
+            // Una partida por zona (misma zona y precio congelado en cada línea por asiento).
+            $tituloEvento = Evento::withTrashed()->whereKey($venta->evento_id)->value('titulo') ?? 'Boleto';
+            $boletos = DetalleVenta::where('venta_id', $venta->id)->get()
+                ->groupBy(fn ($d) => $d->zona_nombre . '|' . (float) $d->precio_unitario)
+                ->map(fn ($grupo) => [
+                    'titulo'          => trim($tituloEvento . ' - ' . ($grupo->first()->zona_nombre ?: 'General')),
+                    'cantidad'        => (int) $grupo->sum('cantidad'),
+                    'precio_unitario' => (float) $grupo->first()->precio_unitario,
+                ])->values()->all();
 
             $preferencia = $this->mercadoPago->crearPreferencia($venta, $boletos);
         } catch (MPApiException $e) {
@@ -430,7 +419,7 @@ class CompraController extends Controller
                 // dentro), y solo si esta llamada fue la que realmente confirmó el pago
                 // (evita reenviarlo ante notificaciones duplicadas de Mercado Pago).
                 if ($seConfirmoAhora) {
-                    $venta->refresh()->load(['usuario', 'accesos', 'detalles.boletoEvento.zonaTeatro', 'detalles.boletoEvento.evento.teatro']);
+                    $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
 
                     if ($venta->usuario?->correo) {
                         Mail::to($venta->usuario->correo)->queue(new ConfirmacionCompraMail($venta));
@@ -479,7 +468,7 @@ class CompraController extends Controller
                 $validated['metodo_pago']
             );
 
-            $venta->load(['accesos', 'detalles.boletoEvento.zonaTeatro', 'detalles.boletoEvento.evento.teatro']);
+            $venta->load(['accesos', 'evento.teatro']);
 
             Log::channel('auditoria')->info('AUDITORIA_VENTA_POS: Venta en taquilla realizada', [
                 'venta_id'           => $venta->id,

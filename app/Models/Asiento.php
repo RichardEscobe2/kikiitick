@@ -5,6 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Celda física de un layout (asiento, pasillo, escenario o espacio vacío). No tiene zona ni precio:
+ * eso es configuración comercial del evento (asientos_evento.zona_evento_id).
+ */
 class Asiento extends Model
 {
     use HasFactory;
@@ -12,23 +16,19 @@ class Asiento extends Model
     protected $table = 'asientos';
 
     protected $fillable = [
-        'teatro_id',
-        'zona_teatro_id',
+        'layout_id',
         'fila',
         'numero',
         'codigo',
         'slot_index',
+        'fila_idx',
+        'col_idx',
         'tipo',
     ];
 
-    public function teatro()
+    public function layout()
     {
-        return $this->belongsTo(Teatro::class, 'teatro_id');
-    }
-
-    public function zonaTeatro()
-    {
-        return $this->belongsTo(ZonaTeatro::class, 'zona_teatro_id');
+        return $this->belongsTo(LayoutRecinto::class, 'layout_id');
     }
 
     public function estadosEvento()

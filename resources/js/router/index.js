@@ -21,6 +21,8 @@ import ConfirmacionCompra from '../Views/ConfirmacionCompra.vue';
 import FichaOxxo from '../Views/FichaOxxo.vue';
 import MisBoletos from '../Views/MisBoletos.vue';
 import POSTaquilla from '../Views/POSTaquilla.vue';
+import DashboardOrganizador from '../Views/DashboardOrganizador.vue';
+import ControlAcceso from '../Views/ControlAcceso.vue';
 
 const routes = [
     {
@@ -122,6 +124,19 @@ const routes = [
                 name: 'Organizador',
                 component: Organizador,
                 meta: { requiresAuth: true, roles: ['organizador', 'admin'] }
+            },
+            {
+                path: 'organizador/dashboard',
+                name: 'DashboardOrganizador',
+                component: DashboardOrganizador,
+                meta: { requiresAuth: true, roles: ['organizador', 'admin'] }
+            },
+            {
+                // Mismos roles que AccesoController::validar(); la propiedad del evento se verifica en el backend.
+                path: 'puerta',
+                name: 'ControlAcceso',
+                component: ControlAcceso,
+                meta: { requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'] }
             },
             {
                 path: 'admin/usuarios',

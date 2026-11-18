@@ -6,6 +6,10 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\TeatroController;
+use App\Http\Controllers\AccesoController;
+use App\Http\Controllers\LayoutRecintoController;
+use App\Http\Controllers\EventoComercialController;
+use App\Http\Controllers\DashboardOrganizadorController;
 use App\Http\Controllers\EventoController; // <--- Controlador de Eventos
 use App\Http\Controllers\CompraController;
 use App\Http\Controllers\TaquillaController;
@@ -38,13 +42,10 @@ Route::prefix('api')->group(function () {
     // 🛡️ PROTECCIÓN ESTÁNDAR
     Route::middleware('throttle:60,1')->group(function () {
         
-        // Obtener eventos activos
-        // 🎨 precio_desde (MIN de boletos_evento.precio_base) y teatro_ubicacion se
-        // agregaron para el rediseño de Home.vue (mockup): "DESDE $X" en cada tarjeta
-        // y el filtro de "Ubicación" del buscador. LEFT JOIN porque un evento sin
-        // tarifas configuradas aún (organizador no las ha guardado) debe seguir
-        // apareciendo en el listado, solo con precio_desde en null — el frontend
-        // decide cómo mostrarlo, no se oculta el evento por falta de precio.
+        // Catálogo público de eventos activos (no archivados). precio_desde = tarifa mínima de sus zonas
+        // (zonas_evento); un evento activo siempre tiene tarifas, pero se mantiene el valor null por robustez.
+        // teatro_ubicacion alimenta el filtro de "Ubicación" del buscador. Se usa una subconsulta
+        // correlacionada (sin GROUP BY) para no romper bajo ONLY_FULL_GROUP_BY de MySQL.
         Route::get('/eventos', function () {
             return DB::table('eventos')
                 ->join('teatros', 'eventos.teatro_id', '=', 'teatros.id')
@@ -53,16 +54,14 @@ Route::prefix('api')->group(function () {
                     'teatros.nombre as teatro_nombre',
                     'teatros.ubicacion as teatro_ubicacion'
                 )
-                // 🐛 Un LEFT JOIN + GROUP BY inicial fallaba en MySQL real bajo
-                // ONLY_FULL_GROUP_BY (1055: eventos.teatro_id no está en GROUP BY) —
-                // una subconsulta correlacionada evita el GROUP BY por completo y es
-                // más simple de leer.
                 ->selectSub(function ($query) {
-                    $query->from('boletos_evento')
+                    $query->from('zonas_evento')
                         ->selectRaw('MIN(precio_base)')
-                        ->whereColumn('boletos_evento.evento_id', 'eventos.id');
+                        ->whereColumn('zonas_evento.evento_id', 'eventos.id');
                 }, 'precio_desde')
                 ->where('eventos.estatus', 'activo')
+                ->whereNull('eventos.deleted_at')   // el query builder no aplica el SoftDeletes del modelo
+                ->whereNull('teatros.deleted_at')
                 ->orderBy('eventos.fecha_hora')
                 ->get();
         });
@@ -138,6 +137,9 @@ Route::prefix('api')->group(function () {
 
         // 🎫 Historial de compras completadas del usuario, para "Mis Boletos"
         Route::get('/mis-boletos', [CompraController::class, 'misBoletos']);
+
+        // 🚪 Control de acceso en puerta: rol (admin/organizador dueño/vendedor del dueño) se verifica en el controlador.
+        Route::post('/accesos/validar', [AccesoController::class, 'validar'])->middleware('throttle:120,1');
     });
 
     // 🏛️ RUTAS DE ORGANIZADOR (RN-02: requieren sesión Sanctum + rol 'organizador' aprobado, o admin)
@@ -145,19 +147,34 @@ Route::prefix('api')->group(function () {
         Route::get('/organizador/teatros', [TeatroController::class, 'index']);
         Route::post('/organizador/teatros', [TeatroController::class, 'store']);
         Route::put('/organizador/teatros/{id}', [TeatroController::class, 'update']);
+
+        // 🧱 Plano físico versionado (sin zonas ni precios: eso es configuración de cada evento).
+        Route::post('/organizador/layouts/previsualizar', [LayoutRecintoController::class, 'previsualizar']);
+        Route::get('/organizador/teatros/{id}/layouts', [LayoutRecintoController::class, 'index']);
+        Route::post('/organizador/teatros/{id}/layouts', [LayoutRecintoController::class, 'store']);
+        Route::get('/organizador/layouts/{id}', [LayoutRecintoController::class, 'show']);
+        Route::put('/organizador/layouts/{id}', [LayoutRecintoController::class, 'update']);
+        Route::post('/organizador/layouts/{id}/publicar', [LayoutRecintoController::class, 'publicar']);
         Route::delete('/organizador/teatros/{id}', [TeatroController::class, 'destroy']);
 
-        Route::post('/organizador/teatros/{id}/zonas', [TeatroController::class, 'storeZona']);
-        Route::delete('/organizador/zonas/{id}', [TeatroController::class, 'destroyZona']);
 
         // 🎟️ EVENTOS
         Route::get('/organizador/eventos', [EventoController::class, 'index']);
         Route::post('/organizador/eventos', [EventoController::class, 'store']);
         Route::put('/organizador/eventos/{id}', [EventoController::class, 'update']);
         Route::delete('/organizador/eventos/{id}', [EventoController::class, 'destroy']);
+        Route::patch('/organizador/eventos/{id}/estatus', [EventoController::class, 'cambiarEstatus']);
 
-        Route::get('/organizador/eventos/{id}/precios', [EventoController::class, 'getPrecios']);
-        Route::post('/organizador/eventos/{id}/precios', [EventoController::class, 'guardarPrecios']);
+        // 💲 Configuración comercial del evento: zonas, tarifas, asignación sobre el plano y publicación.
+        Route::get('/organizador/eventos/{id}/configuracion', [EventoComercialController::class, 'configuracion']);
+        Route::post('/organizador/eventos/{id}/zonas', [EventoComercialController::class, 'crearZona']);
+        Route::put('/organizador/eventos/{id}/zonas/asignacion', [EventoComercialController::class, 'asignar']);
+        Route::put('/organizador/zonas-evento/{id}', [EventoComercialController::class, 'actualizarZona']);
+        Route::delete('/organizador/zonas-evento/{id}', [EventoComercialController::class, 'eliminarZona']);
+        Route::post('/organizador/eventos/{id}/publicar', [EventoComercialController::class, 'publicar']);
+        Route::get('/organizador/eventos/{id}/dashboard', [DashboardOrganizadorController::class, 'show']);
+        Route::get('/organizador/eventos/{id}/dashboard/export', [DashboardOrganizadorController::class, 'exportar']);
+
 
         // 🏧 Gestión de taquillas y cajeros (Módulo 5, Fase 2) — mismo middleware
         // ['auth:sanctum', 'organizador'] de arriba (organizador aprobado o admin);

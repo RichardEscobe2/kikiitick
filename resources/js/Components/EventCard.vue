@@ -1,14 +1,14 @@
 <template>
   <div
-    class="group bg-white rounded-2xl shadow-sm hover:shadow-xl transition-shadow duration-300 border border-gray-100 overflow-hidden flex flex-col h-full cursor-pointer"
+    class="group card-hover overflow-hidden flex flex-col h-full cursor-pointer"
     @click="irAlEvento"
   >
     <!-- IMAGEN + BADGE DE CATEGORÍA -->
-    <div class="relative">
+    <div class="relative overflow-hidden bg-indigo-50">
       <img
         :src="evento?.imagen_url"
         :alt="evento?.titulo"
-        class="w-full h-44 sm:h-48 object-cover group-hover:scale-105 transition-transform duration-300"
+        class="w-full aspect-[16/10] object-cover group-hover:scale-105 transition-transform duration-500"
         @error="e => e.target.src = imagenFallback"
         loading="lazy"
       />
@@ -18,6 +18,11 @@
       >
         {{ evento.categoria }}
       </span>
+      <span v-if="fechaCorta" class="absolute top-3 right-3 px-2.5 py-1.5 text-center leading-none bg-white rounded-xl shadow-card">
+        <span class="block text-[9px] font-bold uppercase text-indigo-600">{{ fechaCorta.mes }}</span>
+        <span class="block text-base font-black text-gray-900">{{ fechaCorta.dia }}</span>
+      </span>
+      <span :class="[estadoBadge.clase, 'absolute bottom-3 left-3']">{{ estadoBadge.texto }}</span>
     </div>
 
     <!-- CONTENIDO -->
@@ -34,15 +39,15 @@
 
       <div class="mt-auto pt-4 flex items-center justify-between gap-3">
         <div v-if="evento?.precio_desde" class="leading-tight">
-          <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Desde</p>
-          <p class="text-lg font-extrabold text-gray-900">${{ precioFormateado }}</p>
+          <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">Desde</p>
+          <p class="text-lg font-extrabold text-gray-900">${{ precioFormateado }} <span class="text-[10px] font-bold text-gray-500">MXN</span></p>
         </div>
-        <p v-else class="text-xs text-gray-400 italic">Precio por confirmar</p>
+        <p v-else class="text-xs text-gray-500 italic">Precio por confirmar</p>
 
         <button
           @click.stop="irAlEvento"
           type="button"
-          class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-all shadow-sm cursor-pointer shrink-0"
+          class="btn-primary px-4 py-2 text-xs shrink-0"
         >
           Ver boletos
         </button>
@@ -70,6 +75,20 @@ const imagenFallback = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
 const precioFormateado = computed(() => {
   const num = Number(props.evento?.precio_desde || 0);
   return Number.isInteger(num) ? num.toString() : num.toFixed(2);
+});
+
+const fechaCorta = computed(() => {
+  const f = props.evento?.fecha_hora ? new Date(props.evento.fecha_hora) : null;
+  if (!f || isNaN(f)) return null;
+  return { mes: f.toLocaleString('es-MX', { month: 'short' }).replace('.', ''), dia: f.getDate() };
+});
+
+// Insignia de disponibilidad derivada de lo que ya entrega el API (fecha y precio): sin inventar aforo.
+const estadoBadge = computed(() => {
+  const f = props.evento?.fecha_hora ? new Date(props.evento.fecha_hora) : null;
+  if (f && f - Date.now() < 7 * 86400000 && f > Date.now()) return { texto: '🔥 Esta semana', clase: 'badge bg-amber-400 text-amber-950' };
+  if (!props.evento?.precio_desde) return { texto: 'Próximamente', clase: 'badge bg-gray-900/70 text-white' };
+  return { texto: 'Boletos disponibles', clase: 'badge bg-emerald-500 text-white' };
 });
 
 const irAlEvento = () => {

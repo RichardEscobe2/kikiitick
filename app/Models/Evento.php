@@ -4,15 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Evento extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'eventos';
 
     protected $fillable = [
         'teatro_id',
+        'layout_id',
         'titulo',
         'descripcion',
         'imagen_url',
@@ -35,12 +37,14 @@ class Evento extends Model
         return $this->belongsTo(Teatro::class, 'teatro_id');
     }
 
-    /**
-     * Relación: Un evento tiene configuradas varias tarifas/boletos por zona (NUEVA)
-     */
-    public function boletosEvento()
+    public function layout()
     {
-        return $this->hasMany(BoletoEvento::class, 'evento_id');
+        return $this->belongsTo(LayoutRecinto::class, 'layout_id');
+    }
+
+    public function zonasEvento()
+    {
+        return $this->hasMany(ZonaEvento::class, 'evento_id')->orderBy('orden');
     }
 
     public function asientosEvento()

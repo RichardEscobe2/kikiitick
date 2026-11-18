@@ -1,0 +1,55 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+KikiiTick: ticket sales for live events (seat-map selection, Mercado Pago checkout, physical box-office POS). Laravel 13 (PHP ^8.3) API + Vue 3 SPA (Vue Router, Tailwind 4, Vite). Code, DB columns, routes and comments are in **Spanish** — follow that naming (`correo`, `contrasena`, `evento`, `teatro`, `asiento`, `venta`, `taquilla`).
+
+## Commands
+
+Local (no Docker; `.env` from `.env.example` uses SQLite):
+
+```bash
+composer setup                      # install, .env, key, migrate, npm install, build
+php artisan migrate --seed          # seed users: admin/organizador/taquilla/cliente@kikiitick.com, password `password123` (+ 3 venues, one an arena 360°, and 4 published events)
+php artisan serve                   # API + SPA shell on :8000
+npm run dev                         # Vite HMR (needed when editing resources/js)
+npm run build                       # required after JS/Vue changes if not running `npm run dev`
+composer dev                        # serve + queue:listen + pail + vite together
+
+php artisan test                    # whole suite (SQLite in-memory via phpunit.xml)
+php artisan test --filter=NombreDelTest          # single test / method
+php artisan test tests/Feature/AdminProteccionTest.php
+./vendor/bin/phpstan analyse --level=1 app       # CI runs this; baseline in phpstan-baseline.neon (24 known relationExistence false positives — new findings fail CI)
+```
+
+CI (`.github/workflows/ci.yml`) runs PHPStan and `php artisan test`. No JS tests or linter exist. Tests never write to the real audit log: `tests/TestCase.php` redirects the `auditoria` channel to `storage/logs/testing/` (the admin viewer only shows the 500 newest real entries).
+
+Docker (`docker compose up -d --build`) is the documented production-like stack (MySQL 8, Nginx, php-fpm, queue-worker, scheduler, Mailpit). App code is **baked into the image** (no bind mount), so changes need `docker compose build app`; `public/` is a named volume seeded only on first creation — see README for recreating it. The `app` image is a `--no-dev` build, so it has no PHPUnit.
+
+Mail: Mailpit SMTP `127.0.0.1:1025`, UI `:8025` (set `MAIL_MAILER=smtp` in `.env`; default `.env.example` logs mail instead).
+
+## Architecture
+
+**Single-origin SPA + API.** `routes/web.php` holds *all* routes: everything under `/api/*` is JSON, and a catch-all `/{any?}` returns `welcome.blade.php`, which boots the Vue SPA (`resources/js/app.js`, router in `resources/js/router`). There is no `routes/api.php`. Auth is **Sanctum session cookies** (`statefulApi()`), not bearer tokens: clients call `GET /sanctum/csrf-cookie` first and send `X-XSRF-TOKEN`. Route-level `meta.requiresAuth` is enforced client-side by the router using the `useAuth` composable; the real authorization is server-side middleware (`auth:sanctum`, `admin`, organizador-approved) plus per-controller role checks (e.g. POS endpoints check role inside the controller).
+
+**Layering:** thin controllers (`app/Http/Controllers`) → `app/Services` for business logic. The important ones:
+- `CompraService`: online and POS sales on the per-event model. Seat reservation uses an **optimistic atomic `UPDATE`** (conditional on the expected state, bumping `asientos_evento.lock_version`; affected rows are compared with the requested ones, all-or-nothing) — no `lockForUpdate` on rows that may not exist. 5-minute hold (RN-05) for card, 24h for cash (OXXO/SPEI). Each sale line **freezes** zone name, unit price and unit commission. A late payment never steals a seat another buyer took (the lost ticket is revoked and `AUDITORIA_VENTA_CONFLICTO` is logged for a manual refund). Throws `CompraException`.
+- `LayoutGeneratorService` (pure): builds the cell grid for a venue — *frontal* (stage row on top) or *arena 360°* (central stage block replacing seats) — from rows, seats per row and aisle columns.
+- `LayoutRecintoService`: lifecycle of a venue's versioned floor plan (`borrador` → `publicado` → `archivado`). A layout is edited in place only while no event uses it; otherwise clone → edit → publish a new version.
+- `EventoComercialService`: an event's zones, fares and assignment of zones onto the seats of the plan it pinned; publishing requires every seat to have a zone with fare > 0.
+- `AccesoSeguridad`: HMAC of each ticket (token + sale + event + seat), re-verified by the gate scanner (`AccesoController`).
+- `MercadoPagoService`: preference creation and payment lookup (`mercadopago/dx-php`).
+
+**Payment flow (Módulo 5):** reserve → create MP preference → user pays → confirmed by up to three paths that must stay idempotent: user return redirect, `POST /api/pagos/webhook` (public, CSRF-exempt in `bootstrap/app.php`, authenticity via HMAC signature verified in `CompraController`), and the scheduled `ReconciliarPagosPendientes` command. `CancelarVentasPendientesExpiradas` frees abandoned pending sales/seats. Both are scheduled in `routes/console.php` (every 10 / 5 min, `withoutOverlapping`) and only run if a scheduler (`schedule:work` / cron) is up. Confirmation emails go through the `database` queue, so a queue worker is needed for them.
+
+**Data model quirks:** `User` maps to table `usuarios` with `correo` / `contrasena` (custom `getAuthPassword`), no timestamps. Roles: cliente, organizador (needs approval via `solicitudes_organizador`), vendedor (POS cashier tied to a `Taquilla` and to an organizer via `organizador_padre_id`), admin. The domain is split in **three layers** — keep them apart:
+- **Physical:** `Teatro` (only its legal capacity `capacidad_total`; soft-deleted) → `LayoutRecinto` (versioned plan) → `Asiento` (a grid cell: `asiento|pasillo|escenario|vacio`, positioned by `fila_idx`/`col_idx`, labelled A, B, C… only on rows that contain seats). **A venue has no zones and no prices.**
+- **Commercial:** `Evento` (soft-deleted) pins one `layout_id` at creation and is born `borrador`; it owns its `ZonaEvento` rows (name, colour, fare, optional `comision_unitaria`) and the inventory `AsientoEvento` (state, hold, `lock_version`, `zona_evento_id`). The same seat can have different zones/prices in different events.
+- **Transactional:** `Venta` (always has `evento_id`) → `DetalleVenta` (**one row per seat**, with frozen `zona_nombre`/`precio_unitario`/`comision_unitaria`) → `Acceso` (ticket/QR, linked to its seat and line). Ticket commission = event `comision_fija_empresa` + zone `comision_unitaria`.
+Money-bearing FKs are `restrictOnDelete`; nothing financial cascades. `GET /api/eventos` is an inline closure in `routes/web.php` using the query builder (a correlated subquery for `precio_desde` over `zonas_evento` — avoids `GROUP BY`, which broke under MySQL `ONLY_FULL_GROUP_BY`; the query builder bypasses `SoftDeletes`, so it filters `deleted_at` by hand). Tests run on SQLite but production is MySQL, so write queries that work on both.
+
+**Cross-cutting:** rate limiters per route group (named `auth-throttle` defined in `AppServiceProvider`); `SecureHeaders` middleware appended globally; auth events logged to the dedicated `auditoria` channel (`storage/logs/auditoria.log`, 90-day daily rotation), viewable by admins at `/api/admin/logs/auditoria`; trusted proxies set to `*` (assumes php-fpm is only reachable through our own Nginx).
+
+Frontend: pages in `resources/js/Views`, shared UI in `Components`, state in `composables` (`useAuth`, `useAuthModal` — the "frictionless" modal that asks for login at reservation time instead of redirecting; `useReserva` — the active reservation shared between the event page and the payment page). The event page (`EventoLanding`) holds the seat map + "Tu Selección" panel and `EventoCheckout` is the payment step. The seat map (`MapaAsientos`) is shared by buyers and the POS. The organizer panel (`Views/Organizador.vue`) is a thin shell over `Components/organizador/*` (venues → `RecintoWizard` + `EditorLayoutRecinto`; events → `EventoWizard` → `ConfiguradorZonasEvento`); both editors paint on the generic `LienzoCeldas` grid. Checkout is intentionally public to browse; login is requested when reserving.
+
+API reference: `KikiiTick_API_Postman.json`.

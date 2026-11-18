@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\ZonaTeatro;
 use App\Services\SeatGeneratorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\TestCase;
 
 /**
@@ -23,7 +24,7 @@ use Tests\TestCase;
  */
 class AuditoriaTransaccionalTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, CreaEventosModeloNuevo;
 
     /**
      * Ejecuta $accion() y devuelve SOLO el contenido que se agregó al log de
@@ -33,7 +34,7 @@ class AuditoriaTransaccionalTest extends TestCase
      */
     private function contenidoNuevoDeAuditoria(callable $accion): string
     {
-        $archivo = storage_path('logs/auditoria-' . now()->format('Y-m-d') . '.log');
+        $archivo = $this->archivoAuditoriaDeHoy();
         $offsetInicial = file_exists($archivo) ? filesize($archivo) : 0;
 
         $accion();
@@ -47,51 +48,13 @@ class AuditoriaTransaccionalTest extends TestCase
 
     private function crearEventoConAsientos(int $numAsientos = 5): array
     {
-        $organizador = User::factory()->organizador()->create();
+        // Evento del modelo por evento (plano + zona con tarifa + publicado), una fila de $numAsientos butacas.
+        $r = $this->crearEventoVendible(1, $numAsientos, 300, 0);
 
-        $teatro = Teatro::create([
-            'usuario_id'         => $organizador->id,
-            'nombre'             => 'Teatro Auditoria',
-            'ubicacion'          => 'Calle Falsa 1',
-            'capacidad_total'    => $numAsientos,
-            'filas_totales'      => 1,
-            'asientos_por_fila'  => $numAsientos,
-            'pasillos_slots'     => [],
-            'posicion_escenario' => 'arriba',
-        ]);
-        SeatGeneratorService::generarAsientosParaTeatro($teatro);
-
-        $zona = ZonaTeatro::create([
-            'teatro_id'          => $teatro->id,
-            'nombre_zona'        => 'General',
-            'nivel_proximidad'   => '1x',
-            'capacidad_asientos' => $numAsientos,
-            'fila_inicio'        => 'A',
-            'fila_fin'           => 'A',
-        ]);
-        Asiento::where('teatro_id', $teatro->id)->update(['zona_teatro_id' => $zona->id]);
-
-        $evento = Evento::create([
-            'teatro_id'  => $teatro->id,
-            'titulo'     => 'Evento Auditoria',
-            'imagen_url' => 'https://example.com/x.jpg',
-            'categoria'  => 'Concierto',
-            'fecha_hora' => now()->addDays(5),
-            'estatus'    => 'activo',
-        ]);
-
-        BoletoEvento::create([
-            'evento_id'        => $evento->id,
-            'zona_teatro_id'   => $zona->id,
-            'precio_base'      => 300,
-            'stock_disponible' => $numAsientos,
-        ]);
-
-        SeatGeneratorService::inicializarAsientosEvento($evento);
-
-        $asientoIds = Asiento::where('teatro_id', $teatro->id)->orderBy('slot_index')->pluck('id')->all();
-
-        return compact('organizador', 'teatro', 'zona', 'evento', 'asientoIds');
+        return [
+            'organizador' => $r['organizador'], 'teatro' => $r['teatro'], 'zona' => $r['zona'],
+            'evento' => $r['evento'], 'asientoIds' => $r['asientoIds'],
+        ];
     }
 
     public function test_reservar_asientos_registra_auditoria(): void

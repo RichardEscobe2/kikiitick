@@ -1,55 +1,43 @@
 <template>
-  <header class="bg-white border-b border-gray-100 sticky top-0 z-40">
+  <header class="bg-white/90 backdrop-blur border-b border-gray-200/70 sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
       <!-- ============ DESKTOP (md+) ============ -->
-      <div class="hidden md:flex items-center justify-between h-16">
-        <div class="flex items-center gap-8">
-          <router-link to="/" class="text-xl font-extrabold text-indigo-600 shrink-0">KikiiTick</router-link>
+      <div class="hidden md:flex items-center gap-6 h-16">
+        <router-link to="/" class="flex items-center gap-2 shrink-0" aria-label="KikiiTick, inicio">
+          <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center text-base shadow-sm" aria-hidden="true">🎟</span>
+          <span class="text-xl font-black tracking-tight text-ink-900">Kikii<span class="text-indigo-600">Tick</span></span>
+        </router-link>
 
-          <nav class="flex items-center gap-6 text-sm font-semibold">
-            <router-link
-              to="/"
-              class="pb-1 border-b-2 transition-colors"
-              :class="$route.name === 'Home' ? 'text-indigo-600 border-indigo-600' : 'text-gray-600 border-transparent hover:text-gray-900'"
-            >
-              Explorar
-            </router-link>
-            <router-link
-              v-if="enlaceOrganizar"
-              :to="enlaceOrganizar"
-              class="pb-1 border-b-2 border-transparent text-gray-600 hover:text-gray-900 transition-colors"
-            >
-              Organizar
-            </router-link>
-            <button
-              v-else
-              type="button"
-              @click="abrirSolicitudModal"
-              class="pb-1 border-b-2 border-transparent text-gray-600 hover:text-gray-900 transition-colors cursor-pointer"
-            >
-              Organizar
-            </button>
-          </nav>
-        </div>
+        <!-- Buscador global -->
+        <form @submit.prevent="buscar" role="search" class="flex-1 max-w-xl relative">
+          <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input v-model="busqueda" type="search" aria-label="Buscar eventos" placeholder="Buscar artistas, eventos o recintos"
+            class="w-full pl-10 pr-4 py-2 bg-gray-100 hover:bg-gray-100/70 border border-transparent focus:bg-white focus:border-indigo-300 rounded-full text-sm placeholder-gray-500 transition-colors" />
+        </form>
+
+        <nav class="flex items-center gap-1 text-sm font-semibold ml-auto" aria-label="Principal">
+          <router-link to="/" class="px-3 py-2 rounded-lg transition-colors"
+            :class="$route.name === 'Home' ? 'text-indigo-700 bg-indigo-50' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'">Explorar</router-link>
+          <router-link v-for="e in enlacesRol" :key="e.to" :to="e.to" class="px-3 py-2 rounded-lg transition-colors whitespace-nowrap"
+            :class="$route.path === e.to ? 'text-indigo-700 bg-indigo-50' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'">{{ e.t }}</router-link>
+          <button v-if="isAuthenticated && userRole === 'cliente'" type="button" @click="abrirSolicitudModal" class="px-3 py-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 cursor-pointer">Organizar</button>
+          <router-link v-if="!isAuthenticated" to="/registro-organizador" class="px-3 py-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100">Organizar</router-link>
+        </nav>
 
         <!-- Sin sesión: par Iniciar Sesión / Crear Cuenta -->
-        <div v-if="!isAuthenticated" class="flex items-center gap-3 shrink-0">
-          <router-link to="/login" class="text-sm font-semibold text-gray-700 hover:text-gray-900 transition-colors">
-            Iniciar Sesión
-          </router-link>
-          <router-link
-            to="/registro"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-full transition-colors"
-          >
-            Crear Cuenta
-          </router-link>
+        <div v-if="!isAuthenticated" class="flex items-center gap-2 shrink-0">
+          <router-link to="/login" class="btn-ghost px-4 py-2 text-sm rounded-full">Iniciar sesión</router-link>
+          <router-link to="/registro" class="btn-primary px-4 py-2 text-sm rounded-full">Crear cuenta</router-link>
         </div>
 
         <!-- Con sesión: menú de perfil -->
         <div v-else class="relative shrink-0">
           <button
             @click="menuAbierto = !menuAbierto"
+            aria-label="Menú de perfil" :aria-expanded="menuAbierto" aria-haspopup="menu"
             class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center hover:bg-indigo-200 transition-colors cursor-pointer"
           >
             {{ inicialUsuario }}
@@ -101,6 +89,22 @@
                 class="block px-4 py-2 text-sm hover:bg-indigo-50 hover:text-indigo-600 transition font-medium text-indigo-600"
               >
                 🎪 Panel Organizador
+              </router-link>
+              <router-link
+                v-if="['organizador', 'admin'].includes(userRole)"
+                to="/organizador/dashboard"
+                @click="menuAbierto = false"
+                class="block px-4 py-2 text-sm hover:bg-indigo-50 hover:text-indigo-600 transition font-medium text-indigo-600"
+              >
+                📊 Dashboard de ventas
+              </router-link>
+              <router-link
+                v-if="['vendedor', 'organizador', 'admin'].includes(userRole)"
+                to="/puerta"
+                @click="menuAbierto = false"
+                class="block px-4 py-2 text-sm hover:bg-indigo-50 hover:text-indigo-600 transition font-medium text-indigo-600"
+              >
+                🚪 Control de acceso
               </router-link>
               <router-link
                 v-if="['organizador', 'admin'].includes(userRole)"
@@ -167,7 +171,7 @@
           </div>
         </div>
 
-        <router-link to="/" class="justify-self-center text-lg font-extrabold text-indigo-600">KikiiTick</router-link>
+        <router-link to="/" class="justify-self-center text-lg font-black tracking-tight text-ink-900">Kikii<span class="text-indigo-600">Tick</span></router-link>
 
         <!-- Con sesión: acceso directo a Perfil. Sin sesión: navega a la
              vista completa de Login (no abre el modal) — regla explícita de
@@ -185,18 +189,49 @@
         </router-link>
       </div>
 
+      <form @submit.prevent="buscar" role="search" class="md:hidden pb-3 relative">
+        <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-[calc(50%-6px)] -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input v-model="busqueda" type="search" aria-label="Buscar eventos" placeholder="Buscar eventos o recintos"
+          class="w-full pl-10 pr-4 py-2 bg-gray-100 border border-transparent focus:bg-white focus:border-indigo-300 rounded-full text-sm placeholder-gray-500" />
+      </form>
+
     </div>
   </header>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
 import { useSolicitudOrganizadorModal } from '../composables/useSolicitudOrganizadorModal';
 
 const { user, isAuthenticated, userRole, isVendedor, logout } = useAuth();
 const { abrirSolicitudModal } = useSolicitudOrganizadorModal();
+const route = useRoute();
+const router = useRouter();
 const menuAbierto = ref(false);
+const busqueda = ref(String(route.query.q || ''));
+watch(() => route.query.q, (q) => { busqueda.value = String(q || ''); });
+// El buscador global lleva al catálogo con ?q= (Home filtra con ese valor).
+const buscar = () => {
+  const q = busqueda.value.trim();
+  router.push({ name: 'Home', query: q ? { q } : {} });
+};
+// Navegación por rol: solo se muestra lo que el rol realmente puede usar.
+const enlacesRol = computed(() => {
+  const r = userRole.value;
+  const l = [];
+  if (!isAuthenticated.value) return l;
+  if (r === 'cliente' || r === 'organizador' || r === 'admin') l.push({ to: '/mis-boletos', t: 'Mis boletos' });
+  if (r === 'organizador') l.push({ to: '/organizador', t: 'Panel organizador' });
+  if (r === 'organizador' || r === 'admin') l.push({ to: '/organizador/dashboard', t: 'Ventas' });
+  if (r === 'organizador' || r === 'admin') l.push({ to: '/pos', t: 'Taquilla POS' });
+  if (r === 'vendedor' || r === 'organizador' || r === 'admin') l.push({ to: '/puerta', t: 'Control de acceso' });
+  if (r === 'admin') l.push({ to: '/admin/usuarios', t: 'Administración' });
+  return l;
+});
 const menuMovilAbierto = ref(false);
 
 const inicialUsuario = computed(() => (user.value?.nombre || 'U').trim().charAt(0).toUpperCase());

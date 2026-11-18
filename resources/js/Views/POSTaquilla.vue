@@ -105,126 +105,15 @@
               <p class="text-xs font-medium text-gray-500">Cargando mapa del recinto...</p>
             </div>
 
-            <div v-else-if="asientosMaster.length" class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-              <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4 pb-3 border-b border-gray-100">
-                <div>
-                  <h3 class="text-sm font-bold text-gray-900">🪑 Distribución del Recinto</h3>
-                  <p class="text-[11px] text-gray-500">Toca un asiento disponible para venderlo</p>
-                </div>
-
-                <!-- CONTROLES DE ZOOM / PAN -->
-                <div class="flex items-center gap-1.5 bg-gray-50 rounded-xl p-1 border border-gray-100">
-                  <button type="button" @click="zoomOut" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white shadow-xs text-gray-600 font-black hover:bg-gray-100 cursor-pointer">−</button>
-                  <span class="text-[10px] font-bold text-gray-500 w-10 text-center">{{ Math.round(zoomLevel * 100) }}%</span>
-                  <button type="button" @click="zoomIn" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white shadow-xs text-gray-600 font-black hover:bg-gray-100 cursor-pointer">+</button>
-                  <button type="button" @click="resetZoom" class="ml-1 px-2 h-7 flex items-center justify-center rounded-lg bg-white shadow-xs text-gray-500 text-[10px] font-bold hover:bg-gray-100 cursor-pointer">Restablecer</button>
-                </div>
-              </div>
-
-              <div class="flex items-center justify-between gap-3 text-xs font-medium text-gray-600 mb-4 bg-gray-50 p-3 rounded-xl flex-wrap">
-                <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 bg-indigo-600 rounded-md"></span> Seleccionado</div>
-                <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 bg-gray-300 rounded-md"></span> Ocupado</div>
-                <div class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-md" style="background:#059669"></span> Disponible</div>
-                <div class="text-[11px] text-gray-500 font-semibold">🔍 Usa los controles de zoom o arrastra para navegar</div>
-              </div>
-
-              <!-- LIENZO CON ZOOM/PAN -->
-              <div
-                class="relative overflow-hidden rounded-xl border border-gray-100 bg-gray-50/50 select-none"
-                :class="arrastrando ? 'cursor-grabbing' : 'cursor-grab'"
-                style="height: 480px;"
-                @mousedown="iniciarPan"
-                @mousemove="moverPan"
-                @mouseup="detenerPan"
-                @mouseleave="detenerPan"
-              >
-                <div
-                  class="absolute inset-0 flex items-center justify-center transition-transform"
-                  :class="{ 'duration-200 ease-out': !arrastrando }"
-                  :style="{ transform: `translate(${panX}px, ${panY}px) scale(${zoomLevel})` }"
-                >
-                  <div class="p-4">
-                    <!-- ESCENARIO FRONTAL -->
-                    <div v-if="teatroActual?.posicion_escenario !== 'centro'" class="mb-6 flex justify-center">
-                      <div class="w-64 py-2 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-400 text-gray-950 text-xs font-black rounded-lg text-center shadow-md tracking-widest uppercase border-b-4 border-amber-600">
-                        🎭 ESCENARIO
-                      </div>
-                    </div>
-
-                    <!-- VISTA 1: ARENA / RING 360° -->
-                    <svg v-if="teatroActual?.posicion_escenario === 'centro'" viewBox="0 0 850 850" class="w-[560px] h-[560px]">
-                      <g transform="translate(425, 425)">
-                        <rect x="-55" y="-55" width="110" height="110" rx="12" fill="#f59e0b" stroke="#b45309" stroke-width="4" />
-                        <text x="0" y="-6" text-anchor="middle" fill="#0f172a" font-weight="900" font-size="14" letter-spacing="1">RING</text>
-                        <text x="0" y="14" text-anchor="middle" fill="#0f172a" font-weight="800" font-size="11">360°</text>
-                      </g>
-
-                      <g v-for="(asientosFila, filaNombre) in asientosAgrupadosPorFila" :key="filaNombre">
-                        <template v-for="(asiento, idx) in asientosFila" :key="asiento.id">
-                          <circle
-                            v-if="asiento.es_pasillo"
-                            :cx="calcularPosicionArena(filaNombre, idx, asientosFila.length).x"
-                            :cy="calcularPosicionArena(filaNombre, idx, asientosFila.length).y"
-                            r="3"
-                            fill="#d1d5db"
-                          />
-                          <g
-                            v-else
-                            @click="toggleSeleccionAsiento(asiento)"
-                            class="cursor-pointer"
-                            :class="{ 'pointer-events-none': asiento.estatus !== 'disponible' && !estaSeleccionado(asiento.id) }"
-                          >
-                            <rect
-                              :x="calcularPosicionArena(filaNombre, idx, asientosFila.length).x - 10"
-                              :y="calcularPosicionArena(filaNombre, idx, asientosFila.length).y - 8"
-                              width="20" height="16" rx="3.5"
-                              :fill="obtenerColorAsientoSvg(asiento)"
-                              :stroke="estaSeleccionado(asiento.id) ? '#1e1b4b' : '#ffffff'"
-                              :stroke-width="estaSeleccionado(asiento.id) ? 2.5 : 0.8"
-                            />
-                            <text
-                              :x="calcularPosicionArena(filaNombre, idx, asientosFila.length).x"
-                              :y="calcularPosicionArena(filaNombre, idx, asientosFila.length).y + 3.5"
-                              text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="bold" class="pointer-events-none"
-                            >{{ asiento.numero }}</text>
-                            <title>{{ `Fila ${asiento.fila} - Asiento ${asiento.numero} · $${asiento.precio_base} MXN` }}</title>
-                          </g>
-                        </template>
-                      </g>
-                    </svg>
-
-                    <!-- VISTA 2: GRID CARTESIANO -->
-                    <div v-else class="space-y-2 flex flex-col items-center">
-                      <div v-for="(asientosFila, filaNombre) in asientosAgrupadosPorFila" :key="filaNombre" class="flex items-center gap-2">
-                        <span class="w-8 text-xs font-bold text-gray-500 text-center uppercase shrink-0 font-mono">{{ filaNombre }}</span>
-                        <div class="flex items-center gap-1.5">
-                          <template v-for="asiento in asientosFila" :key="asiento.id">
-                            <div v-if="asiento.es_pasillo" class="w-7 h-7 bg-gray-100 rounded-md border border-dashed border-gray-200 flex items-center justify-center text-[10px] text-gray-400 shrink-0">🚶</div>
-                            <button
-                              v-else
-                              type="button"
-                              @click="toggleSeleccionAsiento(asiento)"
-                              :disabled="asiento.estatus !== 'disponible' && !estaSeleccionado(asiento.id)"
-                              :title="`Fila ${asiento.fila} - Asiento ${asiento.numero} · $${asiento.precio_base} MXN`"
-                              :style="asiento.estatus === 'disponible' && !estaSeleccionado(asiento.id) ? { backgroundColor: asiento.color_zona } : {}"
-                              :class="[
-                                'w-7 h-7 rounded-md text-[10px] font-bold text-white transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-xs',
-                                estaSeleccionado(asiento.id)
-                                  ? '!bg-indigo-600 shadow-md ring-2 ring-indigo-400 z-10'
-                                  : asiento.estatus !== 'disponible'
-                                    ? '!bg-gray-200 !text-gray-400 cursor-not-allowed'
-                                    : 'hover:opacity-80',
-                              ]"
-                            >{{ asiento.numero }}</button>
-                          </template>
-                        </div>
-                        <span class="w-8 text-xs font-bold text-gray-500 text-center uppercase shrink-0 font-mono">{{ filaNombre }}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <MapaAsientos
+              v-else-if="asientosMaster.length"
+              :asientos="asientosMaster"
+              :zonas="zonas"
+              :seleccionados="asientosSeleccionados.map((a) => a.id)"
+              titulo="🪑 Distribución del Recinto"
+              subtitulo="Toca un asiento disponible para venderlo. Arrastra para mover el plano."
+              @toggle="toggleSeleccionAsiento"
+            />
 
             <div v-else class="text-center py-16 bg-white rounded-2xl shadow-sm border border-gray-100 text-xs text-gray-400">
               Este evento no tiene asientos configurados.
@@ -404,6 +293,7 @@
 </template>
 
 <script setup>
+import MapaAsientos from '../Components/MapaAsientos.vue';
 import { ref, computed, onMounted } from 'vue';
 import { axios, useAuth } from '../composables/useAuth';
 
@@ -433,28 +323,6 @@ const paletaColoresZona = [
   { bg: '#8b5cf6' }, { bg: '#2563eb' }, { bg: '#059669' },
   { bg: '#d97706' }, { bg: '#db2777' }, { bg: '#0891b2' },
 ];
-
-// --- Zoom / Pan del plano de asientos (mismo patrón que EventoCheckout.vue) ---
-const zoomLevel = ref(1);
-const panX = ref(0);
-const panY = ref(0);
-const arrastrando = ref(false);
-let panInicio = { x: 0, y: 0, panX: 0, panY: 0 };
-
-const zoomIn = () => { zoomLevel.value = Math.min(2.5, +(zoomLevel.value + 0.25).toFixed(2)); };
-const zoomOut = () => { zoomLevel.value = Math.max(0.5, +(zoomLevel.value - 0.25).toFixed(2)); };
-const resetZoom = () => { zoomLevel.value = 1; panX.value = 0; panY.value = 0; };
-
-const iniciarPan = (e) => {
-  arrastrando.value = true;
-  panInicio = { x: e.clientX, y: e.clientY, panX: panX.value, panY: panY.value };
-};
-const moverPan = (e) => {
-  if (!arrastrando.value) return;
-  panX.value = panInicio.panX + (e.clientX - panInicio.x);
-  panY.value = panInicio.panY + (e.clientY - panInicio.y);
-};
-const detenerPan = () => { arrastrando.value = false; };
 
 const formatearPrecio = (val) => {
   const num = Number(val);
@@ -530,7 +398,7 @@ const eventosAgrupadosPorTeatro = computed(() => {
 
 const obtenerZonaDeAsiento = (asiento) => {
   if (!asiento) return null;
-  const targetId = asiento.zona_teatro_id;
+  const targetId = asiento.zona_evento_id;
   if (targetId !== null && targetId !== undefined) {
     return zonas.value.find((z) => String(z.id) === String(targetId)) || null;
   }
@@ -539,7 +407,6 @@ const obtenerZonaDeAsiento = (asiento) => {
 
 const cargarMapa = async () => {
   asientosSeleccionados.value = [];
-  resetZoom();
   if (!eventoSeleccionadoId.value) return;
 
   cargandoMapa.value = true;
@@ -551,7 +418,7 @@ const cargarMapa = async () => {
     teatroActual.value = data.teatro;
     zonas.value = (data.zonas || []).map((z, idx) => ({
       ...z,
-      color_bg: paletaColoresZona[idx % paletaColoresZona.length].bg,
+      color_bg: z.color || paletaColoresZona[idx % paletaColoresZona.length].bg,
     }));
     asientosMaster.value = (data.asientos || []).map((asiento) => {
       const z = obtenerZonaDeAsiento(asiento);
@@ -577,47 +444,10 @@ const cambiarEvento = () => {
   teatroActual.value = null;
   asientosMaster.value = [];
   asientosSeleccionados.value = [];
-  resetZoom();
 };
-
-const asientosAgrupadosPorFila = computed(() => {
-  const grupos = {};
-  asientosMaster.value.forEach((asiento) => {
-    if (!grupos[asiento.fila]) grupos[asiento.fila] = [];
-    grupos[asiento.fila].push(asiento);
-  });
-  return grupos;
-});
 
 const idsSeleccionados = computed(() => new Set(asientosSeleccionados.value.map((a) => String(a.id))));
 const estaSeleccionado = (asientoId) => idsSeleccionados.value.has(String(asientoId));
-
-// Distribuye asientos alrededor de un anillo cuadrado concéntrico por fila — mismo
-// cálculo que EventoCheckout.vue, para que la vista "arena/ring 360°" luzca idéntica
-// en ambos flujos (cliente y taquilla) para el mismo recinto.
-const calcularPosicionArena = (filaNombre, asientoIdx, totalEnFila) => {
-  const abecedario = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const filaIdx = Math.max(0, abecedario.indexOf(filaNombre));
-  const cx = 425, cy = 425;
-  const gap = 22, baseSize = 150;
-  const w = baseSize + (filaIdx * gap * 2);
-  const h = baseSize + (filaIdx * gap * 2);
-  const perimetro = 2 * (w + h);
-  const dist = ((asientoIdx + 0.5) / totalEnFila) * perimetro;
-  let x = 0, y = 0;
-  const top = w, right = top + h, bottom = right + w;
-  if (dist <= top) { x = -w / 2 + dist; y = -h / 2; }
-  else if (dist <= right) { x = w / 2; y = -h / 2 + (dist - top); }
-  else if (dist <= bottom) { x = w / 2 - (dist - right); y = h / 2; }
-  else { x = -w / 2; y = h / 2 - (dist - bottom); }
-  return { x: cx + x, y: cy + y };
-};
-
-const obtenerColorAsientoSvg = (asiento) => {
-  if (estaSeleccionado(asiento.id)) return '#4f46e5';
-  if (asiento.estatus !== 'disponible') return '#d1d5db';
-  return asiento.color_zona || '#059669';
-};
 
 const toggleSeleccionAsiento = (asiento) => {
   const index = asientosSeleccionados.value.findIndex((a) => String(a.id) === String(asiento.id));
@@ -631,6 +461,8 @@ const toggleSeleccionAsiento = (asiento) => {
     etiqueta: `Fila ${asiento.fila} - Asiento ${asiento.numero}`,
     nombre_zona: z ? z.nombre_zona : 'General',
     precio_base: Number(asiento.precio_base || 0),
+    // Cargo por servicio de este boleto: el fijo del evento + el de su zona.
+    comision: Number(eventoActual.value?.comision_fija_empresa || 0) + Number(z?.comision_unitaria || 0),
   });
 };
 
@@ -643,7 +475,7 @@ const subtotal = computed(() =>
 );
 const comisionTotal = computed(() => {
   if (!eventoActual.value || asientosSeleccionados.value.length === 0) return 0;
-  return asientosSeleccionados.value.length * Number(eventoActual.value.comision_fija_empresa || 0);
+  return asientosSeleccionados.value.reduce((acc, a) => acc + Number(a.comision || 0), 0);
 });
 const totalGeneral = computed(() => subtotal.value + comisionTotal.value);
 

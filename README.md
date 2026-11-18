@@ -177,7 +177,7 @@ Configurado en `config/logging.php` (canal `auditoria`) y emitido desde `AuthCon
 app/
 ├── Http/Controllers/    # Controladores delgados — delegan a Services
 ├── Models/               # Modelos Eloquent
-├── Services/             # Lógica de negocio (CompraService, SeatGeneratorService, MercadoPagoService...)
+├── Services/             # Lógica de negocio (CompraService, LayoutRecintoService, EventoComercialService, MercadoPagoService...)
 ├── Console/Commands/     # Comandos programados (reconciliación de pagos, cancelación de reservas)
 └── Http/Middleware/      # Autorización por rol, cabeceras de seguridad
 
