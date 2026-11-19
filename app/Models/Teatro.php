@@ -24,6 +24,7 @@ class Teatro extends Model
         'ubicacion',
         'capacidad_total',
         'layout_activo_id',
+        'suscripcion_id',
     ];
 
     public function usuario()

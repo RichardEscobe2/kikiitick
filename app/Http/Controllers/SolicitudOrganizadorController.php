@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 class SolicitudOrganizadorController extends Controller
 {
     /** Rutas de archivo internas: el solicitante no necesita verlas. */
-    private const OCULTOS = ['constancia_fiscal_path', 'identificacion_oficial_path'];
+    private const OCULTOS = [];
 
     public function __construct(private readonly SolicitudOrganizadorService $solicitudes)
     {

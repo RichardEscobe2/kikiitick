@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\TipoDocumento;
 use App\Exceptions\LayoutInvalidoException;
 use App\Exceptions\SolicitudOrganizadorException;
 use App\Mail\OrganizadorAprobadoMail;
@@ -83,8 +84,14 @@ class SolicitudOrganizadorService
 
             foreach ($archivos as $campo => $archivo) {
                 if ($archivo instanceof UploadedFile && in_array($campo, ['constancia_fiscal', 'identificacion_oficial'], true)) {
-                    $solicitud->update([$campo === 'constancia_fiscal' ? 'constancia_fiscal_path' : 'identificacion_oficial_path'
-                        => $archivo->store("solicitudes/{$solicitud->id}")]);
+                    $solicitud->documentos()->create([
+                        'tipo' => $campo === 'constancia_fiscal' ? TipoDocumento::ConstanciaFiscal->value : TipoDocumento::IdentificacionOficial->value,
+                        'ruta' => $archivo->store("solicitudes/{$solicitud->id}"),
+                        'nombre_original' => $archivo->getClientOriginalName(),
+                        'mime' => $archivo->getClientMimeType(),
+                        'tamano_bytes' => $archivo->getSize(),
+                        'subido_por' => $usuario->id,
+                    ]);
                 }
             }
 

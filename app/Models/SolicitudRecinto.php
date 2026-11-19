@@ -19,6 +19,7 @@ class SolicitudRecinto extends Model
         'columnas',
         'tipo_escenario',
         'layout_json',
+        'renta_anual_cotizada',
         'estatus_revision',
         'motivo_rechazo',
         'teatro_generado_id',
@@ -29,6 +30,7 @@ class SolicitudRecinto extends Model
         'filas' => 'integer',
         'columnas' => 'integer',
         'layout_json' => 'array',
+        'renta_anual_cotizada' => 'decimal:2',
     ];
 
     public function solicitud(): BelongsTo

@@ -22,8 +22,11 @@ class Venta extends Model
         'monto_total',
         'estatus_pago',
         'metodo_pago',
+        'requiere_factura',
         'fecha_venta',
     ];
+
+    protected $casts = ['requiere_factura' => 'boolean'];
 
     public function evento(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {

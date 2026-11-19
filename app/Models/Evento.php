@@ -20,6 +20,8 @@ class Evento extends Model
         'imagen_url',
         'categoria',
         'fecha_hora',
+        'apertura_puertas_minutos',
+        'max_boletos_por_orden',
         'comision_fija_empresa',
         'estatus',
     ];

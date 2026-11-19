@@ -38,13 +38,14 @@ class SolicitudOrganizador extends Model
         'representante_legal',
         'telefono_contacto',
         'correo_facturacion',
-        'constancia_fiscal_path',
-        'identificacion_oficial_path',
         'descripcion',
         'monto_anual_cotizado',
         'comision_por_boleto_cotizada',
         'notas_cotizacion',
         'cotizada_at',
+        'cotizacion_vigente_hasta',
+        'cerrada_por',
+        'pago_reportado_at',
         'datos_bancarios_pago',
         'contrato_url',
         'aceptada_cliente_at',
@@ -61,6 +62,8 @@ class SolicitudOrganizador extends Model
         'monto_anual_cotizado' => 'decimal:2',
         'comision_por_boleto_cotizada' => 'decimal:2',
         'cotizada_at' => 'datetime',
+        'cotizacion_vigente_hasta' => 'datetime',
+        'pago_reportado_at' => 'datetime',
         'aceptada_cliente_at' => 'datetime',
         'resuelta_at' => 'datetime',
     ];
@@ -73,6 +76,11 @@ class SolicitudOrganizador extends Model
     public function recintos(): HasMany
     {
         return $this->hasMany(SolicitudRecinto::class, 'solicitud_id');
+    }
+
+    public function documentos(): HasMany
+    {
+        return $this->hasMany(SolicitudDocumento::class, 'solicitud_id');
     }
 
     public function estaAbierta(): bool

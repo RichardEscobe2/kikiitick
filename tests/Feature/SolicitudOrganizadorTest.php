@@ -108,9 +108,15 @@ class SolicitudOrganizadorTest extends TestCase
         ]), ['Accept' => 'application/json'])->assertCreated();
 
         $s = SolicitudOrganizador::findOrFail($res->json('solicitud.id'));
-        Storage::disk('local')->assertExists($s->constancia_fiscal_path);
-        Storage::disk('local')->assertExists($s->identificacion_oficial_path);
-        $this->assertArrayNotHasKey('constancia_fiscal_path', $res->json('solicitud'), 'las rutas internas no se exponen al solicitante');
+        $docs = $s->documentos()->orderBy('tipo')->get();
+        $this->assertSame(['constancia_fiscal', 'identificacion_oficial'], $docs->pluck('tipo')->all());
+        foreach ($docs as $doc) {
+            Storage::disk('local')->assertExists($doc->ruta);
+            $this->assertSame($cliente->id, $doc->subido_por);
+        }
+        $this->assertSame('constancia.pdf', $docs[0]->nombre_original);
+        $this->assertArrayNotHasKey('ruta', $res->json('solicitud'), 'las rutas internas no se exponen al solicitante');
+        $this->assertArrayNotHasKey('documentos', $res->json('solicitud'), 'el listado de documentos llega en T2.7, no aquí');
     }
 
     public function test_campos_fiscales_y_recintos_son_obligatorios(): void

@@ -97,6 +97,18 @@ class User extends Authenticatable
         return $this->hasMany(SolicitudOrganizador::class, 'usuario_id')->orderByDesc('id');
     }
 
+    /** Suscripciones anuales del organizador (la más reciente primero). */
+    public function suscripciones()
+    {
+        return $this->hasMany(Suscripcion::class, 'usuario_id')->orderByDesc('vigente_hasta');
+    }
+
+    /** Datos para solicitar factura (opcionales). */
+    public function datosFiscales()
+    {
+        return $this->hasOne(DatosFiscales::class, 'usuario_id');
+    }
+
     public function organizadorPadre()
     {
         return $this->belongsTo(User::class, 'organizador_padre_id');
