@@ -1,8 +1,9 @@
 <script setup>
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { X } from 'lucide-vue-next';
 import { useRoute } from 'vue-router';
 
-defineProps({
+const props = defineProps({
   /** [{ titulo, items: [{ label, to, icon }] }] — salen de config/navConfig.js */
   grupos: { type: Array, required: true },
   titulo: { type: String, default: 'KikiiTick' },
@@ -14,6 +15,22 @@ defineProps({
 const emit = defineEmits(['cerrar']);
 
 const route = useRoute();
+const panel = ref(null);
+let elementoPrevio = null;
+
+// Cajón móvil: al abrir recibe el foco, Esc lo cierra desde cualquier parte y el foco vuelve a quien lo abrió.
+const alTeclear = (e) => { if (e.key === 'Escape' && props.movil && props.abierto) emit('cerrar'); };
+onMounted(() => document.addEventListener('keydown', alTeclear));
+onBeforeUnmount(() => document.removeEventListener('keydown', alTeclear));
+watch(() => props.abierto, (abierto) => {
+  if (!props.movil) return;
+  if (abierto) {
+    elementoPrevio = document.activeElement;
+    nextTick(() => panel.value?.querySelector('[data-testid="cerrar-menu"], a')?.focus());
+  } else {
+    nextTick(() => elementoPrevio?.focus?.());
+  }
+});
 // Por prefijo de ruta (no por registro del router): /admin/solicitudes/7 sigue marcando «Solicitudes».
 const esExacto = (to) => route.path === to;
 const esActivo = (to) => esExacto(to) || route.path.startsWith(`${to}/`);
@@ -23,12 +40,12 @@ const esActivo = (to) => esExacto(to) || route.path.startsWith(`${to}/`);
   <div v-if="movil && abierto" class="fixed inset-0 z-40 bg-night-0/60 lg:hidden" aria-hidden="true" @click="emit('cerrar')" />
 
   <aside
+    ref="panel"
     :inert="movil && !abierto ? true : undefined"
     class="flex w-64 shrink-0 flex-col border-r border-line/60 bg-surface"
     :class="movil
       ? ['fixed inset-y-0 left-0 z-50 transition-transform duration-200 lg:hidden', abierto ? 'translate-x-0' : '-translate-x-full']
       : 'sticky top-0 hidden h-screen lg:flex'"
-    @keydown.esc="emit('cerrar')"
   >
     <div class="flex h-16 items-center justify-between px-5">
       <router-link to="/" class="text-lg font-black tracking-tight text-ink" aria-label="KikiiTick, ir al sitio">

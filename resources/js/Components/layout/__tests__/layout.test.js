@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { Inbox, Users } from 'lucide-vue-next';
 import AppBreadcrumb from '../AppBreadcrumb.vue';
@@ -45,6 +46,31 @@ describe('AppSidebar', () => {
         await w.find('aside').trigger('keydown', { key: 'Escape' });
         await w.findAll('nav a')[1].trigger('click');
         expect(w.emitted('cerrar')).toHaveLength(3);
+    });
+
+    it('al abrirse en móvil recibe el foco; Esc cierra desde cualquier parte y el foco vuelve a quien lo abrió', async () => {
+        const abridor = document.createElement('button');
+        document.body.appendChild(abridor);
+        abridor.focus();
+
+        const w = await montar(AppSidebar, { grupos, movil: true, abierto: false });
+        await w.setProps({ abierto: true });
+        await nextTick();
+        expect(w.find('aside').element.contains(document.activeElement)).toBe(true);
+
+        // Esc llega al documento aunque el foco esté fuera del cajón (p. ej. tras tocar el fondo).
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(w.emitted('cerrar')).toHaveLength(1);
+
+        await w.setProps({ abierto: false });
+        await nextTick();
+        expect(document.activeElement).toBe(abridor);
+    });
+
+    it('el escritorio (no móvil) ignora Esc', async () => {
+        const w = await montar(AppSidebar, { grupos });
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(w.emitted('cerrar')).toBeUndefined();
     });
 
     it('en móvil cerrado no ocupa espacio ni recibe foco', async () => {

@@ -1,0 +1,193 @@
+"""E2E de los 5 layouts por rol (Fase 3, T3.5–T3.12).
+
+Inicia sesión de verdad con los usuarios sembrados (DatabaseSeeder) y comprueba, para cada rol:
+  - a dónde aterriza tras el login,
+  - que cada ruta monta el layout esperado (atributo data-layout / data-area),
+  - que el menú del backoffice es el del área correcta,
+  - que las rutas prohibidas redirigen a su herramienta de trabajo,
+  - que no hay errores de consola.
+
+Uso:
+  python3 ../.claude/skills/webapp-testing/scripts/with_server.py \
+    --server "php artisan serve --port=8000" --port 8000 \
+    --server "npm run dev -- --port 5173" --port 5173 \
+    -- python3 tests/e2e/layouts.py
+"""
+import os
+import sys
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8000")
+OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-e2e")
+os.makedirs(OUT, exist_ok=True)
+PASSWORD = "password123"
+
+USUARIOS = {
+    "admin": "admin@kikiitick.com",
+    "organizador": "organizador@kikiitick.com",
+    "vendedor": "taquilla@kikiitick.com",
+    "acceso": "acceso@kikiitick.com",
+    "cliente": "cliente@kikiitick.com",
+}
+HOME = {"admin": "/admin/solicitudes", "organizador": "/organizador/dashboard", "vendedor": "/pos", "acceso": "/puerta", "cliente": "/"}
+
+# (ruta, layout esperado, área esperada o None)
+MONTA = {
+    "admin": [("/admin/solicitudes", "backoffice", "admin"), ("/admin/usuarios", "backoffice", "admin"), ("/admin/auditoria", "backoffice", "admin"),
+              ("/organizador/recintos", "backoffice", "organizador"), ("/pos", "sitio", None), ("/puerta", "sitio", None), ("/perfil", "public", None)],
+    "organizador": [("/organizador/dashboard", "backoffice", "organizador"), ("/organizador/eventos", "backoffice", "organizador"),
+                    ("/organizador/personal-acceso", "backoffice", "organizador"), ("/mis-solicitudes", "onboarding", None),
+                    ("/pos", "sitio", None), ("/puerta", "sitio", None), ("/mis-boletos", "public", None)],
+    "vendedor": [("/pos", "sitio", None), ("/perfil", "public", None)],
+    "acceso": [("/puerta", "sitio", None)],
+    "cliente": [("/", "public", None), ("/mis-boletos", "public", None), ("/solicitud/nueva", "onboarding", None), ("/mis-solicitudes", "onboarding", None)],
+}
+# rol -> {ruta prohibida: a dónde debe terminar}
+PROHIBIDO = {
+    "admin": {},
+    "organizador": {"/admin/solicitudes": "/organizador/dashboard", "/admin/usuarios": "/organizador/dashboard"},
+    "vendedor": {"/puerta": "/pos", "/admin/usuarios": "/pos", "/organizador/dashboard": "/pos"},
+    "acceso": {"/pos": "/puerta", "/admin/usuarios": "/puerta", "/organizador/dashboard": "/puerta"},
+    "cliente": {"/admin/solicitudes": "/", "/organizador/dashboard": "/", "/pos": "/", "/puerta": "/"},
+}
+MENU = {
+    "admin": ["Solicitudes", "Usuarios", "Bitácora de auditoría"],
+    "organizador": ["Dashboard", "Mis recintos", "Eventos", "Taquillas", "Personal de puerta", "Mis solicitudes"],
+}
+
+fallos = []
+consola = []
+
+
+def ok(cond, msg):
+    if not cond:
+        fallos.append(msg)
+        print("  ✗", msg)
+
+
+def ruta(page):
+    return urlparse(page.url).path
+
+
+def esperar_layout(page, layout):
+    try:
+        page.wait_for_selector(f'[data-layout="{layout}"]', timeout=8000)
+        return True
+    except Exception:
+        return False
+
+
+def login(browser, rol):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    page.on("console", lambda m: consola.append((rol, m.text)) if m.type == "error" else None)
+    page.on("pageerror", lambda e: consola.append((rol, str(e))))
+    page.goto(f"{BASE}/login", wait_until="networkidle")
+    page.fill('input[type="email"]', USUARIOS[rol])
+    page.fill('input[type="password"]', PASSWORD)
+    page.click('button[type="submit"]')
+    page.wait_for_url(lambda u: urlparse(u).path != "/login", timeout=10000)
+    page.wait_for_load_state("networkidle")
+    return ctx, page
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+
+    # Invitado: lo público monta, lo protegido redirige a /login con regreso.
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    page.on("console", lambda m: consola.append(("invitado", m.text)) if m.type == "error" else None)
+    print("invitado")
+    page.goto(f"{BASE}/", wait_until="networkidle")
+    ok(esperar_layout(page, "public"), "invitado: / debe montar el layout public")
+    # La vista de checkout puede redirigir sola si no hay reserva: se registra qué layouts llegaron a montarse.
+    page.add_init_script("""
+      window.__layouts = new Set(); window.__pasoActual = 0;
+      new MutationObserver(() => {
+        document.querySelectorAll('[data-layout]').forEach((e) => window.__layouts.add(e.dataset.layout));
+        if (document.querySelector('ol[aria-label="Progreso"] li[data-estado="actual"]')) window.__pasoActual++;
+      }).observe(document, { childList: true, subtree: true, attributes: true });
+    """)
+    page.goto(f"{BASE}/checkout/1", wait_until="networkidle")
+    ok(page.evaluate("window.__layouts.has('checkout')"), "invitado: /checkout/1 debe llegar a montar el layout checkout")
+    ok(page.evaluate("window.__pasoActual > 0"), "checkout: debe mostrar el paso actual del progreso")
+    page.goto(f"{BASE}/ruta/que/no/existe", wait_until="networkidle")
+    ok(esperar_layout(page, "public") and "No encontramos esa página" in page.inner_text("body"), "invitado: ruta desconocida muestra la 404 pública")
+    page.goto(f"{BASE}/admin/solicitudes", wait_until="networkidle")
+    ok(ruta(page) == "/login" and ("redirect=%2Fadmin%2Fsolicitudes" in page.url or "redirect=/admin/solicitudes" in page.url), f"invitado: /admin/solicitudes debe ir a /login con redirect (fue {page.url})")
+    page.screenshot(path=f"{OUT}/layout_public.png")
+    ctx.close()
+
+    for rol in USUARIOS:
+        print(rol)
+        ctx, page = login(browser, rol)
+        ok(ruta(page) == HOME[rol], f"{rol}: tras el login debe aterrizar en {HOME[rol]} (aterrizó en {ruta(page)})")
+
+        for path, layout, area in MONTA[rol]:
+            page.goto(f"{BASE}{path}", wait_until="networkidle")
+            ok(esperar_layout(page, layout), f"{rol}: {path} debe montar el layout {layout}")
+            if area:
+                ok(page.locator('[data-layout="backoffice"]').get_attribute("data-area") == area, f"{rol}: {path} debe ser del área {area}")
+                esperado = MENU[area]
+                menu = page.locator('nav[aria-label="Navegación principal"]').first.locator("a").all_inner_texts()
+                ok([m.strip() for m in menu] == esperado, f"{rol}: menú de {path} = {menu}, esperado {esperado}")
+                ok("Finanzas" not in " ".join(menu) and "Configuración" not in " ".join(menu), f"{rol}: el menú no debe tener Finanzas/Configuración")
+            ok(page.locator("main").count() >= 1, f"{rol}: {path} debe tener <main>")
+            nombre = f"{rol}_{layout}_{path.strip('/').replace('/', '-') or 'home'}.png"
+            if rol in ("admin", "organizador", "vendedor", "acceso") and path in ("/admin/solicitudes", "/organizador/dashboard", "/pos", "/puerta", "/mis-solicitudes"):
+                page.screenshot(path=f"{OUT}/{nombre}")
+
+        for path, destino in PROHIBIDO[rol].items():
+            page.goto(f"{BASE}{path}", wait_until="networkidle")
+            page.wait_for_timeout(300)
+            ok(ruta(page) == destino, f"{rol}: {path} debe redirigir a {destino} (terminó en {ruta(page)})")
+
+        ctx.close()
+
+    # Responsive: el backoffice a 375 px no debe tener scroll horizontal y el cajón de navegación debe abrir.
+    ctx = browser.new_context(viewport={"width": 375, "height": 800})
+    page = ctx.new_page()
+    page.goto(f"{BASE}/login", wait_until="networkidle")
+    page.fill('input[type="email"]', USUARIOS["admin"])
+    page.fill('input[type="password"]', PASSWORD)
+    page.click('button[type="submit"]')
+    page.wait_for_url(lambda u: urlparse(u).path != "/login", timeout=10000)
+    page.wait_for_load_state("networkidle")
+    ok(esperar_layout(page, "backoffice"), "móvil: el backoffice monta")
+    ok(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "móvil: sin scroll horizontal en el backoffice")
+    page.click('[data-testid="abrir-menu"]')
+    page.wait_for_timeout(300)
+    ok(page.locator('aside.fixed').get_attribute("inert") is None, "móvil: el cajón de navegación debe quedar interactivo al abrirse")
+    page.screenshot(path=f"{OUT}/backoffice_movil_menu.png")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    ok(page.locator('aside.fixed').get_attribute("inert") is not None, "móvil: Esc cierra el cajón")
+    ctx.close()
+
+    # Modo oscuro del backoffice
+    ctx, page = login(browser, "admin")
+    page.goto(f"{BASE}/admin/solicitudes", wait_until="networkidle")
+    page.click('[data-testid="tema"]')
+    ok(page.evaluate("document.documentElement.classList.contains('dark')"), "backoffice: el interruptor activa el modo oscuro")
+    page.wait_for_timeout(500)  # deja terminar la transición de colores antes de medir/capturar
+    muted = page.evaluate("getComputedStyle(document.querySelectorAll('nav[aria-label=\"Navegación principal\"] a')[1]).color")
+    ok(muted != "rgb(70, 69, 85)", f"backoffice oscuro: el texto secundario del menú sigue con el color claro ({muted})")
+    page.screenshot(path=f"{OUT}/backoffice_oscuro.png")
+    ctx.close()
+    browser.close()
+
+# Un 401 de /api/user sin sesión y la falta de imágenes remotas no son fallos de la app.
+ruido = ("401", "Unauthorized", "Failed to load resource", "net::ERR")
+criticos = [(r, m) for r, m in consola if not any(x in m for x in ruido)]
+for r, m in criticos:
+    fallos.append(f"consola ({r}): {m[:200]}")
+
+if fallos:
+    print(f"\n{len(fallos)} FALLO(S):")
+    for f in fallos:
+        print(" -", f)
+    sys.exit(1)
+print(f"\nOK: 5 layouts verificados para {len(USUARIOS)} roles + invitado; capturas en {OUT}")
