@@ -1,5 +1,5 @@
 // Funciones de saneo/filtrado reutilizables para campos de contacto — mismo
-// patrón de doble capa ya probado en SolicitudOrganizadorModal.vue:
+// patrón de doble capa ya probado en los formularios de alta:
 // @keydown bloquea la tecla ANTES de que el carácter se renderice; las
 // funciones sanear*() son el respaldo para @input (cubre pegar texto, que no
 // dispara keydown). Los patrones deben coincidir exactamente con las reglas

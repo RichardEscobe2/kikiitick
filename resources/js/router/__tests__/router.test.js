@@ -17,7 +17,7 @@ describe('mapa de rutas', () => {
     it.each([
         ['/', 'public'], ['/evento/5', 'public'], ['/login', 'public'], ['/perfil', 'public'], ['/mis-boletos', 'public'],
         ['/checkout/5', 'checkout'], ['/confirmacion/9', 'checkout'], ['/ficha-oxxo/9', 'checkout'],
-        ['/solicitud/nueva', 'onboarding'], ['/mis-solicitudes', 'onboarding'], ['/mis-solicitudes/3', 'onboarding'],
+        ['/solicitud/nueva', 'onboarding'], ['/solicitud/nueva/recintos', 'onboarding'], ['/mis-solicitudes', 'onboarding'], ['/mis-solicitudes/3', 'onboarding'],
         ['/admin/solicitudes', 'backoffice'], ['/admin/solicitudes/7', 'backoffice'], ['/admin/usuarios', 'backoffice'], ['/admin/auditoria', 'backoffice'],
         ['/organizador/dashboard', 'backoffice'], ['/organizador/recintos', 'backoffice'], ['/organizador/eventos', 'backoffice'],
         ['/organizador/taquillas', 'backoffice'], ['/organizador/personal-acceso', 'backoffice'],
@@ -40,7 +40,7 @@ describe('mapa de rutas', () => {
     });
 
     it('conserva los nombres de ruta que ya usan las vistas', () => {
-        for (const nombre of ['Home', 'EventoLanding', 'EventoCheckout', 'ConfirmacionCompra', 'FichaOxxo', 'Login', 'Register', 'RegisterOrganizador',
+        for (const nombre of ['Home', 'EventoLanding', 'EventoCheckout', 'ConfirmacionCompra', 'FichaOxxo', 'Login', 'Register', 'SolicitudNueva', 'SolicitudRecintos', 'MiSolicitud',
             'VerificarCodigo', 'forgot-password', 'reset-password', 'Perfil', 'MisBoletos', 'POSTaquilla', 'DashboardOrganizador', 'ControlAcceso', 'AdminUsuarios']) {
             expect(router.hasRoute(nombre), nombre).toBe(true);
         }
@@ -55,6 +55,9 @@ describe('mapa de rutas', () => {
         expect(ruta('/checkout/1').meta.paso).toBe('pago');
         expect(ruta('/confirmacion/1').meta.paso).toBe('confirmacion');
         expect(ruta('/solicitud/nueva').meta.pasoSolicitud).toBe('datos');
+        expect(ruta('/solicitud/nueva/recintos').meta.pasoSolicitud).toBe('recintos');
+        expect(ruta('/mis-solicitudes/4').meta.pasoSolicitud).toBe('cotizacion');
+        expect(ruta('/checkout/1').meta.temporizador).toBe(true);
     });
 
     it('una ruta desconocida cae en una página 404 dentro del sitio público', () => {
@@ -67,11 +70,11 @@ describe('mapa de rutas', () => {
         expect(router.getRoutes().find((r) => r.path === '/organizador').redirect).toBe('/organizador/dashboard');
     });
 
-    it('las pantallas heredadas fuerzan modo claro; las nuevas no', () => {
-        for (const path of ['/', '/evento/1', '/login', '/perfil', '/mis-boletos', '/checkout/1', '/confirmacion/1', '/admin/usuarios', '/organizador/dashboard', '/organizador/recintos', '/pos', '/puerta']) {
+    it('las pantallas heredadas (backoffice y sitio) fuerzan modo claro; las migradas y nuevas aceptan claro y oscuro', () => {
+        for (const path of ['/admin/usuarios', '/organizador/dashboard', '/organizador/recintos', '/pos', '/puerta']) {
             expect(ruta(path).meta.claroForzado, path).toBe(true);
         }
-        for (const path of ['/solicitud/nueva', '/mis-solicitudes', '/admin/solicitudes', '/admin/auditoria', '/organizador/personal-acceso', '/ruta/que/no/existe']) {
+        for (const path of ['/', '/evento/1', '/login', '/registro', '/perfil', '/mis-boletos', '/checkout/1', '/confirmacion/1', '/ficha-oxxo/1', '/solicitud/nueva', '/mis-solicitudes/1', '/admin/solicitudes', '/admin/auditoria', '/organizador/personal-acceso', '/ruta/que/no/existe']) {
             expect(ruta(path).meta.claroForzado, path).toBeFalsy();
         }
     });

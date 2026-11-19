@@ -1,0 +1,182 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { Download, TriangleAlert } from 'lucide-vue-next';
+import ConfirmModal from '../../Components/ui/ConfirmModal.vue';
+import DocumentoUploader from '../../Components/ui/DocumentoUploader.vue';
+import FormField from '../../Components/ui/FormField.vue';
+import MoneyText from '../../Components/ui/MoneyText.vue';
+import SlaCountdown from '../../Components/ui/SlaCountdown.vue';
+import StatusBadge from '../../Components/ui/StatusBadge.vue';
+import { useApi } from '../../composables/useApi';
+
+const route = useRoute();
+const api = useApi();
+const base = `/api/solicitudes-organizador/${route.params.id}`;
+
+const cargando = ref(true);
+const error = ref('');
+const s = ref(null);
+const aviso = ref('');
+const errorAccion = ref('');
+const trabajando = ref(false);
+const declinando = ref(false);
+const referencia = ref('');
+const comprobante = ref(null);
+const errorComprobante = ref('');
+
+const fecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
+const contrato = computed(() => s.value?.documentos?.find((d) => d.tipo === 'contrato') ?? null);
+const docsFaltantes = Number(route.query.docs ?? 0);
+
+const cargar = async () => {
+  try {
+    s.value = await api.get(base, { silencioso: true });
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    cargando.value = false;
+  }
+};
+
+// Todas las acciones devuelven la solicitud actualizada en `solicitud`; si fallan, el mensaje es el del servidor.
+const accion = async (fn) => {
+  errorAccion.value = '';
+  trabajando.value = true;
+  try {
+    const r = await fn();
+    if (r?.solicitud) s.value = r.solicitud;
+    aviso.value = r?.message ?? '';
+  } catch (e) {
+    errorAccion.value = e.message;
+  } finally {
+    trabajando.value = false;
+  }
+};
+
+const aceptar = () => accion(() => api.post(`${base}/aceptar-cotizacion`, {}, { silencioso: true }));
+const declinar = (motivo) => {
+  declinando.value = false;
+  return accion(() => api.post(`${base}/declinar-cotizacion`, { motivo: motivo || undefined }, { silencioso: true }));
+};
+const reportarPago = async () => {
+  errorComprobante.value = '';
+  await accion(async () => {
+    if (comprobante.value) {
+      const fd = new FormData();
+      fd.append('tipo', 'comprobante_pago');
+      fd.append('archivo', comprobante.value);
+      try { await api.post(`${base}/documentos`, fd, { silencioso: true }); } catch (e) { errorComprobante.value = e.message; throw e; }
+    }
+
+    return api.post(`${base}/reportar-pago`, { referencia: referencia.value.trim() || undefined }, { silencioso: true });
+  });
+};
+const descargarContrato = () => accion(async () => {
+  // Enlace firmado de 10 minutos: se pide al momento de descargar, nunca se guarda.
+  const { url } = await api.get(`${base}/documentos/${contrato.value.id}/enlace`, { silencioso: true });
+  window.open(url, '_blank', 'noopener');
+});
+
+onMounted(cargar);
+</script>
+
+<template>
+  <div class="mx-auto w-full max-w-3xl space-y-6">
+    <p v-if="cargando" role="status" class="py-20 text-center text-sm text-ink-muted">Cargando tu solicitud…</p>
+
+    <div v-else-if="error" class="card p-8 text-center">
+      <TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" />
+      <h1 class="mb-1 text-lg font-bold text-ink">No pudimos abrir esta solicitud</h1>
+      <p role="alert" class="text-sm text-ink-muted">{{ error }}</p>
+    </div>
+
+    <template v-else>
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-black text-ink">Mi solicitud de organizador</h1>
+          <p class="text-sm text-ink-muted">Enviada el {{ fecha(s.created_at) }} · {{ s.recintos?.length ?? 0 }} recinto(s)</p>
+        </div>
+        <span data-testid="estatus"><StatusBadge dominio="solicitud" :valor="s.estatus" /></span>
+      </header>
+
+      <p v-if="docsFaltantes" role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+        Tu solicitud se envió, pero {{ docsFaltantes }} documento(s) no se pudieron subir. Un administrador te los pedirá al cotizar.
+      </p>
+      <p v-if="aviso" role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{{ aviso }}</p>
+      <p v-if="errorAccion" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ errorAccion }}</p>
+
+      <!-- 1. Pendiente de cotización -->
+      <section v-if="s.estatus === 'pendiente_cotizacion'" data-testid="panel-pendiente" class="card space-y-3 p-6">
+        <h2 class="font-bold text-ink">Estamos preparando tu cotización</h2>
+        <p class="text-sm text-ink-muted">Un administrador revisa tus datos y los planos de tus recintos.</p>
+        <SlaCountdown v-if="s.sla && !s.sla.vencido" :hasta="s.sla.vence_en" formato="largo" etiqueta="Tiempo restante de respuesta:" />
+        <p v-else-if="s.sla?.vencido" data-testid="sla-vencido" class="text-sm font-semibold text-amber-700 dark:text-amber-300">Superamos las {{ s.sla.horas_limite }} horas de respuesta comprometidas; tu solicitud sigue en revisión.</p>
+      </section>
+
+      <!-- 2. Cotizada -->
+      <section v-else-if="s.estatus === 'cotizada'" data-testid="panel-cotizada" class="card space-y-4 p-6">
+        <h2 class="font-bold text-ink">Tu cotización</h2>
+        <ul class="divide-y divide-line/50 text-sm">
+          <li v-for="r in s.recintos" :key="r.id" class="flex justify-between gap-3 py-2"><span class="text-ink">{{ r.nombre }}</span><MoneyText :valor="r.renta_anual_cotizada" class="font-semibold text-ink" /></li>
+        </ul>
+        <dl class="space-y-1.5 border-t border-line pt-3 text-sm">
+          <div class="flex justify-between text-ink-muted"><dt>Renta anual</dt><dd data-testid="monto"><MoneyText :valor="s.monto_anual_cotizado" /></dd></div>
+          <div class="flex justify-between text-ink-muted"><dt>IVA</dt><dd data-testid="iva"><MoneyText :valor="s.iva" /></dd></div>
+          <div class="flex justify-between font-black text-ink"><dt>Total con IVA</dt><dd data-testid="total" class="text-brand-text"><MoneyText :valor="s.total_con_iva" /></dd></div>
+          <div class="flex justify-between text-ink-muted"><dt>Comisión por boleto</dt><dd><MoneyText :valor="s.comision_por_boleto_cotizada" /></dd></div>
+        </dl>
+        <p v-if="s.notas_cotizacion" class="rounded-xl bg-surface-low p-3 text-sm text-ink-muted">{{ s.notas_cotizacion }}</p>
+        <p v-if="s.cotizacion_vencida" data-testid="vencida" role="alert" class="text-sm font-semibold text-amber-700 dark:text-amber-300">Esta cotización venció el {{ fecha(s.cotizacion_vigente_hasta) }}. Pide a un administrador que la renueve.</p>
+        <p v-else-if="s.cotizacion_vigente_hasta" class="text-xs text-ink-muted">Vigente hasta el {{ fecha(s.cotizacion_vigente_hasta) }}.</p>
+        <div class="flex flex-wrap justify-end gap-3">
+          <button type="button" class="btn-ghost px-4 py-2 text-sm" :disabled="trabajando" @click="declinando = true">Declinar</button>
+          <button type="button" data-testid="aceptar" class="btn-cta px-5 py-2 text-sm" :disabled="trabajando || s.cotizacion_vencida" @click="aceptar">Aceptar cotización</button>
+        </div>
+      </section>
+
+      <!-- 3. En espera de pago -->
+      <section v-else-if="s.estatus === 'en_espera_pago'" data-testid="panel-pago" class="card space-y-4 p-6">
+        <h2 class="font-bold text-ink">Contrato y pago</h2>
+        <p class="text-sm text-ink-muted">Total a transferir: <MoneyText :valor="s.total_con_iva" class="font-bold text-ink" /></p>
+        <div v-if="s.datos_bancarios_pago" class="rounded-xl bg-surface-low p-4">
+          <p class="text-xs font-bold text-ink-muted">Datos para tu transferencia</p>
+          <p data-testid="bancarios" class="mt-1 whitespace-pre-line text-sm text-ink">{{ s.datos_bancarios_pago }}</p>
+        </div>
+        <button v-if="contrato" type="button" data-testid="contrato" class="btn-ghost px-4 py-2 text-sm" :disabled="trabajando" @click="descargarContrato"><Download class="size-4" aria-hidden="true" /> Descargar contrato</button>
+        <p v-else class="text-sm text-ink-muted">El contrato aún no está disponible; te avisaremos cuando un administrador lo suba.</p>
+
+        <p v-if="s.pago_reportado_at" data-testid="pago-reportado" class="rounded-xl bg-brand-soft p-3 text-sm text-brand-strong dark:text-indigo-200">Reportaste tu transferencia el {{ fecha(s.pago_reportado_at) }}. Un administrador la confirmará.</p>
+        <form v-else class="space-y-4" @submit.prevent="reportarPago">
+          <FormField v-slot="{ id, describedby }" label="Referencia de la transferencia" ayuda="Opcional.">
+            <input :id="id" v-model="referencia" class="field" maxlength="120" :aria-describedby="describedby" />
+          </FormField>
+          <DocumentoUploader v-model="comprobante" etiqueta="Comprobante de pago" descripcion="Opcional. PDF, JPG o PNG." :error="errorComprobante" />
+          <div class="flex justify-end"><button type="submit" data-testid="reportar" class="btn-primary px-5 py-2 text-sm" :disabled="trabajando">Ya realicé mi transferencia</button></div>
+        </form>
+      </section>
+
+      <!-- 4. Aprobada -->
+      <section v-else-if="s.estatus === 'aprobada'" data-testid="panel-aprobada" class="card space-y-3 p-6">
+        <h2 class="font-bold text-ink">Tu solicitud fue aprobada</h2>
+        <ul class="divide-y divide-line/50 text-sm">
+          <li v-for="r in s.recintos" :key="r.id" class="flex items-start justify-between gap-3 py-2">
+            <span><span class="text-ink">{{ r.nombre }}</span><span v-if="r.motivo_rechazo" class="block text-xs text-ink-muted">{{ r.motivo_rechazo }}</span></span>
+            <StatusBadge dominio="revision" :valor="r.estatus_revision" />
+          </li>
+        </ul>
+        <router-link to="/organizador/recintos" class="btn-primary px-4 py-2 text-sm">Ir a mis recintos</router-link>
+      </section>
+
+      <!-- 5. Rechazada -->
+      <section v-else data-testid="panel-rechazada" class="card space-y-2 p-6">
+        <h2 class="font-bold text-ink">Tu solicitud no continuó</h2>
+        <p data-testid="motivo" class="text-sm text-ink-muted">{{ s.motivo_rechazo || 'No se registró un motivo.' }}</p>
+        <p v-if="s.cerrada_por === 'solicitante'" class="text-xs text-ink-muted">La declinaste tú el {{ fecha(s.resuelta_at) }}.</p>
+        <router-link :to="{ name: 'SolicitudNueva' }" class="btn-primary mt-2 px-4 py-2 text-sm">Enviar una nueva solicitud</router-link>
+      </section>
+
+      <ConfirmModal v-model="declinando" titulo="¿Declinar la cotización?" mensaje="La solicitud se cierra y no podrás retomarla; podrás enviar una nueva." confirmar="Declinar" tono="danger" pedir-motivo @confirm="declinar" />
+    </template>
+  </div>
+</template>

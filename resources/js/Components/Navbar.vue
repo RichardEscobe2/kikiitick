@@ -23,8 +23,7 @@
             :class="$route.name === 'Home' ? 'text-brand-text bg-brand-soft' : 'text-ink-muted hover:text-ink hover:bg-surface-low'">Explorar</router-link>
           <router-link v-for="e in enlacesRol" :key="e.to" :to="e.to" class="px-3 py-2 rounded-lg transition-colors whitespace-nowrap"
             :class="$route.path === e.to ? 'text-brand-text bg-brand-soft' : 'text-ink-muted hover:text-ink hover:bg-surface-low'">{{ e.t }}</router-link>
-          <button v-if="isAuthenticated && userRole === 'cliente'" type="button" @click="abrirSolicitudModal" class="px-3 py-2 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-low cursor-pointer">Organizar</button>
-          <router-link v-if="!isAuthenticated" to="/registro-organizador" class="px-3 py-2 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-low">Organizar</router-link>
+          <router-link v-if="enlaceOrganizar" :to="enlaceOrganizar" class="px-3 py-2 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-low">Organizar</router-link>
         </nav>
 
         <!-- Sin sesión: par Iniciar Sesión / Crear Cuenta -->
@@ -160,14 +159,6 @@
             >
               Organizar
             </router-link>
-            <button
-              v-else
-              type="button"
-              @click="handleOrganizarMovil"
-              class="block w-full text-left px-4 py-2 text-sm hover:bg-brand-soft hover:text-brand-text transition cursor-pointer"
-            >
-              Organizar
-            </button>
           </div>
         </div>
 
@@ -205,10 +196,8 @@
 import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
-import { useSolicitudOrganizadorModal } from '../composables/useSolicitudOrganizadorModal';
 
 const { user, isAuthenticated, userRole, isVendedor, logout } = useAuth();
-const { abrirSolicitudModal } = useSolicitudOrganizadorModal();
 const route = useRoute();
 const router = useRouter();
 const menuAbierto = ref(false);
@@ -237,28 +226,14 @@ const menuMovilAbierto = ref(false);
 
 const inicialUsuario = computed(() => (user.value?.nombre || 'U').trim().charAt(0).toUpperCase());
 
-// "Organizar" depende de la sesión y el rol — nunca debe ser un enlace muerto:
-// - Invitado: formulario público de registro de organizador (crea cuenta + Teatro).
-// - organizador aprobado / admin: directo a su panel real (no hay rutas
-//   /organizador/dashboard ni /admin/dashboard en este proyecto — son
-//   /organizador y /admin/usuarios).
-// - cliente (y cualquier otro rol autenticado, ej. vendedor): null → no navega,
-//   abre el modal de solicitud (botón desktop llama abrirSolicitudModal
-//   directo; mobile pasa por handleOrganizarMovil para cerrar el dropdown antes).
-//   Antes de este fix, cualquier usuario autenticado no-organizador caía en
-//   '/registro-organizador', que tiene meta:{guestOnly:true} — el guard del
-//   router lo rebotaba a Home en silencio.
+// "Organizar" siempre es un enlace real: quien aún no es organizador (invitado o cliente) entra al alta B2B
+// (el guard lo manda a iniciar sesión si hace falta); organizador y admin van a su área de trabajo.
 const enlaceOrganizar = computed(() => {
-  if (!isAuthenticated.value) return '/registro-organizador';
-  if (userRole.value === 'organizador') return '/organizador';
-  if (userRole.value === 'admin') return '/admin/usuarios';
+  if (userRole.value === 'organizador') return '/organizador/dashboard';
+  if (userRole.value === 'admin') return '/admin/solicitudes';
+  if (!isAuthenticated.value || userRole.value === 'cliente') return '/solicitud/nueva';
   return null;
 });
-
-const handleOrganizarMovil = () => {
-  menuMovilAbierto.value = false;
-  abrirSolicitudModal();
-};
 
 const handleLogout = () => {
   menuAbierto.value = false;

@@ -23,22 +23,23 @@ const SOLO_CLIENTES_Y_ORGANIZADORES = ['cliente', 'organizador'];
 const STAFF_ORGANIZADOR = ['organizador', 'admin'];
 
 const routes = [
+    // El alta de organizador es un solo flujo: el antiguo formulario público ahora es el wizard.
+    { path: '/registro-organizador', redirect: '/solicitud/nueva' },
     {
         path: '/__layout/public',
         redirect: '/',
         component: () => import('../Layouts/PublicLayout.vue'),
         meta: { layout: 'public' },
         children: [
-            { path: '/', name: 'Home', component: () => import('../Views/Home.vue'), meta: { claroForzado: true } },
-            { path: '/evento/:id', name: 'EventoLanding', component: () => import('../Views/EventoLanding.vue'), meta: { claroForzado: true } },
-            { path: '/login', name: 'Login', component: () => import('../Views/Login.vue'), meta: { claroForzado: true, guestOnly: true } },
-            { path: '/registro', name: 'Register', component: () => import('../Views/Register.vue'), meta: { claroForzado: true, guestOnly: true } },
-            { path: '/registro-organizador', name: 'RegisterOrganizador', component: () => import('../Views/RegisterOrganizadorView.vue'), meta: { claroForzado: true, guestOnly: true } },
-            { path: '/verificar-codigo', name: 'VerificarCodigo', component: () => import('../Views/VerifyCode.vue'), meta: { claroForzado: true, guestOnly: true } },
-            { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { claroForzado: true, guestOnly: true } },
-            { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { claroForzado: true, guestOnly: true } },
-            { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { claroForzado: true, requiresAuth: true } },
-            { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { claroForzado: true, requiresAuth: true } },
+            { path: '/', name: 'Home', component: () => import('../Views/Home.vue'), meta: {} },
+            { path: '/evento/:id', name: 'EventoLanding', component: () => import('../Views/EventoLanding.vue'), meta: {} },
+            { path: '/login', name: 'Login', component: () => import('../Views/Login.vue'), meta: { guestOnly: true } },
+            { path: '/registro', name: 'Register', component: () => import('../Views/Register.vue'), meta: { guestOnly: true } },
+            { path: '/verificar-codigo', name: 'VerificarCodigo', component: () => import('../Views/VerifyCode.vue'), meta: { guestOnly: true } },
+            { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { guestOnly: true } },
+            { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { guestOnly: true } },
+            { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { requiresAuth: true } },
+            { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { requiresAuth: true } },
             { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('../Views/NotFound.vue') },
         ],
     },
@@ -48,9 +49,9 @@ const routes = [
         component: () => import('../Layouts/CheckoutLayout.vue'),
         meta: { layout: 'checkout' },
         children: [
-            { path: '/checkout/:id', name: 'EventoCheckout', component: () => import('../Views/EventoCheckout.vue'), meta: { claroForzado: true, paso: 'pago' } },
-            { path: '/confirmacion/:ordenId', name: 'ConfirmacionCompra', component: () => import('../Views/ConfirmacionCompra.vue'), meta: { claroForzado: true, requiresAuth: true, paso: 'confirmacion' } },
-            { path: '/ficha-oxxo/:ordenId', name: 'FichaOxxo', component: () => import('../Views/FichaOxxo.vue'), meta: { claroForzado: true, requiresAuth: true, paso: 'pago' } },
+            { path: '/checkout/:id', name: 'EventoCheckout', component: () => import('../Views/EventoCheckout.vue'), meta: { paso: 'pago', temporizador: true } },
+            { path: '/confirmacion/:ordenId', name: 'ConfirmacionCompra', component: () => import('../Views/ConfirmacionCompra.vue'), meta: { requiresAuth: true, paso: 'confirmacion' } },
+            { path: '/ficha-oxxo/:ordenId', name: 'FichaOxxo', component: () => import('../Views/FichaOxxo.vue'), meta: { requiresAuth: true, paso: 'pago' } },
         ],
     },
     {
@@ -59,9 +60,10 @@ const routes = [
         component: () => import('../Layouts/OnboardingB2BLayout.vue'),
         meta: { layout: 'onboarding' },
         children: [
-            { path: '/solicitud/nueva', name: 'SolicitudNueva', component: Pendiente, meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'datos' } },
+            { path: '/solicitud/nueva', name: 'SolicitudNueva', component: () => import('../Views/solicitud/PasoDatosFiscales.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'datos' } },
+            { path: '/solicitud/nueva/recintos', name: 'SolicitudRecintos', component: () => import('../Views/solicitud/PasoRecintos.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'recintos' } },
             { path: '/mis-solicitudes', name: 'MisSolicitudes', component: Pendiente, meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES } },
-            { path: '/mis-solicitudes/:id', name: 'MiSolicitud', component: Pendiente, meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES } },
+            { path: '/mis-solicitudes/:id', name: 'MiSolicitud', component: () => import('../Views/solicitud/MiSolicitud.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'cotizacion' } },
         ],
     },
     {

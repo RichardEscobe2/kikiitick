@@ -8,7 +8,7 @@
       <nav class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-semibold" aria-label="Pie de página">
         <router-link to="/" class="hover:text-white transition-colors">Explorar eventos</router-link>
         <router-link to="/mis-boletos" class="hover:text-white transition-colors">Mis boletos</router-link>
-        <router-link to="/registro-organizador" class="hover:text-white transition-colors">Vende con nosotros</router-link>
+        <router-link to="/solicitud/nueva" class="hover:text-white transition-colors">Vende con nosotros</router-link>
       </nav>
       <p class="text-xs">© {{ anioActual }} KikiiTick · Pagos seguros con Mercado Pago</p>
     </div>
