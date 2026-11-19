@@ -27,6 +27,12 @@ describe('StepperHorizontal', () => {
         expect(items[1].find('.sr-only').text()).toMatch(/paso actual/i);
     });
 
+    it('en pantallas chicas solo el paso actual muestra su nombre (los demás quedan para lectores de pantalla)', () => {
+        const w = mount(StepperHorizontal, { props: { pasos, actual: 'recintos' } });
+        const nombres = w.findAll('li .truncate');
+        expect(nombres.map((n) => n.classes().includes('max-sm:sr-only'))).toEqual([true, false, true]);
+    });
+
     it('una clave desconocida deja todo pendiente sin romper', () => {
         const w = mount(StepperHorizontal, { props: { pasos, actual: 'nada' } });
         expect(w.findAll('li').every((li) => li.attributes('data-estado') === 'pendiente')).toBe(true);

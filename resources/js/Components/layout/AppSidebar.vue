@@ -49,7 +49,7 @@ const esActivo = (to) => esExacto(to) || route.path.startsWith(`${to}/`);
   >
     <div class="flex h-16 items-center justify-between px-5">
       <router-link to="/" class="text-lg font-black tracking-tight text-ink" aria-label="KikiiTick, ir al sitio">
-        Kikii<span class="text-brand">Tick</span>
+        Kikii<span class="text-brand-text">Tick</span>
       </router-link>
       <button
         v-if="movil"

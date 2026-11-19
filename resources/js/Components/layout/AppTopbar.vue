@@ -10,7 +10,7 @@ const props = defineProps({
 
 defineEmits(['menu', 'salir']);
 
-const { esOscuro, alternar } = useTheme();
+const { esOscuro, forzadoClaro, alternar } = useTheme();
 const rolEtiqueta = computed(() => ROLES_ETIQUETA[props.usuario?.rol] ?? '');
 </script>
 
@@ -31,7 +31,9 @@ const rolEtiqueta = computed(() => ROLES_ETIQUETA[props.usuario?.rol] ?? '');
     <button
       type="button"
       data-testid="tema"
-      class="rounded-lg p-2 text-ink-muted hover:bg-surface-low"
+      class="rounded-lg p-2 text-ink-muted hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-40"
+      :disabled="forzadoClaro"
+      :title="forzadoClaro ? 'Esta pantalla aún no tiene modo oscuro' : undefined"
       :aria-pressed="esOscuro ? 'true' : 'false'"
       :aria-label="esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
       @click="alternar"

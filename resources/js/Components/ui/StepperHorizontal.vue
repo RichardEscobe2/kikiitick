@@ -26,7 +26,8 @@ const estadoDe = (i) => {
       :key="paso.clave"
       :data-estado="estadoDe(i)"
       :aria-current="estadoDe(i) === 'actual' ? 'step' : undefined"
-      class="flex min-w-0 flex-1 items-center gap-2"
+      :class="estadoDe(i) === 'actual' ? 'flex-1' : 'max-sm:flex-none sm:flex-1'"
+      class="flex min-w-0 items-center gap-2"
     >
       <span
         class="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold"
@@ -39,7 +40,10 @@ const estadoDe = (i) => {
         <Check v-if="estadoDe(i) === 'completado'" class="size-4" aria-hidden="true" />
         <span v-else aria-hidden="true">{{ i + 1 }}</span>
       </span>
-      <span class="min-w-0 truncate text-sm" :class="estadoDe(i) === 'pendiente' ? 'text-ink-muted' : 'font-semibold text-ink'">
+      <span
+        class="min-w-0 truncate text-sm"
+        :class="[estadoDe(i) === 'pendiente' ? 'text-ink-muted' : 'font-semibold text-ink', estadoDe(i) === 'actual' ? '' : 'max-sm:sr-only']"
+      >
         {{ paso.label }}
       </span>
       <span v-if="estadoDe(i) === 'completado'" class="sr-only">(completado)</span>

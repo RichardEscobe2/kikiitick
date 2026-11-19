@@ -25,11 +25,11 @@ const mostrarReloj = computed(() => route.meta.temporizador === true && reserva.
     <header class="border-b border-line/60 bg-surface">
       <div class="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
         <router-link to="/" class="text-lg font-black tracking-tight text-ink" aria-label="KikiiTick, ir al inicio">
-          Kikii<span class="text-brand">Tick</span>
+          Kikii<span class="text-brand-text">Tick</span>
         </router-link>
-        <p class="flex items-center gap-1.5 text-sm font-medium text-ink-muted">
+        <p data-testid="seguridad" class="flex items-center gap-1.5 text-sm font-medium text-ink-muted">
           <Lock class="size-4 text-cta-accent" aria-hidden="true" />
-          Pago seguro con Mercado Pago
+          <span>Pago seguro<span class="max-sm:sr-only"> con Mercado Pago</span></span>
         </p>
         <SlaCountdown v-if="mostrarReloj" :hasta="reserva.expiraEn" etiqueta="Tu reserva expira en" />
       </div>

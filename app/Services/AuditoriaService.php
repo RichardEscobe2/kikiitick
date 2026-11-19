@@ -64,24 +64,37 @@ class AuditoriaService
         ?User $usuario = null,
         ?string $entidadTipo = null,
         ?int $entidadId = null,
-    ): AuditoriaEvento {
+    ): ?AuditoriaEvento {
+        $nivel = isset(self::NIVELES_LOG[$nivel]) ? $nivel : 'INFO';
+
+        // El id puede venir de un contexto que no controlamos (p. ej. un intento contra un usuario ya borrado): si no
+        // existe, la FK rompería la operación que se está auditando. El id original sigue en `contexto`.
         $usuarioId = $usuario?->id
             ?? $contexto['usuario_id'] ?? $contexto['vendedor_usuario_id'] ?? $contexto['attempted_by'] ?? null;
+        if ($usuarioId !== null && ! User::withTrashed()->whereKey($usuarioId)->exists()) {
+            $usuarioId = null;
+        }
 
-        $evento = AuditoriaEvento::create([
-            'ocurrido_en' => now(),
-            'nivel' => $nivel,
-            'categoria' => $this->categoriaDe($tag),
-            'accion' => mb_substr($descripcion, 0, 120),
-            'usuario_id' => $usuarioId,
-            'rol' => $usuario?->rol,
-            'ip' => $contexto['ip'] ?? (app()->runningInConsole() ? null : request()->ip()),
-            'entidad_tipo' => $entidadTipo,
-            'entidad_id' => $entidadId,
-            'contexto' => $contexto ?: null,
-        ]);
+        $evento = null;
+        try {
+            $evento = AuditoriaEvento::create([
+                'ocurrido_en' => now(),
+                'nivel' => $nivel,
+                'categoria' => $this->categoriaDe($tag),
+                'accion' => mb_substr($descripcion, 0, 120),
+                'usuario_id' => $usuarioId,
+                'rol' => $usuario?->rol,
+                'ip' => $contexto['ip'] ?? (app()->runningInConsole() ? null : request()->ip()),
+                'entidad_tipo' => $entidadTipo,
+                'entidad_id' => $entidadId,
+                'contexto' => $contexto ?: null,
+            ]);
+        } catch (\Throwable $e) {
+            // Auditar jamás debe tumbar una venta, un login o una aprobación: se avisa en el log y se sigue.
+            Log::error('No se pudo escribir en auditoria_eventos: '.$e->getMessage(), ['tag' => $tag, 'accion' => $descripcion]);
+        }
 
-        Log::channel('auditoria')->{self::NIVELES_LOG[$nivel] ?? 'info'}("{$tag}: {$descripcion}", $contexto);
+        Log::channel('auditoria')->{self::NIVELES_LOG[$nivel]}("{$tag}: {$descripcion}", $contexto);
 
         return $evento;
     }

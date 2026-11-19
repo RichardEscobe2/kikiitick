@@ -1,10 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
+import { useTheme } from '../composables/useTheme';
 import { homeParaRol } from '../config/navConfig';
 
 /*
- * Rutas anidadas por LAYOUT (plan 17, §4 capa 4). Cada layout es un registro padre sin ruta propia ('' + hijos
- * con ruta absoluta); todo se carga bajo demanda con import().
+ * Rutas anidadas por LAYOUT (plan 17, §4 capa 4). Cada layout es un registro padre con una ruta interna única
+ * (/__layout/<nombre>) e hijos con ruta ABSOLUTA. El padre NO puede ser '' ni '/': una ruta padre con componente es
+ * "resolvible" y taparía a la hija '/' (la home quedaba en blanco). Todo se carga bajo demanda con import().
  *   public · checkout · onboarding · backoffice · sitio
  * `meta` que entiende la app:
  *   requiresAuth / guestOnly / roles   → guardia (resolverAcceso)
@@ -22,35 +24,38 @@ const STAFF_ORGANIZADOR = ['organizador', 'admin'];
 
 const routes = [
     {
-        path: '',
+        path: '/__layout/public',
+        redirect: '/',
         component: () => import('../Layouts/PublicLayout.vue'),
         meta: { layout: 'public' },
         children: [
-            { path: '/', name: 'Home', component: () => import('../Views/Home.vue') },
-            { path: '/evento/:id', name: 'EventoLanding', component: () => import('../Views/EventoLanding.vue') },
-            { path: '/login', name: 'Login', component: () => import('../Views/Login.vue'), meta: { guestOnly: true } },
-            { path: '/registro', name: 'Register', component: () => import('../Views/Register.vue'), meta: { guestOnly: true } },
-            { path: '/registro-organizador', name: 'RegisterOrganizador', component: () => import('../Views/RegisterOrganizadorView.vue'), meta: { guestOnly: true } },
-            { path: '/verificar-codigo', name: 'VerificarCodigo', component: () => import('../Views/VerifyCode.vue'), meta: { guestOnly: true } },
-            { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { guestOnly: true } },
-            { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { guestOnly: true } },
-            { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { requiresAuth: true } },
-            { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { requiresAuth: true } },
+            { path: '/', name: 'Home', component: () => import('../Views/Home.vue'), meta: { claroForzado: true } },
+            { path: '/evento/:id', name: 'EventoLanding', component: () => import('../Views/EventoLanding.vue'), meta: { claroForzado: true } },
+            { path: '/login', name: 'Login', component: () => import('../Views/Login.vue'), meta: { claroForzado: true, guestOnly: true } },
+            { path: '/registro', name: 'Register', component: () => import('../Views/Register.vue'), meta: { claroForzado: true, guestOnly: true } },
+            { path: '/registro-organizador', name: 'RegisterOrganizador', component: () => import('../Views/RegisterOrganizadorView.vue'), meta: { claroForzado: true, guestOnly: true } },
+            { path: '/verificar-codigo', name: 'VerificarCodigo', component: () => import('../Views/VerifyCode.vue'), meta: { claroForzado: true, guestOnly: true } },
+            { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { claroForzado: true, guestOnly: true } },
+            { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { claroForzado: true, guestOnly: true } },
+            { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { claroForzado: true, requiresAuth: true } },
+            { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { claroForzado: true, requiresAuth: true } },
             { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('../Views/NotFound.vue') },
         ],
     },
     {
-        path: '',
+        path: '/__layout/checkout',
+        redirect: '/',
         component: () => import('../Layouts/CheckoutLayout.vue'),
         meta: { layout: 'checkout' },
         children: [
-            { path: '/checkout/:id', name: 'EventoCheckout', component: () => import('../Views/EventoCheckout.vue'), meta: { paso: 'pago' } },
-            { path: '/confirmacion/:ordenId', name: 'ConfirmacionCompra', component: () => import('../Views/ConfirmacionCompra.vue'), meta: { requiresAuth: true, paso: 'confirmacion' } },
-            { path: '/ficha-oxxo/:ordenId', name: 'FichaOxxo', component: () => import('../Views/FichaOxxo.vue'), meta: { requiresAuth: true, paso: 'pago' } },
+            { path: '/checkout/:id', name: 'EventoCheckout', component: () => import('../Views/EventoCheckout.vue'), meta: { claroForzado: true, paso: 'pago' } },
+            { path: '/confirmacion/:ordenId', name: 'ConfirmacionCompra', component: () => import('../Views/ConfirmacionCompra.vue'), meta: { claroForzado: true, requiresAuth: true, paso: 'confirmacion' } },
+            { path: '/ficha-oxxo/:ordenId', name: 'FichaOxxo', component: () => import('../Views/FichaOxxo.vue'), meta: { claroForzado: true, requiresAuth: true, paso: 'pago' } },
         ],
     },
     {
-        path: '',
+        path: '/__layout/onboarding',
+        redirect: '/',
         component: () => import('../Layouts/OnboardingB2BLayout.vue'),
         meta: { layout: 'onboarding' },
         children: [
@@ -60,32 +65,34 @@ const routes = [
         ],
     },
     {
-        path: '',
+        path: '/__layout/backoffice',
+        redirect: '/',
         component: () => import('../Layouts/BackofficeLayout.vue'),
         meta: { layout: 'backoffice' },
         children: [
             // — Administración —
             { path: '/admin/solicitudes', name: 'AdminSolicitudes', component: Pendiente, meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Solicitudes' }] } },
             { path: '/admin/solicitudes/:id', name: 'AdminSolicitud', component: Pendiente, meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Solicitudes', to: '/admin/solicitudes' }, { label: 'Expediente' }] } },
-            { path: '/admin/usuarios', name: 'AdminUsuarios', component: () => import('../Views/AdminUsuarios.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Usuarios' }] } },
+            { path: '/admin/usuarios', name: 'AdminUsuarios', component: () => import('../Views/AdminUsuarios.vue'), meta: { claroForzado: true, requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Usuarios' }] } },
             { path: '/admin/auditoria', name: 'AdminAuditoria', component: Pendiente, meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Bitácora de auditoría' }] } },
             // — Organizador —
             { path: '/organizador', redirect: '/organizador/dashboard' },
-            { path: '/organizador/dashboard', name: 'DashboardOrganizador', component: () => import('../Views/DashboardOrganizador.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Dashboard' }] } },
-            { path: '/organizador/recintos', name: 'OrganizadorRecintos', component: Organizador, props: { tabInicial: 'recintos' }, meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Mis recintos' }] } },
-            { path: '/organizador/eventos', name: 'OrganizadorEventos', component: Organizador, props: { tabInicial: 'eventos' }, meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Eventos' }] } },
-            { path: '/organizador/taquillas', name: 'OrganizadorTaquillas', component: Organizador, props: { tabInicial: 'taquillas' }, meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Taquillas' }] } },
+            { path: '/organizador/dashboard', name: 'DashboardOrganizador', component: () => import('../Views/DashboardOrganizador.vue'), meta: { claroForzado: true, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Dashboard' }] } },
+            { path: '/organizador/recintos', name: 'OrganizadorRecintos', component: Organizador, props: { tabInicial: 'recintos' }, meta: { claroForzado: true, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Mis recintos' }] } },
+            { path: '/organizador/eventos', name: 'OrganizadorEventos', component: Organizador, props: { tabInicial: 'eventos' }, meta: { claroForzado: true, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Eventos' }] } },
+            { path: '/organizador/taquillas', name: 'OrganizadorTaquillas', component: Organizador, props: { tabInicial: 'taquillas' }, meta: { claroForzado: true, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Taquillas' }] } },
             { path: '/organizador/personal-acceso', name: 'OrganizadorPersonalAcceso', component: Pendiente, meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Personal de puerta' }] } },
         ],
     },
     {
-        path: '',
+        path: '/__layout/sitio',
+        redirect: '/',
         component: () => import('../Layouts/OperacionSitioLayout.vue'),
         meta: { layout: 'sitio' },
         children: [
             // RN-09/RF-10 y R-02: el cajero vende; la puerta la atiende el personal de acceso (el organizador y el admin, ambas).
-            { path: '/pos', name: 'POSTaquilla', component: () => import('../Views/POSTaquilla.vue'), meta: { requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Punto de venta' } },
-            { path: '/puerta', name: 'ControlAcceso', component: () => import('../Views/ControlAcceso.vue'), meta: { requiresAuth: true, roles: ['acceso', 'organizador', 'admin'], titulo: 'Control de acceso' } },
+            { path: '/pos', name: 'POSTaquilla', component: () => import('../Views/POSTaquilla.vue'), meta: { claroForzado: true, requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Punto de venta' } },
+            { path: '/puerta', name: 'ControlAcceso', component: () => import('../Views/ControlAcceso.vue'), meta: { claroForzado: true, requiresAuth: true, roles: ['acceso', 'organizador', 'admin'], titulo: 'Control de acceso' } },
         ],
     },
 ];
@@ -112,6 +119,11 @@ export function resolverAcceso(to, { autenticado, rol }) {
 
     return true;
 }
+
+// Pantallas heredadas = solo modo claro hasta que se migren (Fase 4: se quita `claroForzado` de cada una).
+router.afterEach((to) => {
+    useTheme().forzarClaro(to.meta.claroForzado === true);
+});
 
 router.beforeEach(async (to) => {
     const { isAuthenticated, userRole, fetchUser, loading } = useAuth();

@@ -54,7 +54,9 @@ class EnumsDominioTest extends TestCase
             ['constancia_fiscal', 'identificacion_oficial', 'acta_constitutiva', 'contrato', 'comprobante_pago'],
             TipoDocumento::values()
         );
-        $this->assertContains('Stand Up', CategoriaEvento::values());
+        $this->assertContains('StandUp', CategoriaEvento::values(), 'valor persistido por el wizard actual');
+        $this->assertSame('Stand Up', CategoriaEvento::StandUp->etiqueta());
+        $this->assertSame('Teatro', CategoriaEvento::Teatro->etiqueta());
         foreach (['Concierto', 'Teatro', 'Deportes', 'Conferencia', 'Otro'] as $existente) {
             $this->assertContains($existente, CategoriaEvento::values(), 'categorías ya usadas por datos y pruebas');
         }

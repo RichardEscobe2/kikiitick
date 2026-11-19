@@ -26,6 +26,19 @@ describe('mapa de rutas', () => {
         expect(ruta(path).matched[0].meta.layout).toBe(layout);
     });
 
+    it('cada ruta con nombre se resuelve a sí misma (un layout padre no tapa a su hija: bug de "/" en blanco)', () => {
+        const nombradas = router.getRoutes().filter((r) => r.name && !r.path.includes(':'));
+        expect(nombradas.length).toBeGreaterThan(15);
+        for (const r of nombradas) expect(router.resolve(r.path).name, r.path).toBe(r.name);
+        expect(router.resolve('/').name).toBe('Home');
+    });
+
+    it('la ruta interna de cada layout no se puede visitar: redirige al inicio', () => {
+        for (const lay of ['public', 'checkout', 'onboarding', 'backoffice', 'sitio']) {
+            expect(router.getRoutes().find((r) => r.path === `/__layout/${lay}`).redirect, lay).toBe('/');
+        }
+    });
+
     it('conserva los nombres de ruta que ya usan las vistas', () => {
         for (const nombre of ['Home', 'EventoLanding', 'EventoCheckout', 'ConfirmacionCompra', 'FichaOxxo', 'Login', 'Register', 'RegisterOrganizador',
             'VerificarCodigo', 'forgot-password', 'reset-password', 'Perfil', 'MisBoletos', 'POSTaquilla', 'DashboardOrganizador', 'ControlAcceso', 'AdminUsuarios']) {
@@ -52,6 +65,15 @@ describe('mapa de rutas', () => {
 
     it('/organizador sigue funcionando y lleva al dashboard', () => {
         expect(router.getRoutes().find((r) => r.path === '/organizador').redirect).toBe('/organizador/dashboard');
+    });
+
+    it('las pantallas heredadas fuerzan modo claro; las nuevas no', () => {
+        for (const path of ['/', '/evento/1', '/login', '/perfil', '/mis-boletos', '/checkout/1', '/confirmacion/1', '/admin/usuarios', '/organizador/dashboard', '/organizador/recintos', '/pos', '/puerta']) {
+            expect(ruta(path).meta.claroForzado, path).toBe(true);
+        }
+        for (const path of ['/solicitud/nueva', '/mis-solicitudes', '/admin/solicitudes', '/admin/auditoria', '/organizador/personal-acceso', '/ruta/que/no/existe']) {
+            expect(ruta(path).meta.claroForzado, path).toBeFalsy();
+        }
     });
 
     it('todos los roles declarados en meta existen', () => {

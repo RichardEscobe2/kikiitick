@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CategoriaEvento;
 use App\Exceptions\ConfiguracionComercialException;
 use App\Models\Asiento;
 use App\Models\AsientoEvento;
@@ -14,6 +15,7 @@ use App\Services\EventoComercialService;
 use App\Services\SuscripcionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class EventoController extends Controller
 {
@@ -73,7 +75,7 @@ class EventoController extends Controller
             'descripcion' => 'nullable|string',
             'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
             'imagen_url' => 'nullable|string|max:500',
-            'categoria' => 'required|string|max:50',
+            'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
             'fecha_hora' => 'required|date|after:now',
             'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
             'max_boletos_por_orden' => 'nullable|integer|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN,
@@ -149,7 +151,7 @@ class EventoController extends Controller
             'descripcion' => 'nullable|string',
             'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
             'imagen_url' => 'nullable|string|max:500',
-            'categoria' => 'required|string|max:50',
+            'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
             'fecha_hora' => 'required|date',
             'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
             'max_boletos_por_orden' => 'nullable|integer|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN,

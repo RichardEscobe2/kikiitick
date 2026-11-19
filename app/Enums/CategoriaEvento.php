@@ -11,10 +11,16 @@ enum CategoriaEvento: string
     case Teatro = 'Teatro';
     case Conferencia = 'Conferencia';
     case Deportes = 'Deportes';
-    case StandUp = 'Stand Up';
+    case StandUp = 'StandUp';
     case Festival = 'Festival';
     case Infantil = 'Infantil';
     case Otro = 'Otro';
+
+    /** Texto para mostrar (el valor persistido de «Stand Up» es `StandUp`, el que ya envía el wizard). */
+    public function etiqueta(): string
+    {
+        return $this === self::StandUp ? 'Stand Up' : $this->value;
+    }
 
     /** @return array<int,string> */
     public static function values(): array

@@ -14,7 +14,7 @@ class CatalogoController extends Controller
         $lista = fn (array $cat) => collect($cat)->map(fn ($descripcion, $clave) => ['clave' => (string) $clave, 'descripcion' => $descripcion])->values();
 
         return response()->json([
-            'categorias' => CategoriaEvento::values(),
+            'categorias' => array_map(fn (CategoriaEvento $c) => ['valor' => $c->value, 'etiqueta' => $c->etiqueta()], CategoriaEvento::cases()),
             'regimenes_fiscales' => $lista(config('catalogos.regimenes_fiscales')),
             'usos_cfdi' => $lista(config('catalogos.usos_cfdi')),
             'metodos_pago_online' => ['tarjeta', 'oxxo'],

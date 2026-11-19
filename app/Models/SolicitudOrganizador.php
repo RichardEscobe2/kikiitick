@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EstatusSolicitud;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,15 +17,15 @@ class SolicitudOrganizador extends Model
 
     public const TIPO_AMPLIACION = 'ampliacion_recintos';
 
-    public const PENDIENTE_COTIZACION = 'pendiente_cotizacion';
+    public const PENDIENTE_COTIZACION = EstatusSolicitud::PendienteCotizacion->value;
 
-    public const COTIZADA = 'cotizada';
+    public const COTIZADA = EstatusSolicitud::Cotizada->value;
 
-    public const EN_ESPERA_PAGO = 'en_espera_pago';
+    public const EN_ESPERA_PAGO = EstatusSolicitud::EnEsperaPago->value;
 
-    public const APROBADA = 'aprobada';
+    public const APROBADA = EstatusSolicitud::Aprobada->value;
 
-    public const RECHAZADA = 'rechazada';
+    public const RECHAZADA = EstatusSolicitud::Rechazada->value;
 
     /** Estados en los que la solicitud sigue abierta (el usuario no puede abrir otra). */
     public const ABIERTAS = [self::PENDIENTE_COTIZACION, self::COTIZADA, self::EN_ESPERA_PAGO];

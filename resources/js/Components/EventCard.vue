@@ -88,7 +88,7 @@ const estadoBadge = computed(() => {
   const f = props.evento?.fecha_hora ? new Date(props.evento.fecha_hora) : null;
   if (f && f - Date.now() < 7 * 86400000 && f > Date.now()) return { texto: '🔥 Esta semana', clase: 'badge bg-amber-400 text-amber-950' };
   if (!props.evento?.precio_desde) return { texto: 'Próximamente', clase: 'badge bg-gray-900/70 text-white' };
-  return { texto: 'Boletos disponibles', clase: 'badge bg-emerald-500 text-white' };
+  return { texto: 'Boletos disponibles', clase: 'badge bg-cta text-white' };
 });
 
 const irAlEvento = () => {

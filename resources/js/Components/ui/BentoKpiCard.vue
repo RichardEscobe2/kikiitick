@@ -36,7 +36,7 @@ const deltaLectura = computed(() => {
         :is="icono"
         v-if="icono"
         class="size-5"
-        :class="{ 'text-brand': tono === 'brand', 'text-cta-accent': tono === 'ok', 'text-amber-600': tono === 'warn', 'text-danger': tono === 'danger', 'text-ink-muted': tono === 'neutral' }"
+        :class="{ 'text-brand-text': tono === 'brand', 'text-cta-accent': tono === 'ok', 'text-amber-600': tono === 'warn', 'text-danger': tono === 'danger', 'text-ink-muted': tono === 'neutral' }"
         aria-hidden="true"
       />
     </div>

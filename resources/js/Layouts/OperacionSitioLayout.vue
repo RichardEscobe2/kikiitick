@@ -22,9 +22,10 @@ const herramientas = computed(() => HERRAMIENTAS.filter((h) => h.roles.includes(
   <!-- Operación en el recinto (taquilla y puerta): barra compacta, zonas táctiles grandes, sin menú de sitio. -->
   <div data-layout="sitio" class="flex min-h-screen flex-col bg-canvas">
     <header class="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/60 bg-surface px-4 py-2.5">
-      <span class="text-base font-black tracking-tight text-ink">Kikii<span class="text-brand">Tick</span></span>
+      <span class="text-base font-black tracking-tight text-ink">Kikii<span class="text-brand-text">Tick</span></span>
       <h1 class="text-base font-bold text-ink">{{ route.meta.titulo }}</h1>
 
+      <!-- Con una sola herramienta no hay a dónde cambiar: el título ya dice dónde está el operador. -->
       <nav v-if="herramientas.length > 1" aria-label="Herramientas de sitio" class="flex gap-1">
         <router-link
           v-for="h in herramientas"
@@ -34,11 +35,6 @@ const herramientas = computed(() => HERRAMIENTAS.filter((h) => h.roles.includes(
           active-class="bg-brand-soft !text-brand-strong"
         >{{ h.label }}</router-link>
       </nav>
-      <!-- Una sola herramienta: se lista igual para que el operador vea dónde está. -->
-      <nav v-else aria-label="Herramientas de sitio" class="flex gap-1">
-        <router-link v-for="h in herramientas" :key="h.to" :to="h.to" class="rounded-lg px-3 py-2 text-sm font-semibold text-ink-muted hover:bg-surface-low" active-class="bg-brand-soft !text-brand-strong">{{ h.label }}</router-link>
-      </nav>
-
       <div class="ml-auto flex items-center gap-3">
         <p
           data-testid="conexion"

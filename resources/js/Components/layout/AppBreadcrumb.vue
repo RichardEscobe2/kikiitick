@@ -20,7 +20,7 @@ defineProps({
         <router-link
           v-if="item.to && i < items.length - 1"
           :to="item.to"
-          class="rounded hover:text-brand hover:underline"
+          class="rounded hover:text-brand-text hover:underline"
         >{{ item.label }}</router-link>
         <span v-else :class="i === items.length - 1 ? 'font-semibold text-ink' : ''">{{ item.label }}</span>
       </li>

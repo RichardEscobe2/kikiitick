@@ -7,11 +7,12 @@ Inicia sesión de verdad con los usuarios sembrados (DatabaseSeeder) y comprueba
   - que las rutas prohibidas redirigen a su herramienta de trabajo,
   - que no hay errores de consola.
 
+IMPORTANTE: sirve los assets COMPILADOS (public/build). Ejecuta `npm run build` antes; con `npm run dev` el
+servidor de Vite no se enlaza a `php artisan serve` en este entorno y se probaría un build viejo sin darse cuenta.
+
 Uso:
-  python3 ../.claude/skills/webapp-testing/scripts/with_server.py \
-    --server "php artisan serve --port=8000" --port 8000 \
-    --server "npm run dev -- --port 5173" --port 5173 \
-    -- python3 tests/e2e/layouts.py
+  npm run build && python3 ../.claude/skills/webapp-testing/scripts/with_server.py \
+    --server "php artisan serve --port=8000" --port 8000 -- python3 tests/e2e/layouts.py
 """
 import os
 import sys
@@ -59,6 +60,7 @@ MENU = {
 
 fallos = []
 consola = []
+api_malas = []  # respuestas /api con error inesperado (se ignora el 401 de /api/user sin sesión)
 
 
 def ok(cond, msg):
@@ -84,6 +86,7 @@ def login(browser, rol):
     page = ctx.new_page()
     page.on("console", lambda m: consola.append((rol, m.text)) if m.type == "error" else None)
     page.on("pageerror", lambda e: consola.append((rol, str(e))))
+    page.on("response", lambda r: api_malas.append((rol, r.status, r.url)) if "/api/" in r.url and r.status >= 400 and not (r.status == 401 and r.url.endswith("/api/user")) else None)
     page.goto(f"{BASE}/login", wait_until="networkidle")
     page.fill('input[type="email"]', USUARIOS[rol])
     page.fill('input[type="password"]', PASSWORD)
@@ -140,6 +143,18 @@ with sync_playwright() as p:
             if rol in ("admin", "organizador", "vendedor", "acceso") and path in ("/admin/solicitudes", "/organizador/dashboard", "/pos", "/puerta", "/mis-solicitudes"):
                 page.screenshot(path=f"{OUT}/{nombre}")
 
+        if rol == "cliente":
+            page.goto(f"{BASE}/", wait_until="networkidle")
+            ok("inolvidable" in page.inner_text("main"), "cliente: la home debe pintar su contenido dentro del layout (regresión del padre '/' que la dejaba en blanco)")
+        if rol == "admin":
+            # Adaptadores temporales de la Fase 3: usuarios paginados y bitácora estructurada.
+            page.goto(f"{BASE}/admin/usuarios", wait_until="networkidle")
+            page.wait_for_timeout(500)
+            ok("admin@kikiitick.com" in page.inner_text("main"), "admin: /admin/usuarios debe listar usuarios con la API paginada")
+            ok(page.locator("main").locator("text=Todos los Usuarios").count() > 0, "admin: /admin/usuarios debe mostrar su pestaña de usuarios")
+            page.goto(f"{BASE}/admin/solicitudes", wait_until="networkidle")
+            ok("en construcción" in page.inner_text("main"), "admin: /admin/solicitudes muestra el marcador de la Fase 4")
+
         for path, destino in PROHIBIDO[rol].items():
             page.goto(f"{BASE}{path}", wait_until="networkidle")
             page.wait_for_timeout(300)
@@ -184,6 +199,9 @@ ruido = ("401", "Unauthorized", "Failed to load resource", "net::ERR")
 criticos = [(r, m) for r, m in consola if not any(x in m for x in ruido)]
 for r, m in criticos:
     fallos.append(f"consola ({r}): {m[:200]}")
+
+for r, st, url in api_malas:
+    fallos.append(f"API {st} inesperada ({r}): {url}")
 
 if fallos:
     print(f"\n{len(fallos)} FALLO(S):")

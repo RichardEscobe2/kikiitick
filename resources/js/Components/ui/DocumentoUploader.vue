@@ -56,7 +56,7 @@ const quitar = () => {
       v-if="existente && !modelValue"
       class="mt-2 flex items-center gap-3 rounded-xl border border-line bg-surface-low p-3"
     >
-      <FileText class="size-5 shrink-0 text-brand" aria-hidden="true" />
+      <FileText class="size-5 shrink-0 text-brand-text" aria-hidden="true" />
       <div class="min-w-0 flex-1 text-sm">
         <p class="truncate font-semibold text-ink">{{ existente.nombre_original }}</p>
         <p class="flex items-center gap-1 text-xs" :class="existente.verificado_at ? 'text-cta dark:text-emerald-300' : 'text-ink-muted'">
@@ -80,7 +80,7 @@ const quitar = () => {
     />
 
     <div v-if="modelValue" class="mt-2 flex items-center gap-3 rounded-xl border border-line p-3">
-      <FileText class="size-5 shrink-0 text-brand" aria-hidden="true" />
+      <FileText class="size-5 shrink-0 text-brand-text" aria-hidden="true" />
       <p class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ modelValue.name }}
         <span class="font-normal text-ink-muted">· {{ formatBytes(modelValue.size) }}</span>
       </p>
@@ -99,7 +99,7 @@ const quitar = () => {
       @dragleave="arrastrando = false"
       @drop.prevent="alSoltar"
     >
-      <Upload class="size-6 text-brand" aria-hidden="true" />
+      <Upload class="size-6 text-brand-text" aria-hidden="true" />
       <p class="text-ink">{{ existente ? 'Reemplazar archivo' : 'Arrastra tu archivo o' }}
         <span class="font-semibold text-brand-strong dark:text-indigo-200">elige uno</span>
       </p>

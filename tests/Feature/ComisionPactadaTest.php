@@ -186,6 +186,14 @@ class ComisionPactadaTest extends TestCase
         $this->assertSame('vencida', $ayer->fresh()->estatus);
     }
 
+    public function test_la_factoria_de_suscripciones_cubre_los_tres_estados(): void
+    {
+        $this->assertSame('activa', Suscripcion::factory()->create()->estatus);
+        $this->assertSame('vencida', Suscripcion::factory()->vencida()->create()->estatus);
+        $this->assertSame('por_vencer', Suscripcion::factory()->porVencer(5)->create()->estatus);
+        $this->assertSame(1, Suscripcion::factory()->vencida()->create()->usuario->suscripciones()->count());
+    }
+
     public function test_comando_esta_programado_a_diario(): void
     {
         $this->artisan('schedule:list')->expectsOutputToContain('suscripciones:actualizar')->assertExitCode(0);

@@ -18,7 +18,7 @@ const route = useRoute();
     <header class="border-b border-line/60 bg-surface">
       <div class="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
         <router-link to="/" class="text-lg font-black tracking-tight text-ink" aria-label="KikiiTick, ir al inicio">
-          Kikii<span class="text-brand">Tick</span>
+          Kikii<span class="text-brand-text">Tick</span>
         </router-link>
         <p class="hidden text-sm font-semibold text-ink-muted sm:block">Alta de organizador</p>
         <router-link to="/" class="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-muted hover:text-ink">

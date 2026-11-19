@@ -29,16 +29,22 @@ class SolicitudDocumentoService
         $ruta = $archivo->store("solicitudes/{$solicitud->id}", $disco);
 
         $anterior = null;
-        $documento = DB::transaction(function () use ($solicitud, $tipo, $archivo, $subidoPor, $disco, $ruta, &$anterior) {
-            $anterior = SolicitudDocumento::where('solicitud_id', $solicitud->id)->where('tipo', $tipo->value)->lockForUpdate()->first();
-            $anterior?->delete();
+        try {
+            $documento = DB::transaction(function () use ($solicitud, $tipo, $archivo, $subidoPor, $disco, $ruta, &$anterior) {
+                $anterior = SolicitudDocumento::where('solicitud_id', $solicitud->id)->where('tipo', $tipo->value)->lockForUpdate()->first();
+                $anterior?->delete();
 
-            return SolicitudDocumento::create([
-                'solicitud_id' => $solicitud->id, 'tipo' => $tipo->value, 'disco' => $disco, 'ruta' => $ruta,
-                'nombre_original' => $archivo->getClientOriginalName(), 'mime' => $archivo->getClientMimeType(),
-                'tamano_bytes' => $archivo->getSize(), 'subido_por' => $subidoPor->id,
-            ]);
-        }, attempts: 3);
+                return SolicitudDocumento::create([
+                    'solicitud_id' => $solicitud->id, 'tipo' => $tipo->value, 'disco' => $disco, 'ruta' => $ruta,
+                    'nombre_original' => $archivo->getClientOriginalName(), 'mime' => $archivo->getClientMimeType(),
+                    'tamano_bytes' => $archivo->getSize(), 'subido_por' => $subidoPor->id,
+                ]);
+            }, attempts: 3);
+        } catch (\Throwable $e) {
+            // El archivo ya está en disco pero la fila no se guardó: no debe quedar un huérfano sin dueño.
+            Storage::disk($disco)->delete($ruta);
+            throw $e;
+        }
 
         if ($anterior) {
             Storage::disk($anterior->disco)->delete($anterior->ruta);

@@ -34,7 +34,14 @@ export function normalizarError(error) {
 
     const respuesta = error?.response;
     if (!respuesta) {
-        return new ApiError({ status: 0, red: true, original: error, message: 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.' });
+        if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+            return new ApiError({ status: 0, red: true, original: error, message: 'La solicitud tardó demasiado. Inténtalo de nuevo.' });
+        }
+        // Solo un error de axios sin respuesta es un problema de red; cualquier otro es un fallo de la propia app.
+        if (error?.isAxiosError || error?.message === 'Network Error') {
+            return new ApiError({ status: 0, red: true, original: error, message: 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.' });
+        }
+        return new ApiError({ status: 0, original: error, message: 'Ocurrió un error inesperado. Recarga la página e inténtalo de nuevo.' });
     }
 
     const { status, data = {}, headers = {} } = respuesta;
@@ -52,7 +59,11 @@ export function normalizarError(error) {
             message: Number.isFinite(espera) ? `Demasiados intentos. Espera ${espera} segundos e inténtalo de nuevo.` : POR_DEFECTO[429],
         });
     }
-    if (status === 401) return new ApiError({ ...base, message: POR_DEFECTO[401] });
+    if (status === 401) {
+        // «Unauthenticated.» es la frase genérica del framework; un mensaje propio (credenciales incorrectas) sí se muestra.
+        const propio = data.message && data.message !== 'Unauthenticated.' ? data.message : null;
+        return new ApiError({ ...base, message: propio ?? POR_DEFECTO[401] });
+    }
 
     return new ApiError({ ...base, errores: data.errors ?? {}, message: data.message || POR_DEFECTO[status] || 'No se pudo completar la solicitud.' });
 }
@@ -63,7 +74,7 @@ const METODOS = ['get', 'post', 'put', 'patch', 'delete'];
  * Cliente de API con manejo uniforme. `http` (axios), `toast` y `alExpirarSesion` se inyectan para poder probarlo.
  * 401 → expira la sesión; 403/429/5xx/red → toast; 404/409/422 → los resuelve el formulario o la vista.
  */
-export function crearApi({ http, toast, alExpirarSesion }) {
+export function crearApi({ http, toast, alExpirarSesion, haySesion = () => true }) {
     let expirando = false;
 
     const ejecutar = async (metodo, url, cuerpoOParams, opciones = {}) => {
@@ -77,7 +88,8 @@ export function crearApi({ http, toast, alExpirarSesion }) {
         } catch (e) {
             const error = normalizarError(e);
 
-            if (error.status === 401) {
+            // Un 401 sin sesión (login fallido) es un error normal del formulario; con sesión significa que expiró.
+            if (error.status === 401 && haySesion()) {
                 if (!expirando) {
                     expirando = true;
                     toast.aviso(error.message);
@@ -109,6 +121,7 @@ export function useApi() {
     return crearApi({
         http: axios,
         toast: useToast(),
+        haySesion: () => auth.isAuthenticated.value,
         alExpirarSesion: () => {
             auth.limpiarSesion();
             router.push({ name: 'Login', query: { redirect: router.currentRoute.value.fullPath } });

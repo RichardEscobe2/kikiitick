@@ -62,6 +62,7 @@ describe('CheckoutLayout', () => {
         const estados = w.findAll('ol[aria-label="Progreso"] li').map((li) => li.attributes('data-estado'));
         expect(estados).toEqual(['completado', 'actual', 'pendiente']);
         expect(w.text()).toContain('Mercado Pago');
+        expect(w.find('[data-testid="seguridad"]').text()).toContain('Pago seguro');
         expect(w.find('main #hijo').exists()).toBe(true);
     });
 
@@ -171,8 +172,9 @@ describe('OperacionSitioLayout', () => {
     it('cada rol ve solo las herramientas de sitio que puede usar', async () => {
         const enlaces = async (rol) => (await montar(OperacionSitioLayout, { titulo: 'x' }, rol)).findAll('nav[aria-label="Herramientas de sitio"] a').map((a) => a.text());
 
-        expect(await enlaces('vendedor')).toEqual(['Punto de venta']);
-        expect(await enlaces('acceso')).toEqual(['Control de acceso']);
+        // Con una sola herramienta no hay navegación (el título ya dice dónde está el operador).
+        expect(await enlaces('vendedor')).toEqual([]);
+        expect(await enlaces('acceso')).toEqual([]);
         expect(await enlaces('organizador')).toEqual(['Punto de venta', 'Control de acceso']);
         expect(await enlaces('admin')).toEqual(['Punto de venta', 'Control de acceso']);
     });

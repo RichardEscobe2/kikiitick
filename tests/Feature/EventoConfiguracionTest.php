@@ -43,11 +43,21 @@ class EventoConfiguracionTest extends TestCase
     {
         $r = $this->getJson('/api/catalogos')->assertOk();
 
-        $this->assertContains('Stand Up', $r->json('categorias'));
+        $this->assertContains(['valor' => 'StandUp', 'etiqueta' => 'Stand Up'], $r->json('categorias'));
         $this->assertContains(['clave' => '605', 'descripcion' => 'Sueldos y Salarios e Ingresos Asimilados a Salarios'], $r->json('regimenes_fiscales'));
         $this->assertContains('G03', array_column($r->json('usos_cfdi'), 'clave'));
         $r->assertJsonPath('metodos_pago_online', ['tarjeta', 'oxxo'])
             ->assertJsonPath('limites.max_boletos_por_orden', 7)->assertJsonPath('limites.minutos_reserva', 5);
+    }
+
+    public function test_la_categoria_del_evento_debe_ser_del_catalogo(): void
+    {
+        $org = $this->org();
+        $t = $this->recinto($org);
+
+        $this->crear($org, $t, ['categoria' => 'Magia'])->assertStatus(422)->assertJsonValidationErrors('categoria');
+        $this->crear($org, $t, ['categoria' => 'StandUp'])->assertCreated();   // valor que envía el wizard actual
+        $this->crear($org, $t, ['categoria' => 'Festival'])->assertCreated();
     }
 
     // ───────── Campos del evento ─────────

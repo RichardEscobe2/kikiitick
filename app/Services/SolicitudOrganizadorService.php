@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\EstatusSolicitud;
 use App\Enums\TipoDocumento;
 use App\Exceptions\LayoutInvalidoException;
 use App\Exceptions\SolicitudOrganizadorException;
@@ -165,7 +166,7 @@ class SolicitudOrganizadorService
     {
         $s = DB::transaction(function () use ($solicitud, $d) {
             $s = $this->bloquear($solicitud);
-            $this->exigirEstado($s, [SolicitudOrganizador::PENDIENTE_COTIZACION, SolicitudOrganizador::COTIZADA], 'cotizar');
+            $this->exigirTransicion($s, EstatusSolicitud::Cotizada, 'cotizar');
 
             $recintos = $s->recintos()->get();
             $rentas = collect($d['rentas_por_recinto'])->mapWithKeys(fn ($monto, $id) => [(int) $id => round((float) $monto, 2)]);
@@ -216,7 +217,7 @@ class SolicitudOrganizadorService
     {
         $s = DB::transaction(function () use ($solicitud) {
             $s = $this->bloquear($solicitud);
-            $this->exigirEstado($s, [SolicitudOrganizador::COTIZADA], 'aceptar');
+            $this->exigirTransicion($s, EstatusSolicitud::EnEsperaPago, 'aceptar');
             if ($s->cotizacion_vigente_hasta && $s->cotizacion_vigente_hasta->isPast()) {
                 throw new SolicitudOrganizadorException('La cotización venció. Solicita una nueva cotización para continuar.', 409);
             }
@@ -267,7 +268,7 @@ class SolicitudOrganizadorService
     {
         $s = DB::transaction(function () use ($solicitud, $motivo, $cerradaPor) {
             $s = $this->bloquear($solicitud);
-            $this->exigirEstado($s, SolicitudOrganizador::ABIERTAS, 'rechazar');
+            $this->exigirTransicion($s, EstatusSolicitud::Rechazada, 'rechazar');
             $s->update(['estatus' => SolicitudOrganizador::RECHAZADA, 'motivo_rechazo' => $motivo, 'resuelta_at' => now(), 'cerrada_por' => $cerradaPor]);
             $s->recintos()->where('estatus_revision', 'pendiente')->update(['estatus_revision' => 'rechazado', 'motivo_rechazo' => $motivo]);
 
@@ -299,7 +300,7 @@ class SolicitudOrganizadorService
 
         $resultado = DB::transaction(function () use ($solicitud, $aprobados, $motivos) {
             $s = $this->bloquear($solicitud);
-            $this->exigirEstado($s, [SolicitudOrganizador::EN_ESPERA_PAGO], 'aprobar');
+            $this->exigirTransicion($s, EstatusSolicitud::Aprobada, 'aprobar');
             if (! $s->pago_confirmado_at) {
                 throw new SolicitudOrganizadorException('Confirma el pago de la suscripción antes de aprobar la solicitud.', 409);
             }
@@ -385,6 +386,15 @@ class SolicitudOrganizadorService
     private function bloquear(SolicitudOrganizador $solicitud): SolicitudOrganizador
     {
         return SolicitudOrganizador::whereKey($solicitud->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /** Transiciones del ciclo de vida: una sola tabla (EstatusSolicitud::puedePasarA) en vez de listas repartidas. */
+    private function exigirTransicion(SolicitudOrganizador $s, EstatusSolicitud $destino, string $accion): void
+    {
+        $actual = EstatusSolicitud::tryFrom($s->estatus);
+        if (! $actual || ! $actual->puedePasarA($destino)) {
+            throw new SolicitudOrganizadorException("No se puede {$accion} una solicitud en estatus «{$s->estatus}».", 409);
+        }
     }
 
     /** @param array<int,string> $permitidos */

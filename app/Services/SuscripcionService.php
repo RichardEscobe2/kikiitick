@@ -26,7 +26,7 @@ class SuscripcionService
     public function vigenteParaRecinto(Teatro $teatro): ?Suscripcion
     {
         $vinculada = $teatro->suscripcion_id ? Suscripcion::find($teatro->suscripcion_id) : null;
-        if ($vinculada && $vinculada->estatus !== 'vencida') {
+        if ($vinculada && $this->estaVigente($vinculada)) {
             return $vinculada;
         }
 
@@ -35,9 +35,21 @@ class SuscripcionService
 
     public function vigenteDe(User $usuario): ?Suscripcion
     {
+        // La fecha manda: el comando diario puede no haber corrido todavía y el estatus guardado quedar desfasado.
         return Suscripcion::where('usuario_id', $usuario->id)
-            ->whereIn('estatus', ['activa', 'por_vencer'])
+            ->whereIn('estatus', ['activa', 'por_vencer'])->whereDate('vigente_hasta', '>=', today())
             ->orderByDesc('vigente_hasta')->orderByDesc('id')->first();
+    }
+
+    /** La más reciente aunque ya haya vencido (para mostrar su estado real en el panel). */
+    public function ultimaDe(User $usuario): ?Suscripcion
+    {
+        return Suscripcion::where('usuario_id', $usuario->id)->orderByDesc('vigente_hasta')->orderByDesc('id')->first();
+    }
+
+    public function estaVigente(Suscripcion $s): bool
+    {
+        return $s->estatus !== 'vencida' && $s->vigente_hasta->copy()->startOfDay()->gte(today());
     }
 
     /**
