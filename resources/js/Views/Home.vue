@@ -117,9 +117,9 @@
 
       <!-- Evento destacado: el más próximo con precio -->
       <router-link v-if="destacado && !cargando" :to="{ name: 'EventoLanding', params: { id: destacado.id } }"
-        class="group relative block overflow-hidden rounded-3xl bg-ink-950 text-white mb-12 shadow-lift focus-visible:outline-offset-4">
+        class="group relative block overflow-hidden rounded-3xl bg-night-0 text-white mb-12 shadow-lift focus-visible:outline-offset-4">
         <img :src="destacado.imagen_url" :alt="''" class="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:scale-105 transition-transform duration-700" @error="e => e.target.style.display = 'none'" />
-        <div class="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/70 to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-r from-night-0 via-night-0/70 to-transparent"></div>
         <div class="relative p-6 sm:p-10 lg:p-12 max-w-2xl">
           <span class="badge bg-surface/15 text-white backdrop-blur ring-1 ring-white/30 uppercase tracking-wider"><Star class="size-3.5" aria-hidden="true" /> Destacado · {{ etiquetaDe(destacado.categoria) }}</span>
           <h2 class="mt-3 text-3xl sm:text-4xl font-black tracking-tight leading-tight text-balance">{{ destacado.titulo }}</h2>

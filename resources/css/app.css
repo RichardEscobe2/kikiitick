@@ -109,7 +109,7 @@
 @utility btn { @apply inline-flex items-center justify-center gap-2 font-bold rounded-xl transition-all cursor-pointer select-none
         disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.98]; }
 @utility btn-primary { @apply btn bg-brand text-white shadow-sm hover:bg-brand-strong active:bg-brand-strong; }
-@utility btn-cta { @apply btn bg-cta text-white shadow-md shadow-cta/20 hover:bg-cta-hover disabled:bg-gray-300 disabled:text-gray-500 disabled:shadow-none; }
+@utility btn-cta { @apply btn bg-cta text-white shadow-md shadow-cta/20 hover:bg-cta-hover disabled:border disabled:border-line disabled:bg-surface-low disabled:text-ink-muted disabled:opacity-100 disabled:shadow-none; }
 @utility btn-soft { @apply btn bg-brand-soft text-brand-strong hover:brightness-95 dark:text-indigo-200; }
 @utility btn-ghost { @apply btn bg-surface text-ink border border-line hover:bg-surface-low; }
 @utility btn-danger { @apply btn bg-danger text-white shadow-sm hover:brightness-90; }

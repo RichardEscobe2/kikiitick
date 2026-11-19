@@ -26,13 +26,13 @@
       </div>
 
       <!-- Cabecera inmersiva del evento -->
-      <header class="relative overflow-hidden bg-ink-950 text-white">
+      <header class="relative overflow-hidden bg-night-0 text-white">
         <img v-if="evento?.imagen_url" :src="evento.imagen_url" alt="" aria-hidden="true"
           class="absolute inset-0 w-full h-full object-cover opacity-30 blur-2xl scale-125" @error="(e) => (e.target.style.display = 'none')" />
-        <div class="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/60 to-ink-950/30"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-night-0 via-night-0/60 to-night-0/30"></div>
         <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col sm:flex-row gap-6 sm:items-end">
           <img :src="evento?.imagen_url" :alt="evento?.titulo"
-            class="w-full sm:w-64 aspect-[16/10] object-cover rounded-2xl bg-ink-800 shrink-0 shadow-pop ring-1 ring-white/10"
+            class="w-full sm:w-64 aspect-[16/10] object-cover rounded-2xl bg-night-2 shrink-0 shadow-pop ring-1 ring-white/10"
             @error="(e) => (e.target.style.display = 'none')" />
           <div class="min-w-0 flex-1">
             <router-link to="/" class="text-xs font-semibold text-indigo-300 hover:text-white transition-colors">← Todos los eventos</router-link>

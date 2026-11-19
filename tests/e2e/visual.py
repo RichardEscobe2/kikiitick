@@ -25,9 +25,9 @@ USUARIOS = {"admin": "admin@kikiitick.com", "organizador": "organizador@kikiitic
 
 # (rol, ruta, layout, ¿pantalla nueva (auditable completa en oscuro)?)
 RUTAS = [
-    (None, "/", "public", False),
+    (None, "/", "public", True),
     (None, "/ruta/que/no/existe", "public", True),
-    ("cliente", "/confirmacion/999999", "checkout", False),
+    ("cliente", "/confirmacion/999999", "checkout", True),
     ("cliente", "/mis-solicitudes", "onboarding", True),
     ("admin", "/admin/solicitudes", "backoffice", True),
     ("admin", "/admin/usuarios", "backoffice", False),
