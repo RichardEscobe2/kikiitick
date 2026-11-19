@@ -63,7 +63,7 @@ class ContratoApiFase2Test extends TestCase
         $this->actingAs($admin)->getJson('/api/admin/usuarios/resumen')->assertOk()
             ->assertJsonStructure(['total', 'por_rol' => ['admin', 'organizador', 'cliente', 'vendedor', 'acceso'], 'organizadores' => ['ninguno', 'pendiente', 'aprobado', 'rechazado'], 'recintos_activos', 'eventos_auditoria_hoy']);
         $this->getJson('/api/catalogos')->assertOk()
-            ->assertJsonStructure(['categorias' => [['valor', 'etiqueta']], 'regimenes_fiscales' => [['clave', 'descripcion']], 'usos_cfdi' => [['clave', 'descripcion']], 'metodos_pago_online', 'limites' => ['max_boletos_por_orden', 'minutos_reserva']]);
+            ->assertJsonStructure(['categorias' => [['valor', 'etiqueta']], 'categorias_auditoria' => [['valor', 'etiqueta']], 'regimenes_fiscales' => [['clave', 'descripcion']], 'usos_cfdi' => [['clave', 'descripcion']], 'metodos_pago_online', 'limites' => ['max_boletos_por_orden', 'minutos_reserva']]);
     }
 
     public function test_perfil_fiscal_checklist_personal_y_pos(): void

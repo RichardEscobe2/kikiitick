@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CategoriaEvento;
+use App\Services\AuditoriaService;
 use App\Services\CompraService;
 use Illuminate\Http\JsonResponse;
 
@@ -17,6 +18,7 @@ class CatalogoController extends Controller
             'categorias' => array_map(fn (CategoriaEvento $c) => ['valor' => $c->value, 'etiqueta' => $c->etiqueta()], CategoriaEvento::cases()),
             'regimenes_fiscales' => $lista(config('catalogos.regimenes_fiscales')),
             'usos_cfdi' => $lista(config('catalogos.usos_cfdi')),
+            'categorias_auditoria' => array_map(fn (string $c) => ['valor' => $c, 'etiqueta' => AuditoriaService::etiqueta($c)], AuditoriaService::claves()),
             'metodos_pago_online' => ['tarjeta', 'oxxo'],
             'limites' => [
                 'max_boletos_por_orden' => CompraService::MAX_BOLETOS_POR_ORDEN,

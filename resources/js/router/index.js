@@ -62,7 +62,7 @@ const routes = [
         children: [
             { path: '/solicitud/nueva', name: 'SolicitudNueva', component: () => import('../Views/solicitud/PasoDatosFiscales.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'datos' } },
             { path: '/solicitud/nueva/recintos', name: 'SolicitudRecintos', component: () => import('../Views/solicitud/PasoRecintos.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'recintos' } },
-            { path: '/mis-solicitudes', name: 'MisSolicitudes', component: Pendiente, meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES } },
+            { path: '/mis-solicitudes', name: 'MisSolicitudes', component: () => import('../Views/solicitud/MisSolicitudes.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES } },
             { path: '/mis-solicitudes/:id', name: 'MiSolicitud', component: () => import('../Views/solicitud/MiSolicitud.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'cotizacion' } },
         ],
     },
@@ -73,10 +73,10 @@ const routes = [
         meta: { layout: 'backoffice' },
         children: [
             // — Administración —
-            { path: '/admin/solicitudes', name: 'AdminSolicitudes', component: Pendiente, meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Solicitudes' }] } },
-            { path: '/admin/solicitudes/:id', name: 'AdminSolicitud', component: Pendiente, meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Solicitudes', to: '/admin/solicitudes' }, { label: 'Expediente' }] } },
-            { path: '/admin/usuarios', name: 'AdminUsuarios', component: () => import('../Views/AdminUsuarios.vue'), meta: { claroForzado: true, requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Usuarios' }] } },
-            { path: '/admin/auditoria', name: 'AdminAuditoria', component: Pendiente, meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Bitácora de auditoría' }] } },
+            { path: '/admin/solicitudes', name: 'AdminSolicitudes', component: () => import('../Views/admin/Solicitudes.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Solicitudes' }] } },
+            { path: '/admin/solicitudes/:id', name: 'AdminSolicitud', component: () => import('../Views/admin/SolicitudExpediente.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Solicitudes', to: '/admin/solicitudes' }, { label: 'Expediente' }] } },
+            { path: '/admin/usuarios', name: 'AdminUsuarios', component: () => import('../Views/admin/Usuarios.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Usuarios' }] } },
+            { path: '/admin/auditoria', name: 'AdminAuditoria', component: () => import('../Views/admin/Auditoria.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Bitácora de auditoría' }] } },
             // — Organizador —
             { path: '/organizador', redirect: '/organizador/dashboard' },
             { path: '/organizador/dashboard', name: 'DashboardOrganizador', component: () => import('../Views/DashboardOrganizador.vue'), meta: { claroForzado: true, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Dashboard' }] } },

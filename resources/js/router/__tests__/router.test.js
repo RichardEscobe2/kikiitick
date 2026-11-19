@@ -71,10 +71,10 @@ describe('mapa de rutas', () => {
     });
 
     it('las pantallas heredadas (backoffice y sitio) fuerzan modo claro; las migradas y nuevas aceptan claro y oscuro', () => {
-        for (const path of ['/admin/usuarios', '/organizador/dashboard', '/organizador/recintos', '/pos', '/puerta']) {
+        for (const path of ['/organizador/dashboard', '/organizador/recintos', '/pos', '/puerta']) {
             expect(ruta(path).meta.claroForzado, path).toBe(true);
         }
-        for (const path of ['/', '/evento/1', '/login', '/registro', '/perfil', '/mis-boletos', '/checkout/1', '/confirmacion/1', '/ficha-oxxo/1', '/solicitud/nueva', '/mis-solicitudes/1', '/admin/solicitudes', '/admin/auditoria', '/organizador/personal-acceso', '/ruta/que/no/existe']) {
+        for (const path of ['/', '/evento/1', '/login', '/registro', '/perfil', '/mis-boletos', '/checkout/1', '/confirmacion/1', '/ficha-oxxo/1', '/solicitud/nueva', '/mis-solicitudes/1', '/admin/usuarios', '/admin/solicitudes', '/admin/auditoria', '/organizador/personal-acceso', '/ruta/que/no/existe']) {
             expect(ruta(path).meta.claroForzado, path).toBeFalsy();
         }
     });
