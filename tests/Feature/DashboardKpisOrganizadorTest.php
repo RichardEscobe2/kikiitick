@@ -292,7 +292,7 @@ class DashboardKpisOrganizadorTest extends TestCase
     public function test_la_venta_de_taquilla_registra_vendedor_y_caja_y_la_validacion_registra_quien_escaneo(): void
     {
         $pos = Venta::whereNotNull('vendido_por_usuario_id')->where('evento_id', $this->r1['evento']->id)->firstOrFail();
-        $this->assertSame([$this->cajero->id, $this->taquilla->id], [$pos->vendedor_id, $pos->taquilla_id]);
+        $this->assertSame([$this->cajero->id, $this->taquilla->id], [$pos->vendido_por_usuario_id, $pos->taquilla_id]);
 
         $validados = Acceso::where('estatus', 'validado')->whereHas('venta', fn ($q) => $q->where('evento_id', $this->r1['evento']->id))->get();
         $this->assertEqualsCanonicalizing([$this->acceso->id, $this->org->id], $validados->pluck('validado_por_usuario_id')->all());

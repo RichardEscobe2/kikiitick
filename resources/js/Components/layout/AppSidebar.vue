@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { X } from 'lucide-vue-next';
 import { useRoute } from 'vue-router';
+import BrandLogo from '../ui/BrandLogo.vue';
 
 const props = defineProps({
   /** [{ titulo, items: [{ label, to, icon }] }] — salen de config/navConfig.js */
@@ -48,9 +49,7 @@ const esActivo = (to) => esExacto(to) || route.path.startsWith(`${to}/`);
       : 'sticky top-0 hidden h-screen lg:flex'"
   >
     <div class="flex h-16 items-center justify-between px-5">
-      <router-link to="/" class="text-lg font-black tracking-tight text-ink" aria-label="KikiiTick, ir al sitio">
-        Kikii<span class="text-brand-text">Tick</span>
-      </router-link>
+      <router-link to="/" aria-label="KikiiTick, ir al sitio"><BrandLogo /></router-link>
       <button
         v-if="movil"
         type="button"

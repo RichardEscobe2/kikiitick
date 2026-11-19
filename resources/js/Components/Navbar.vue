@@ -5,8 +5,7 @@
       <!-- ============ DESKTOP (md+) ============ -->
       <div class="hidden md:flex items-center gap-6 h-16">
         <router-link to="/" class="flex items-center gap-2 shrink-0" aria-label="KikiiTick, inicio">
-          <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center text-base shadow-sm" aria-hidden="true">🎟</span>
-          <span class="text-xl font-black tracking-tight text-ink">Kikii<span class="text-brand-text">Tick</span></span>
+          <BrandLogo />
         </router-link>
 
         <!-- Buscador global -->
@@ -162,7 +161,7 @@
           </div>
         </div>
 
-        <router-link to="/" class="justify-self-center text-lg font-black tracking-tight text-ink">Kikii<span class="text-brand-text">Tick</span></router-link>
+        <router-link to="/" class="justify-self-center" aria-label="KikiiTick, inicio"><BrandLogo tamano="sm" /></router-link>
 
         <!-- Con sesión: acceso directo a Perfil. Sin sesión: navega a la
              vista completa de Login (no abre el modal) — regla explícita de
@@ -196,6 +195,7 @@
 import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
+import BrandLogo from './ui/BrandLogo.vue';
 
 const { user, isAuthenticated, userRole, isVendedor, logout } = useAuth();
 const route = useRoute();

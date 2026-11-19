@@ -27,6 +27,7 @@ final class SolicitudRecintoResource extends JsonResource
             'id' => $this->id,
             'nombre' => $this->nombre,
             'ubicacion' => $this->ubicacion,
+            'ciudad' => $this->ciudad,
             'capacidad_declarada' => $this->capacidad_declarada,
             'filas' => $this->filas,
             'columnas' => $this->columnas,

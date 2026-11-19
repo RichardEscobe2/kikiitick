@@ -16,6 +16,7 @@ class Taquilla extends Model
     protected $fillable = [
         'teatro_id',
         'nombre',
+        'ubicacion',
         'activa',
     ];
 

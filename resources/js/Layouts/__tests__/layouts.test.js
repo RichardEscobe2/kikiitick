@@ -91,10 +91,30 @@ describe('OnboardingB2BLayout', () => {
         expect((await montar(OnboardingB2BLayout, {}, 'cliente')).find('ol[aria-label="Progreso"]').exists()).toBe(false);
     });
 
-    it('ofrece volver al sitio y muestra la vista dentro de main', async () => {
+    it('monta el mismo Navbar del sitio público y la vista dentro de main', async () => {
         const w = await montar(OnboardingB2BLayout, {}, 'cliente');
-        expect(w.find('a[href="/"]').exists()).toBe(true);
+        expect(w.find('navbar-stub').exists()).toBe(true);
         expect(w.find('main #hijo').exists()).toBe(true);
+    });
+
+    it('el Navbar real conserva la marca, la navegación y el menú de sesión', async () => {
+        const w = await montar(OnboardingB2BLayout, {}, 'cliente', { Navbar: false });
+        expect(w.find('header [data-testid="brand-logo"]').exists()).toBe(true);
+        expect(w.find('nav[aria-label="Principal"] a[href="/"]').text()).toBe('Explorar');
+        expect(w.find('button[aria-label="Menú de perfil"]').exists()).toBe(true);
+    });
+
+    it('sin sesión el Navbar del alta ofrece iniciar sesión y crear cuenta', async () => {
+        const w = await montar(OnboardingB2BLayout, {}, null, { Navbar: false });
+        expect(w.find('a[href="/login"]').exists()).toBe(true);
+        expect(w.find('a[href="/registro"]').exists()).toBe(true);
+    });
+
+    it('el avance de 3 pasos queda debajo del Navbar', async () => {
+        const w = await montar(OnboardingB2BLayout, { pasoSolicitud: 'datos' });
+        const html = w.html();
+        expect(html.indexOf('<navbar-stub')).toBeGreaterThan(-1);
+        expect(html.indexOf('<navbar-stub')).toBeLessThan(html.indexOf('data-testid="avance-solicitud"'));
     });
 });
 

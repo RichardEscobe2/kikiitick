@@ -31,7 +31,6 @@ class UpdatePerfilRequest extends FormRequest
     {
         $this->merge([
             'telefono' => $this->filled('telefono') ? $this->input('telefono') : null,
-            'rfc' => $this->filled('rfc') ? $this->input('rfc') : null,
         ]);
     }
 
@@ -40,7 +39,6 @@ class UpdatePerfilRequest extends FormRequest
         return [
             'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-Z\s\x{00C1}\x{00C9}\x{00CD}\x{00D3}\x{00DA}\x{00E1}\x{00E9}\x{00ED}\x{00F3}\x{00FA}\x{00D1}\x{00F1}]+$/u'],
             'telefono' => ['nullable', 'string', 'digits:10'],
-            'rfc' => ['nullable', 'string', 'regex:/^[A-Z0-9]{12,13}$/'],
         ];
     }
 

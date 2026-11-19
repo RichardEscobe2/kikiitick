@@ -23,6 +23,8 @@ class DatabaseSeeder extends Seeder
             [
                 'nombre' => 'Teatro Metropólitan',
                 'ubicacion' => 'Av. Independencia 90, Centro, CDMX',
+                'ciudad' => 'Ciudad de México',
+                'telefono' => '55 5512 3456',
                 'filas_totales' => 15,
                 'asientos_por_fila' => 20,
                 'pasillos_slots' => [6, 12],
@@ -40,6 +42,8 @@ class DatabaseSeeder extends Seeder
             [
                 'nombre' => 'Arena Neza',
                 'ubicacion' => 'Av. Chimalhuácatl s/n, Nezahualcóyotl',
+                'ciudad' => 'Nezahualcóyotl',
+                'telefono' => '55 5790 1100',
                 'filas_totales' => 18,
                 'asientos_por_fila' => 20,
                 'pasillos_slots' => [],
@@ -57,6 +61,8 @@ class DatabaseSeeder extends Seeder
             [
                 'nombre' => 'Auditorio Amtzcalli',
                 'ubicacion' => 'Av. Juárez s/n, Centro, Texcoco',
+                'ciudad' => 'Texcoco',
+                'telefono' => '595 954 1100',
                 'filas_totales' => 12,
                 'asientos_por_fila' => 16,
                 'pasillos_slots' => [4, 10],
@@ -105,6 +111,9 @@ class DatabaseSeeder extends Seeder
             $metropolitan,
             [
                 'titulo' => 'Concierto Sinfónico de Otoño',
+                'subtitulo' => 'Clásicos del cine por la Orquesta Filarmónica Metropolitana',
+                'duracion_minutos' => 120,
+                'clasificacion' => 'Público general',
                 'descripcion' => 'La Orquesta Filarmónica Metropolitana interpreta las grandes obras clásicas en una noche inolvidable.',
                 'imagen_url' => 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&w=800&q=80',
                 'categoria' => 'Concierto',
@@ -121,6 +130,9 @@ class DatabaseSeeder extends Seeder
             $metropolitan,
             [
                 'titulo' => 'Obra de Teatro: El Fantasma de la Ópera',
+                'subtitulo' => 'Producción en vivo con orquesta',
+                'duracion_minutos' => 140,
+                'clasificacion' => '+8',
                 'descripcion' => 'Una espectacular producción en vivo llena de música, luces y drama.',
                 'imagen_url' => 'https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=800&q=80',
                 'categoria' => 'Teatro',
@@ -137,6 +149,9 @@ class DatabaseSeeder extends Seeder
             $arenaNeza,
             [
                 'titulo' => 'Torneo Estelar de Lucha Libre',
+                'subtitulo' => 'Noche de campeonatos en el cuadrilátero',
+                'duracion_minutos' => 150,
+                'clasificacion' => 'Público general',
                 'descripcion' => 'Las máximas estrellas del ring se enfrentan en una noche de lucha libre mexicana.',
                 'imagen_url' => 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80',
                 'categoria' => 'Deportes',
@@ -153,6 +168,9 @@ class DatabaseSeeder extends Seeder
             $auditorioAmtzcalli,
             [
                 'titulo' => 'Conferencia Magna: Inteligencia Artificial 2026',
+                'subtitulo' => 'Tendencias de IA aplicada a la industria',
+                'duracion_minutos' => 180,
+                'clasificacion' => '+15',
                 'descripcion' => 'Especialistas de la industria comparten las últimas tendencias en inteligencia artificial aplicada.',
                 'imagen_url' => 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=800&q=80',
                 'categoria' => 'Conferencia',
@@ -161,6 +179,62 @@ class DatabaseSeeder extends Seeder
             [
                 'Preferente' => 1500.00,
                 'General' => 900.00,
+            ]
+        );
+
+        $this->crearEvento(
+            $auditorioAmtzcalli,
+            [
+                'titulo' => 'Noche de Stand Up: Alex Fernández y amigos',
+                'subtitulo' => 'Una noche de risas con cinco comediantes',
+                'duracion_minutos' => 100,
+                'clasificacion' => '+18',
+                'descripcion' => 'Monólogos y improvisación en un set de comedia en vivo para cerrar la semana.',
+                'imagen_url' => 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=800&q=80',
+                'categoria' => 'StandUp',
+                'fecha_hora' => now()->addDays(25),
+            ],
+            [
+                'Preferente' => 480.00,
+                'General' => 300.00,
+            ]
+        );
+
+        $this->crearEvento(
+            $arenaNeza,
+            [
+                'titulo' => 'Festival Gastronómico y Cerveza Artesanal',
+                'subtitulo' => 'Cocina local, cervecerías independientes y música en vivo',
+                'duracion_minutos' => 300,
+                'clasificacion' => 'Público general',
+                'descripcion' => 'Una tarde de cocina de autor, cervecerías artesanales y conciertos al aire libre.',
+                'imagen_url' => 'https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?auto=format&fit=crop&w=800&q=80',
+                'categoria' => 'Festival',
+                'fecha_hora' => now()->addDays(28),
+            ],
+            [
+                'Pista' => 400.00,
+                'General' => 250.00,
+                'Grada Alta' => 180.00,
+            ]
+        );
+
+        $this->crearEvento(
+            $metropolitan,
+            [
+                'titulo' => 'Gala Navideña de Ballet Folklórico',
+                'subtitulo' => 'Danzas de México con música en vivo',
+                'duracion_minutos' => 110,
+                'clasificacion' => 'Público general',
+                'descripcion' => 'El ballet recorre las regiones de México con vestuario original y música en vivo.',
+                'imagen_url' => 'https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=800&q=80',
+                'categoria' => 'Teatro',
+                'fecha_hora' => now()->addDays(42),
+            ],
+            [
+                'Platea VIP' => 1100.00,
+                'Platea General' => 700.00,
+                'Balcón Alto' => 450.00,
             ]
         );
     }
@@ -228,6 +302,8 @@ class DatabaseSeeder extends Seeder
             'usuario_id' => $organizador->id,
             'nombre' => $datosTeatro['nombre'],
             'ubicacion' => $datosTeatro['ubicacion'],
+            'ciudad' => $datosTeatro['ciudad'] ?? null,
+            'telefono' => $datosTeatro['telefono'] ?? null,
             'capacidad_total' => $datosTeatro['filas_totales'] * $datosTeatro['asientos_por_fila'],
         ]);
 
@@ -253,11 +329,14 @@ class DatabaseSeeder extends Seeder
             'teatro_id' => $teatro->id,
             'layout_id' => $teatro->layout_activo_id,
             'titulo' => $datosEvento['titulo'],
+            'subtitulo' => $datosEvento['subtitulo'] ?? null,
+            'duracion_minutos' => $datosEvento['duracion_minutos'] ?? null,
+            'clasificacion' => $datosEvento['clasificacion'] ?? null,
             'descripcion' => $datosEvento['descripcion'],
             'imagen_url' => $datosEvento['imagen_url'],
             'categoria' => $datosEvento['categoria'],
             'fecha_hora' => $datosEvento['fecha_hora'],
-            'comision_fija_empresa' => 25.00,
+            'comision_por_boleto' => 25.00,
             'estatus' => 'borrador',
         ]);
 

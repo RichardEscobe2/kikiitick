@@ -222,7 +222,7 @@ class KpiOrganizadorService
             ->when($hasta, fn ($q) => $q->where('accesos.escaneado_at', '<=', $hasta));
 
         // — por vendedor —
-        [$montosV, $boletosV] = $ventasPor('vendedor_id');
+        [$montosV, $boletosV] = $ventasPor('vendido_por_usuario_id');
         $validacionesV = $accesos()->whereNotNull('accesos.validado_por_usuario_id')->groupBy('accesos.validado_por_usuario_id')
             ->selectRaw('accesos.validado_por_usuario_id as clave, COUNT(*) n')->pluck('n', 'clave');
 

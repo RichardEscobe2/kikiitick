@@ -23,6 +23,8 @@ class Teatro extends Model
         'usuario_id',
         'nombre',
         'ubicacion',
+        'ciudad',
+        'telefono',
         'capacidad_total',
         'layout_activo_id',
         'suscripcion_id',

@@ -64,7 +64,6 @@ final class SolicitudResource extends JsonResource
             'aceptada_cliente_at' => $this->aceptada_cliente_at?->toIso8601String(),
             // Pago y contrato
             'datos_bancarios_pago' => $this->datos_bancarios_pago,
-            'contrato_url' => $this->contrato_url,
             'pago_reportado_at' => $this->pago_reportado_at?->toIso8601String(),
             'pago_confirmado_at' => $this->pago_confirmado_at?->toIso8601String(),
             // Cierre

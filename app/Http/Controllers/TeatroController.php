@@ -40,7 +40,7 @@ class TeatroController extends Controller
         return response()->json($teatros->map(function (Teatro $t) use ($layouts, $butacas, $eventos) {
             $l = $t->layout_activo_id ? $layouts->get($t->layout_activo_id) : null;
 
-            return $t->only(['id', 'usuario_id', 'nombre', 'ubicacion', 'capacidad_total', 'layout_activo_id']) + [
+            return $t->only(['id', 'usuario_id', 'nombre', 'ubicacion', 'ciudad', 'telefono', 'capacidad_total', 'layout_activo_id']) + [
                 'layout_activo' => $l ? [
                     'id' => $l->id, 'version' => $l->version, 'filas' => $l->filas, 'columnas' => $l->columnas,
                     'tipo_escenario' => $l->tipo_escenario, 'estado' => $l->estado,
@@ -127,6 +127,8 @@ class TeatroController extends Controller
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/'],
             'ubicacion' => 'required|string|max:255',
+            'ciudad' => 'nullable|string|max:80',
+            'telefono' => ['nullable', 'string', 'regex:/^[0-9+()\s-]{7,20}$/'],
             'capacidad_total' => 'nullable|integer|min:1',
         ], [
             'nombre.regex' => 'El nombre del recinto solo puede contener letras y espacios (sin números).',
@@ -147,6 +149,8 @@ class TeatroController extends Controller
         $teatro->update([
             'nombre' => trim($validated['nombre']),
             'ubicacion' => trim($validated['ubicacion']),
+            'ciudad' => isset($validated['ciudad']) ? trim($validated['ciudad']) ?: null : $teatro->ciudad,
+            'telefono' => array_key_exists('telefono', $validated) ? ($validated['telefono'] ?: null) : $teatro->telefono,
             'capacidad_total' => $capacidad,
         ]);
 

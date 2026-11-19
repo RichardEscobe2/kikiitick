@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { LogOut, Wifi, WifiOff } from 'lucide-vue-next';
+import BrandLogo from '../Components/ui/BrandLogo.vue';
 import { useAuth } from '../composables/useAuth';
 import { useOnline } from '../composables/useOnline';
 
@@ -22,7 +23,7 @@ const herramientas = computed(() => HERRAMIENTAS.filter((h) => h.roles.includes(
   <!-- Operación en el recinto (taquilla y puerta): barra compacta, zonas táctiles grandes, sin menú de sitio. -->
   <div data-layout="sitio" class="flex min-h-screen flex-col bg-canvas">
     <header class="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/60 bg-surface px-4 py-2.5">
-      <span class="text-base font-black tracking-tight text-ink">Kikii<span class="text-brand-text">Tick</span></span>
+      <BrandLogo tamano="sm" />
       <h1 class="text-base font-bold text-ink">{{ route.meta.titulo }}</h1>
 
       <!-- Con una sola herramienta no hay a dónde cambiar: el título ya dice dónde está el operador. -->

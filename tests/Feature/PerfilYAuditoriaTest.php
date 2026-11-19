@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class PerfilYAuditoriaTest extends TestCase
@@ -33,18 +34,16 @@ class PerfilYAuditoriaTest extends TestCase
 
     public function test_usuario_puede_actualizar_su_perfil(): void
     {
-        $usuario = User::factory()->create(['nombre' => 'Nombre Viejo', 'telefono' => null, 'rfc' => null]);
+        $usuario = User::factory()->create(['nombre' => 'Nombre Viejo', 'telefono' => null]);
 
         $response = $this->actingAs($usuario)->patchJson('/api/user/perfil', [
             'nombre' => 'Nombre Nuevo',
             'telefono' => '5512345678',
-            'rfc' => 'XAXX010101000',
         ]);
 
         $response->assertStatus(200)
             ->assertJsonPath('user.nombre', 'Nombre Nuevo')
-            ->assertJsonPath('user.telefono', '5512345678')
-            ->assertJsonPath('user.rfc', 'XAXX010101000');
+            ->assertJsonPath('user.telefono', '5512345678');
 
         $this->assertDatabaseHas('usuarios', [
             'id' => $usuario->id,
@@ -53,18 +52,17 @@ class PerfilYAuditoriaTest extends TestCase
         ]);
     }
 
-    public function test_perfil_permite_telefono_y_rfc_vacios_por_ser_opcionales(): void
+    public function test_perfil_permite_telefono_vacio_por_ser_opcional(): void
     {
         $usuario = User::factory()->create();
 
         $response = $this->actingAs($usuario)->patchJson('/api/user/perfil', [
             'nombre' => 'Solo Nombre',
             'telefono' => '',
-            'rfc' => '',
         ]);
 
         $response->assertStatus(200);
-        $this->assertDatabaseHas('usuarios', ['id' => $usuario->id, 'telefono' => null, 'rfc' => null]);
+        $this->assertDatabaseHas('usuarios', ['id' => $usuario->id, 'telefono' => null]);
     }
 
     public function test_rechaza_telefono_invalido_en_perfil(): void
@@ -79,16 +77,13 @@ class PerfilYAuditoriaTest extends TestCase
         $response->assertStatus(422)->assertJsonValidationErrors(['telefono']);
     }
 
-    public function test_rechaza_rfc_invalido_en_perfil(): void
+    public function test_el_perfil_ignora_el_rfc_que_vive_en_datos_fiscales(): void
     {
         $usuario = User::factory()->create();
 
-        $response = $this->actingAs($usuario)->patchJson('/api/user/perfil', [
-            'nombre' => 'Alguien',
-            'rfc' => 'minusculas12', // no cumple ^[A-Z0-9]{12,13}$
-        ]);
-
-        $response->assertStatus(422)->assertJsonValidationErrors(['rfc']);
+        $this->actingAs($usuario)->patchJson('/api/user/perfil', ['nombre' => 'Alguien', 'rfc' => 'XAXX010101000'])
+            ->assertOk()->assertJsonMissingPath('user.rfc');
+        $this->assertFalse(Schema::hasColumn('usuarios', 'rfc'));
     }
 
     public function test_rechaza_nombre_vacio_en_perfil(): void

@@ -174,7 +174,7 @@ class CompraService
             }
 
             $lineas = $this->cargarLineas($eventoId, $asientoIds);
-            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, (float) $evento->comision_fija_empresa);
+            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, (float) $evento->comision_por_boleto);
 
             // RN-11: estado inicial 'pendiente'; el Módulo 5 lo confirma a 'pagado' solo tras la pasarela.
             $venta = Venta::create([
@@ -378,8 +378,7 @@ class CompraService
                 'usuario_id' => $vendedor->id,
                 'evento_id' => $eventoId,
                 'vendido_por_usuario_id' => $vendedor->id,
-                // Atribución para el dashboard de personal: quién vendió y desde qué caja.
-                'vendedor_id' => $vendedor->id,
+                // Atribución para el dashboard de personal: quién vendió (arriba) y desde qué caja.
                 'taquilla_id' => $vendedor->taquilla_id,
                 'monto_neto' => $montoNeto,
                 'total_comisiones' => $totalComisiones,
@@ -481,7 +480,7 @@ class CompraService
     /** Una línea por butaca (precio/comisión/zona congelados) + un boleto (acceso) firmado por butaca. */
     private function registrarLineasYAccesos(Venta $venta, Evento $evento, Collection $lineas, bool $exento = false): void
     {
-        $comision = (float) $evento->comision_fija_empresa;
+        $comision = (float) $evento->comision_por_boleto;
 
         foreach ($lineas as $l) {
             $detalle = DetalleVenta::create([

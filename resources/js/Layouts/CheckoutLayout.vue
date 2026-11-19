@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { Lock } from 'lucide-vue-next';
+import BrandLogo from '../Components/ui/BrandLogo.vue';
 import StepperHorizontal from '../Components/ui/StepperHorizontal.vue';
 import SlaCountdown from '../Components/ui/SlaCountdown.vue';
 import { useReserva } from '../composables/useReserva';
@@ -24,9 +25,7 @@ const mostrarReloj = computed(() => route.meta.temporizador === true && reserva.
   <div data-layout="checkout" class="flex min-h-screen flex-col bg-canvas">
     <header class="border-b border-line/60 bg-surface">
       <div class="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
-        <router-link to="/" class="text-lg font-black tracking-tight text-ink" aria-label="KikiiTick, ir al inicio">
-          Kikii<span class="text-brand-text">Tick</span>
-        </router-link>
+        <router-link to="/" aria-label="KikiiTick, ir al inicio"><BrandLogo tamano="sm" /></router-link>
         <p data-testid="seguridad" class="flex items-center gap-1.5 text-sm font-medium text-ink-muted">
           <Lock class="size-4 text-cta-accent" aria-hidden="true" />
           <span>Pago seguro<span class="max-sm:sr-only"> con Mercado Pago</span></span>

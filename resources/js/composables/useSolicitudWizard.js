@@ -65,6 +65,7 @@ export function armarPayload(datos, recintos, { incluirFiscales = true } = {}) {
         recintos: recintos.map((r) => ({
             nombre: r.nombre.trim(),
             ubicacion: r.ubicacion.trim(),
+            ciudad: r.ciudad?.trim() || null,
             capacidad_declarada: Number(r.capacidad_declarada),
             tipo_escenario: r.plano.tipo_escenario,
             filas: r.plano.filas,
@@ -75,7 +76,7 @@ export function armarPayload(datos, recintos, { incluirFiscales = true } = {}) {
 }
 
 export function nuevoRecinto() {
-    return { uid: Math.random().toString(36).slice(2, 9), nombre: '', ubicacion: '', capacidad_declarada: '', filas: 10, asientosPorFila: 20, pasillos: '', plano: null };
+    return { uid: Math.random().toString(36).slice(2, 9), nombre: '', ubicacion: '', ciudad: '', capacidad_declarada: '', filas: 10, asientosPorFila: 20, pasillos: '', plano: null };
 }
 
 export function useSolicitudWizard() {

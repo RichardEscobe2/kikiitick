@@ -36,12 +36,16 @@
             @error="(e) => (e.target.style.display = 'none')" />
           <div class="min-w-0 flex-1">
             <router-link to="/" class="text-xs font-semibold text-indigo-300 hover:text-white transition-colors">← Todos los eventos</router-link>
-            <div class="mt-2"><span class="badge bg-indigo-500/90 text-white uppercase tracking-wider">{{ evento?.categoria }}</span></div>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+              <span class="badge bg-indigo-500/90 text-white uppercase tracking-wider">{{ evento?.categoria }}</span>
+              <span v-if="evento?.clasificacion" data-testid="clasificacion" class="badge bg-white/15 text-white ring-1 ring-white/30">{{ evento.clasificacion }}</span>
+            </div>
             <h1 class="text-3xl sm:text-4xl font-black tracking-tight leading-tight mt-2 text-balance">{{ evento?.titulo }}</h1>
+            <p v-if="evento?.subtitulo" data-testid="subtitulo" class="mt-1 text-base text-indigo-100/90">{{ evento.subtitulo }}</p>
             <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-3 text-sm text-gray-200">
               <span class="inline-flex items-center gap-1.5"><Calendar class="size-4" aria-hidden="true" /> {{ formatearFecha(evento?.fecha_hora) }}</span>
               <span v-if="evento?.apertura_puertas_minutos != null" class="inline-flex items-center gap-1.5"><DoorOpen class="size-4" aria-hidden="true" /> Puertas {{ evento.apertura_puertas_minutos }} min antes</span>
-              <span class="inline-flex items-center gap-1.5"><MapPin class="size-4" aria-hidden="true" /> {{ teatro?.nombre }} · {{ teatro?.ubicacion }}</span>
+              <span class="inline-flex items-center gap-1.5"><MapPin class="size-4" aria-hidden="true" /> {{ teatro?.nombre }} · {{ lugarRecinto }}</span>
             </div>
             <p class="mt-4 inline-flex items-baseline gap-2 bg-surface/10 backdrop-blur rounded-xl px-4 py-2 ring-1 ring-white/15">
               <span class="text-xs text-gray-300">Desde</span>
@@ -56,6 +60,18 @@
         <p v-if="route.query.expirada" class="p-3 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm rounded-xl">
           Tu tiempo de reserva expiró y los asientos se liberaron. Elige de nuevo para continuar.
         </p>
+
+        <!-- Ficha del evento: solo muestra los datos que el organizador capturó -->
+        <dl data-testid="ficha-evento" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div v-for="d in ficha" :key="d.etiqueta" class="flex items-start gap-3 rounded-2xl border border-line/60 bg-surface p-4">
+            <component :is="d.icono" class="mt-0.5 size-5 shrink-0 text-brand-text" aria-hidden="true" />
+            <div class="min-w-0">
+              <dt class="text-xs font-semibold text-ink-muted">{{ d.etiqueta }}</dt>
+              <dd class="mt-0.5 text-sm font-bold text-ink">{{ d.valor }}</dd>
+              <dd v-if="d.detalle" class="text-xs text-ink-muted">{{ d.detalle }}</dd>
+            </div>
+          </div>
+        </dl>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <!-- Mapa -->
@@ -109,9 +125,9 @@
               :disabled="seleccionados.length === 0 || reservando"
               class="btn-cta w-full py-4 text-base"
             >
-              <Lock class="size-4" aria-hidden="true" /> {{ reservando ? 'Apartando asientos…' : 'Reservar 5 minutos y pagar' }}
+              <Lock class="size-4" aria-hidden="true" /> {{ reservando ? 'Apartando asientos…' : 'Reservar y pagar' }}
             </button>
-            <p class="text-[11px] text-ink-muted text-center">Tus asientos se apartan 5 minutos mientras completas el pago.</p>
+            <p class="text-[11px] text-ink-muted text-center">Tus asientos se apartan por unos minutos mientras completas el pago; verás el tiempo restante al reservar.</p>
           </aside>
         </div>
 
@@ -126,7 +142,8 @@
             <div class="mt-3 flex items-center justify-between gap-3 bg-surface-low rounded-xl p-4">
               <div class="min-w-0">
                 <p class="text-sm font-bold text-ink truncate">{{ teatro?.nombre }}</p>
-                <p class="text-xs text-ink-muted mt-0.5">{{ teatro?.ubicacion }}</p>
+                <p class="text-xs text-ink-muted mt-0.5">{{ lugarRecinto }}</p>
+                <p v-if="teatro?.telefono" class="text-xs text-ink-muted mt-0.5">Taquilla: <a :href="`tel:${teatro.telefono.replace(/[^+\d]/g, '')}`" class="font-semibold text-brand-text hover:underline">{{ teatro.telefono }}</a></p>
               </div>
               <a :href="urlMapa" target="_blank" rel="noopener noreferrer" class="px-3 py-2 bg-brand hover:bg-brand-strong text-white text-xs font-bold rounded-xl whitespace-nowrap">Ver mapa</a>
             </div>
@@ -143,7 +160,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
 import { useAuthModal } from '../composables/useAuthModal';
 import { useReserva } from '../composables/useReserva';
-import { Calendar, DoorOpen, Loader2, Lock, MapPin, Timer, TriangleAlert } from 'lucide-vue-next';
+import { Building2, Calendar, DoorOpen, Hourglass, Loader2, Lock, MapPin, ShieldCheck, Timer, TriangleAlert } from 'lucide-vue-next';
+import { formatDuracion, formatFechaHora, horaApertura } from '../utils/format';
 import SeatMap from '../Components/SeatMap.vue';
 import { useApi } from '../composables/useApi';
 
@@ -190,8 +208,28 @@ const subtotal = computed(() => seleccionados.value.reduce((a, s) => a + Number(
 const comisionTotal = computed(() => seleccionados.value.reduce((a, s) => a + Number(s.comision || 0), 0));
 const total = computed(() => subtotal.value + comisionTotal.value);
 
+// Dirección del recinto con su ciudad (sin repetirla si la dirección ya la menciona).
+const lugarRecinto = computed(() => {
+  const dir = teatro.value?.ubicacion ?? '';
+  const ciudad = teatro.value?.ciudad ?? '';
+
+  return ciudad && !dir.toLowerCase().includes(ciudad.toLowerCase()) ? `${dir}, ${ciudad}` : dir;
+});
+
+const ficha = computed(() => {
+  const e = evento.value;
+  const apertura = horaApertura(e?.fecha_hora, e?.apertura_puertas_minutos);
+
+  return [
+    { icono: Building2, etiqueta: 'Recinto', valor: teatro.value?.nombre, detalle: lugarRecinto.value },
+    { icono: Calendar, etiqueta: 'Fecha y hora', valor: formatFechaHora(e?.fecha_hora), detalle: apertura ? `Puertas a las ${apertura} hrs` : '' },
+    { icono: Hourglass, etiqueta: 'Duración', valor: formatDuracion(e?.duracion_minutos) },
+    { icono: ShieldCheck, etiqueta: 'Clasificación', valor: e?.clasificacion },
+  ].filter((d) => d.valor);
+});
+
 const urlMapa = computed(() => {
-  const q = encodeURIComponent(`${teatro.value?.nombre || ''} ${teatro.value?.ubicacion || ''}`.trim());
+  const q = encodeURIComponent(`${teatro.value?.nombre || ''} ${lugarRecinto.value}`.trim());
   return `https://www.google.com/maps/search/?api=1&query=${q}`;
 });
 
@@ -233,7 +271,7 @@ const alternarAsiento = (a) => {
     nombre_zona: z?.nombre_zona || a.nombre_zona || 'General',
     precio_base: Number(a.precio_base || 0),
     // Cargo por servicio de ESTE boleto: el fijo del evento + el de su zona.
-    comision: Number(evento.value?.comision_fija_empresa || 0) + Number(z?.comision_unitaria || 0),
+    comision: Number(evento.value?.comision_por_boleto || 0) + Number(z?.comision_unitaria || 0),
   });
 };
 const quitar = (id) => { seleccionados.value = seleccionados.value.filter((s) => String(s.id) !== String(id)); };

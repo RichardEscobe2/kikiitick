@@ -37,6 +37,10 @@ describe('armarPayload y estado', () => {
         expect(p.recintos[0]).toMatchObject({ nombre: 'Arena Norte', capacidad_declarada: 100, tipo_escenario: 'frontal', filas: 6, columnas: 10 });
         expect(p.recintos[0].layout_json).toHaveLength(60);
     });
+    it('envía la ciudad del recinto (o null si se deja vacía)', () => {
+        expect(armarPayload(FISCALES, [{ ...recinto(), ciudad: ' Texcoco ' }]).recintos[0].ciudad).toBe('Texcoco');
+        expect(armarPayload(FISCALES, [{ ...recinto(), ciudad: '' }]).recintos[0].ciudad).toBeNull();
+    });
     it('sin fiscales (organizador que amplía) solo envía recintos', () => expect(Object.keys(armarPayload(FISCALES, [recinto()], { incluirFiscales: false }))).toEqual(['recintos']));
     it('tope de 10 recintos, aforo total y borrador sin archivos', () => {
         const w = useSolicitudWizard();

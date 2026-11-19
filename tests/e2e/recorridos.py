@@ -91,7 +91,7 @@ def comprador(browser):
             libres = page.locator('button[aria-pressed="false"]:not([disabled])')
             libres.nth(3 + vuelta * 4).click()
             vuelta += 1
-            page.get_by_role("button", name=re.compile("Reservar 5 minutos")).click()
+            page.get_by_role("button", name=re.compile("Reservar y pagar")).click()
             page.wait_for_url(re.compile(r"/checkout/1"), timeout=10000)
             page.wait_for_selector('[data-testid="pagar"]', timeout=10000)
             if page.locator('[data-layout="checkout"]').count() == 0:

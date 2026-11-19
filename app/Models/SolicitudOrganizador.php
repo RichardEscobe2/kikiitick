@@ -55,18 +55,12 @@ class SolicitudOrganizador extends Model
         'pago_confirmado_at',
         'pago_confirmado_por',
         'datos_bancarios_pago',
-        'contrato_url',
         'aceptada_cliente_at',
         'resuelta_at',
         'motivo_rechazo',
-        // Columnas heredadas del modelo de un solo recinto (solo histórico).
-        'recinto_nombre',
-        'recinto_direccion',
-        'recinto_capacidad',
     ];
 
     protected $casts = [
-        'recinto_capacidad' => 'integer',
         'monto_anual_cotizado' => 'decimal:2',
         'comision_por_boleto_cotizada' => 'decimal:2',
         'cotizada_at' => 'datetime',

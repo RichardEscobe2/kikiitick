@@ -29,7 +29,7 @@ const METODOS = [
 const formatearFecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
 const subtotal = computed(() => reserva.asientos.reduce((a, s) => a + Number(s.precio_base || 0), 0));
 // Cargo por boleto congelado al elegirlo (fijo del evento + el de su zona); respaldo: el del evento.
-const comisionTotal = computed(() => reserva.asientos.reduce((a, s) => a + Number(s.comision ?? evento.value?.comision_fija_empresa ?? 0), 0));
+const comisionTotal = computed(() => reserva.asientos.reduce((a, s) => a + Number(s.comision ?? evento.value?.comision_por_boleto ?? 0), 0));
 const total = computed(() => subtotal.value + comisionTotal.value);
 
 // El reloj visible lo pinta CheckoutLayout (meta.temporizador); aquí solo se actúa al vencer.

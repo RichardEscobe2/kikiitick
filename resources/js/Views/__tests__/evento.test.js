@@ -16,7 +16,7 @@ import { useReserva } from '../../composables/useReserva';
 import EventoLanding from '../EventoLanding.vue';
 
 const MAPA = (extra = {}) => ({
-    evento: { id: 7, titulo: 'Torneo Estelar', descripcion: 'Lucha', categoria: 'Deportes', imagen_url: 'x.jpg', fecha_hora: '2030-12-12T20:00:00', comision_fija_empresa: 12, max_boletos_por_orden: 3, apertura_puertas_minutos: 90, ...extra },
+    evento: { id: 7, titulo: 'Torneo Estelar', descripcion: 'Lucha', categoria: 'Deportes', imagen_url: 'x.jpg', fecha_hora: '2030-12-12T20:00:00', comision_por_boleto: 12, max_boletos_por_orden: 3, apertura_puertas_minutos: 90, ...extra },
     teatro: { id: 1, nombre: 'Arena Neza', ubicacion: 'Neza', tipo_escenario: 'centro' },
     zonas: [{ id: 1, nombre_zona: 'Ring', precio_base: 300, comision_unitaria: 5 }],
     asientos: [1, 2, 3, 4].map((n) => ({ id: n, fila: 'A', numero: n, estatus: 'disponible', zona_evento_id: 1, precio_base: 300, tipo: 'asiento' })),
@@ -49,6 +49,27 @@ describe('EventoLanding', () => {
         expect(w.text()).toContain('$300.00');
         expect(w.text()).toContain('Puertas 90 min antes');
         expect(api.get).toHaveBeenCalledWith('/api/eventos/7/mapa', { silencioso: true });
+    });
+
+    it('la ficha muestra subtítulo, clasificación, duración, ciudad, hora de puertas y teléfono de taquilla', async () => {
+        api.get.mockResolvedValue(MAPA({ subtitulo: 'Noche de campeones', clasificacion: '+12', duracion_minutos: 150 }));
+        api.get.mockResolvedValue({ ...MAPA({ subtitulo: 'Noche de campeones', clasificacion: '+12', duracion_minutos: 150 }), teatro: { id: 1, nombre: 'Arena Neza', ubicacion: 'Av. Chimalhuácatl s/n', ciudad: 'Nezahualcóyotl', telefono: '55 5790 1100' } });
+        const w = await montar();
+        expect(w.find('[data-testid="subtitulo"]').text()).toBe('Noche de campeones');
+        expect(w.find('[data-testid="clasificacion"]').text()).toBe('+12');
+        const ficha = w.find('[data-testid="ficha-evento"]').text();
+        expect(ficha).toContain('Arena Neza');
+        expect(ficha).toContain('Av. Chimalhuácatl s/n, Nezahualcóyotl');
+        expect(ficha).toContain('2 h 30 min');
+        expect(ficha).toContain('Puertas a las 18:30 hrs');
+        expect(w.find('a[href="tel:5557901100"]').text()).toBe('55 5790 1100');
+    });
+
+    it('sin datos opcionales la ficha solo muestra recinto y fecha (no inventa duración ni clasificación)', async () => {
+        const w = await montar();
+        const ficha = w.find('[data-testid="ficha-evento"]').text();
+        expect(ficha).not.toMatch(/Duración|Clasificación/);
+        expect(w.find('[data-testid="subtitulo"]').exists()).toBe(false);
     });
 
     it('el desglose suma precio y cargo por servicio (fijo del evento + el de la zona)', async () => {

@@ -119,6 +119,9 @@ onMounted(() => {
         <FormField v-slot="{ id, describedby, invalid }" label="Ubicación" requerido :error="errores[r.uid]?.ubicacion">
           <input :id="id" v-model="r.ubicacion" class="field" maxlength="255" :aria-invalid="invalid" :aria-describedby="describedby" @change="w.guardar()" />
         </FormField>
+        <FormField v-slot="{ id, describedby }" label="Ciudad" ayuda="Opcional. Se usa para el filtro de ciudades de la cartelera.">
+          <input :id="id" v-model="r.ciudad" class="field" maxlength="80" :aria-describedby="describedby" @change="w.guardar()" />
+        </FormField>
         <FormField v-slot="{ id, describedby, invalid }" label="Aforo máximo" requerido ayuda="Los asientos del plano no pueden superarlo." :error="errores[r.uid]?.capacidad_declarada">
           <input :id="id" v-model="r.capacidad_declarada" type="number" min="1" max="100000" class="field" :aria-invalid="invalid" :aria-describedby="describedby" @change="w.guardar()" />
         </FormField>

@@ -49,9 +49,10 @@ class AdminSolicitudController extends Controller
 
     public function contrato(Request $request, $id): JsonResponse
     {
-        $d = $request->validate(['datos_bancarios_pago' => 'nullable|string|max:2000', 'contrato_url' => 'nullable|url|max:500']);
+        $d = $request->validate(['datos_bancarios_pago' => 'nullable|string|max:2000']);
 
-        return $this->ejecutar($id, fn ($s) => $this->solicitudes->registrarContrato($s, $d['datos_bancarios_pago'] ?? null, $d['contrato_url'] ?? null), 'Datos de pago y contrato registrados.');
+        // El contrato es un PDF del expediente (POST …/documentos con tipo 'contrato'); aquí solo se registran los datos de pago.
+        return $this->ejecutar($id, fn ($s) => $this->solicitudes->registrarContrato($s, $d['datos_bancarios_pago'] ?? null), 'Datos de pago registrados.');
     }
 
     public function aprobar(AprobarSolicitudRequest $request, $id): JsonResponse

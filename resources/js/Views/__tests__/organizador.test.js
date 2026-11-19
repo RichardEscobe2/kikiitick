@@ -162,7 +162,7 @@ describe('Eventos', () => {
 describe('Wizard de evento', () => {
     it('PasoDatos valida (fecha futura, tope 7 por orden R-06) y crea con la API real', async () => {
         params = {};
-        api.get.mockImplementation(async (u) => (u === '/api/catalogos' ? { categorias: [{ valor: 'Concierto', etiqueta: 'Concierto' }], limites: { max_boletos_por_orden: 7 } } : [{ id: 1, nombre: 'Arena', layout_activo: { id: 2 } }, { id: 2, nombre: 'Sin plano', layout_activo: null }]));
+        api.get.mockImplementation(async (u) => (u === '/api/catalogos' ? { categorias: [{ valor: 'Concierto', etiqueta: 'Concierto' }], limites: { max_boletos_por_orden: 7 }, clasificaciones: ['Público general', '+12'] } : [{ id: 1, nombre: 'Arena', layout_activo: { id: 2 } }, { id: 2, nombre: 'Sin plano', layout_activo: null }]));
         const w = mount(PasoDatos, { global: { stubs } });
         await flushPromises();
         expect(w.findAll('select')[0].findAll('option')).toHaveLength(2); // solo recintos con plano
@@ -179,10 +179,13 @@ describe('Wizard de evento', () => {
         expect(api.post).not.toHaveBeenCalled();
         await w.find('input[type="datetime-local"]').setValue('2099-01-01T10:00');
         await w.find('input[max="7"]').setValue(5);
+        await w.find('input[maxlength="160"]').setValue('Noche de campeones');
+        await w.find('input[max="1440"]').setValue(150);
+        await w.findAll('select')[2].setValue('+12');
         api.post.mockResolvedValue({ evento: { id: 12 } });
         await w.find('form').trigger('submit');
         await flushPromises();
-        expect(api.post.mock.calls[0][1]).toMatchObject({ teatro_id: 1, titulo: 'Torneo', categoria: 'Concierto', max_boletos_por_orden: 5, apertura_puertas_minutos: 60 });
+        expect(api.post.mock.calls[0][1]).toMatchObject({ teatro_id: 1, titulo: 'Torneo', categoria: 'Concierto', max_boletos_por_orden: 5, apertura_puertas_minutos: 60, subtitulo: 'Noche de campeones', duracion_minutos: 150, clasificacion: '+12' });
         expect(push).toHaveBeenCalledWith({ name: 'EventoZonas', params: { id: 12 } });
     });
 

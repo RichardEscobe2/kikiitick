@@ -71,6 +71,7 @@ class TaquillaController extends Controller
         $validated = $request->validate([
             'teatro_id' => 'required|exists:teatros,id',
             'nombre' => ['required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_CAJA],
+            'ubicacion' => ['nullable', 'string', 'max:120'],
         ], [
             'nombre.regex' => self::MSG_NOMBRE_CAJA,
         ]);
@@ -85,6 +86,7 @@ class TaquillaController extends Controller
         $taquilla = Taquilla::create([
             'teatro_id' => $teatro->id,
             'nombre' => $validated['nombre'],
+            'ubicacion' => filled($validated['ubicacion'] ?? null) ? trim(strip_tags($validated['ubicacion'])) : null,
             'activa' => true,
         ]);
 
@@ -114,6 +116,7 @@ class TaquillaController extends Controller
 
         $validated = $request->validate([
             'nombre' => ['sometimes', 'required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_CAJA],
+            'ubicacion' => ['sometimes', 'nullable', 'string', 'max:120'],
             'activa' => 'sometimes|boolean',
         ], [
             'nombre.regex' => self::MSG_NOMBRE_CAJA,

@@ -22,7 +22,7 @@ class ContratoApiFase2Test extends TestCase
         'razon_social', 'rfc', 'regimen_fiscal', 'domicilio_fiscal', 'codigo_postal_fiscal', 'representante_legal', 'telefono_contacto',
         'correo_facturacion', 'descripcion', 'monto_anual_cotizado', 'iva', 'total_con_iva', 'comision_por_boleto_cotizada',
         'notas_cotizacion', 'cotizada_at', 'cotizacion_vigente_hasta', 'cotizacion_vencida', 'aceptada_cliente_at',
-        'datos_bancarios_pago', 'contrato_url', 'pago_reportado_at', 'pago_confirmado_at', 'motivo_rechazo', 'cerrada_por',
+        'datos_bancarios_pago', 'pago_reportado_at', 'pago_confirmado_at', 'motivo_rechazo', 'cerrada_por',
         'resuelta_at', 'sla', 'recintos', 'documentos',
     ];
 

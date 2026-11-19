@@ -53,6 +53,7 @@ class SolicitudOrganizadorRequest extends FormRequest
             'recintos' => ['required', 'array', 'min:1', 'max:10'],
             'recintos.*.nombre' => ['required', 'string', 'max:250', 'regex:'.self::REGEX_NOMBRE],
             'recintos.*.ubicacion' => ['required', 'string', 'max:255'],
+            'recintos.*.ciudad' => ['nullable', 'string', 'max:80'],
             'recintos.*.capacidad_declarada' => ['required', 'integer', 'min:1', 'max:100000'],
             'recintos.*.tipo_escenario' => ['required', Rule::in(['frontal', 'centro'])],
             'recintos.*.filas' => ['required', 'integer', 'min:1', 'max:40'],

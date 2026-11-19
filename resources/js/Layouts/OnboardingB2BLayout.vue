@@ -1,6 +1,7 @@
 <script setup>
 import { useRoute } from 'vue-router';
-import { ArrowLeft } from 'lucide-vue-next';
+import Navbar from '../Components/Navbar.vue';
+import Footer from '../Components/Footer.vue';
 import StepperHorizontal from '../Components/ui/StepperHorizontal.vue';
 
 const PASOS_SOLICITUD = [
@@ -13,26 +14,20 @@ const route = useRoute();
 </script>
 
 <template>
-  <!-- Alta de organizador (B2B): solicitud en 3 pasos y seguimiento de su estado. -->
+  <!-- Alta de organizador (B2B): misma barra de marca que el sitio público (logo, navegación y menú de cuenta),
+       con el avance de la solicitud en 3 pasos justo debajo. -->
   <div data-layout="onboarding" class="flex min-h-screen flex-col bg-canvas">
-    <header class="border-b border-line/60 bg-surface">
-      <div class="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
-        <router-link to="/" class="text-lg font-black tracking-tight text-ink" aria-label="KikiiTick, ir al inicio">
-          Kikii<span class="text-brand-text">Tick</span>
-        </router-link>
-        <p class="hidden text-sm font-semibold text-ink-muted sm:block">Alta de organizador</p>
-        <router-link to="/" class="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-muted hover:text-ink">
-          <ArrowLeft class="size-4" aria-hidden="true" />
-          Volver a explorar
-        </router-link>
-      </div>
-      <div v-if="route.meta.pasoSolicitud" class="mx-auto max-w-5xl px-4 pb-4">
+    <Navbar />
+    <div v-if="route.meta.pasoSolicitud" class="border-b border-line/60 bg-surface" data-testid="avance-solicitud">
+      <div class="mx-auto max-w-5xl px-4 py-4">
         <StepperHorizontal :pasos="PASOS_SOLICITUD" :actual="route.meta.pasoSolicitud" />
       </div>
-    </header>
+    </div>
 
     <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8">
       <router-view />
     </main>
+
+    <Footer />
   </div>
 </template>

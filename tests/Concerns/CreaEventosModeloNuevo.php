@@ -34,7 +34,7 @@ trait CreaEventosModeloNuevo
         $evento = Evento::create([
             'teatro_id' => $teatro->id, 'layout_id' => $teatro->layout_activo_id, 'titulo' => 'Evento Compra',
             'imagen_url' => 'https://example.com/x.jpg', 'categoria' => 'Concierto', 'fecha_hora' => now()->addDays(5),
-            'comision_fija_empresa' => $comision, 'estatus' => 'borrador',
+            'comision_por_boleto' => $comision, 'estatus' => 'borrador',
         ]);
 
         $svc = app(EventoComercialService::class);

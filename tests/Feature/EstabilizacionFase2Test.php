@@ -35,7 +35,7 @@ class EstabilizacionFase2Test extends TestCase
     /** Públicas a propósito (registro, login, OTP, catálogo público, webhook firmado, descarga firmada). */
     private const PUBLICAS = [
         'api/enviar-codigo', 'api/forgot-password', 'api/registro', 'api/login', 'api/registro-organizador', 'api/verificar-codigo',
-        'api/reset-password', 'api/eventos', 'api/eventos/{id}/mapa', 'api/pagos/webhook', 'api/catalogos',
+        'api/reset-password', 'api/eventos', 'api/eventos/{id}', 'api/eventos/{id}/mapa', 'api/pagos/webhook', 'api/catalogos',
         'api/documentos-solicitud/{documento}/descargar',
     ];
 

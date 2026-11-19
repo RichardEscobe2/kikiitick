@@ -11,6 +11,7 @@ use App\Http\Controllers\DashboardOrganizadorController;
 use App\Http\Controllers\DatosFiscalesController;
 use App\Http\Controllers\EventoComercialController;
 use App\Http\Controllers\EventoController;
+use App\Http\Controllers\EventoPublicoController;
 use App\Http\Controllers\LayoutRecintoController;
 use App\Http\Controllers\PersonalAccesoController; // <--- Controlador de Eventos
 use App\Http\Controllers\PosController;
@@ -21,7 +22,6 @@ use App\Http\Controllers\TaquillaController;
 use App\Http\Controllers\TeatroController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 // 1. RUTAS DE LA API
@@ -58,29 +58,10 @@ Route::prefix('api')->group(function () {
     // 🛡️ PROTECCIÓN ESTÁNDAR
     Route::middleware('throttle:60,1')->group(function () {
 
-        // Catálogo público de eventos activos (no archivados). precio_desde = tarifa mínima de sus zonas
-        // (zonas_evento); un evento activo siempre tiene tarifas, pero se mantiene el valor null por robustez.
-        // teatro_ubicacion alimenta el filtro de "Ubicación" del buscador. Se usa una subconsulta
-        // correlacionada (sin GROUP BY) para no romper bajo ONLY_FULL_GROUP_BY de MySQL.
-        Route::get('/eventos', function () {
-            return DB::table('eventos')
-                ->join('teatros', 'eventos.teatro_id', '=', 'teatros.id')
-                ->select(
-                    'eventos.*',
-                    'teatros.nombre as teatro_nombre',
-                    'teatros.ubicacion as teatro_ubicacion'
-                )
-                ->selectSub(function ($query) {
-                    $query->from('zonas_evento')
-                        ->selectRaw('MIN(precio_base)')
-                        ->whereColumn('zonas_evento.evento_id', 'eventos.id');
-                }, 'precio_desde')
-                ->where('eventos.estatus', 'activo')
-                ->whereNull('eventos.deleted_at')   // el query builder no aplica el SoftDeletes del modelo
-                ->whereNull('teatros.deleted_at')
-                ->orderBy('eventos.fecha_hora')
-                ->get();
-        });
+        // Catálogo público de eventos activos (no archivados) y ficha de un evento: lista blanca de campos
+        // (EventoPublicoResource). Ver EventoPublicoController para el porqué de las subconsultas correlacionadas.
+        Route::get('/eventos', [EventoPublicoController::class, 'index']);
+        Route::get('/eventos/{id}', [EventoPublicoController::class, 'show'])->whereNumber('id');
 
         // 🔹 NUEVA RUTA FASE 3: Mapa interactivo y disponibilidad del evento
         Route::get('/eventos/{id}/mapa', [EventoController::class, 'getMapaEvento']);

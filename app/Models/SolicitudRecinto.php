@@ -14,6 +14,7 @@ class SolicitudRecinto extends Model
         'solicitud_id',
         'nombre',
         'ubicacion',
+        'ciudad',
         'capacidad_declarada',
         'filas',
         'columnas',

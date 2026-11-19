@@ -15,7 +15,7 @@ const emit = defineEmits(['update:modelValue', 'cotizada']);
 
 const api = useApi();
 const rentas = reactive({});
-const f = reactive({ comision: '', vigencia: 15, notas: '', bancarios: '', contrato_url: '' });
+const f = reactive({ comision: '', vigencia: 15, notas: '', bancarios: '' });
 const error = ref('');
 const errores = ref({});
 const enviando = ref(false);
@@ -24,7 +24,7 @@ watch(() => props.modelValue, (abierto) => {
   if (!abierto) return;
   for (const k of Object.keys(rentas)) delete rentas[k];
   for (const r of props.solicitud.recintos) rentas[r.id] = r.renta_anual_cotizada ?? '';
-  Object.assign(f, { comision: props.solicitud.comision_por_boleto_cotizada ?? '', vigencia: 15, notas: props.solicitud.notas_cotizacion ?? '', bancarios: props.solicitud.datos_bancarios_pago ?? '', contrato_url: props.solicitud.contrato_url ?? '' });
+  Object.assign(f, { comision: props.solicitud.comision_por_boleto_cotizada ?? '', vigencia: 15, notas: props.solicitud.notas_cotizacion ?? '', bancarios: props.solicitud.datos_bancarios_pago ?? '' });
   error.value = '';
   errores.value = {};
 });
@@ -45,7 +45,6 @@ const enviar = async () => {
       vigencia_dias: Number(f.vigencia) || undefined,
       notas_cotizacion: f.notas.trim() || undefined,
       datos_bancarios_pago: f.bancarios.trim() || undefined,
-      contrato_url: f.contrato_url.trim() || undefined,
     };
     const r = await api.put(`/api/admin/solicitudes-organizador/${props.solicitud.id}/cotizar`, cuerpo, { silencioso: true });
     emit('cotizada', r);
@@ -90,9 +89,6 @@ const enviar = async () => {
       </FormField>
       <FormField v-slot="{ id, describedby }" label="Datos bancarios para el pago" ayuda="Opcional: CLABE, banco y beneficiario.">
         <textarea :id="id" v-model="f.bancarios" class="field min-h-20" maxlength="2000" :aria-describedby="describedby" />
-      </FormField>
-      <FormField v-slot="{ id, describedby }" label="URL del contrato" ayuda="Opcional. También puedes subir el PDF desde el expediente." :error="errores.contrato_url?.[0]">
-        <input :id="id" v-model="f.contrato_url" type="url" class="field" :aria-describedby="describedby" />
       </FormField>
     </form>
     <template #footer>

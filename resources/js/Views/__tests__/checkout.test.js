@@ -11,7 +11,7 @@ import { useReserva } from '../../composables/useReserva';
 import EventoCheckout from '../EventoCheckout.vue';
 
 const stubs = { RouterLink: { props: ['to'], template: '<a :data-to="typeof to === \'string\' ? to : \'\'"><slot /></a>' } };
-const MAPA = { evento: { id: 7, titulo: 'Torneo Estelar', fecha_hora: '2030-12-12T20:00:00', comision_fija_empresa: 12 }, teatro: { nombre: 'Arena Neza' } };
+const MAPA = { evento: { id: 7, titulo: 'Torneo Estelar', fecha_hora: '2030-12-12T20:00:00', comision_por_boleto: 12 }, teatro: { nombre: 'Arena Neza' } };
 const ASIENTOS = [
     { id: 1, etiqueta: 'A1', nombre_zona: 'Ring', precio_base: 300, comision: 17 },
     { id: 2, etiqueta: 'A2', nombre_zona: 'Ring', precio_base: 300, comision: 17 },

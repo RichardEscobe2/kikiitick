@@ -27,3 +27,31 @@ describe('formatBytes', () => {
         expect(formatBytes(null)).toBe('');
     });
 });
+
+describe('fechas de evento', () => {
+    it('formatFechaHora da «Día D mes · HH:MM hrs» y vacío si la fecha no es válida', async () => {
+        const { formatFechaHora } = await import('../format');
+        expect(formatFechaHora('2030-12-12T20:00:00')).toMatch(/^[A-ZÁÉÍÓÚ][a-záéíóú]+ 12 dic · 20:00 hrs$/);
+        expect(formatFechaHora('no-es-fecha')).toBe('');
+        expect(formatFechaHora(null)).toBe('');
+    });
+
+    it('formatFechaCorta devuelve mes abreviado sin punto y día', async () => {
+        const { formatFechaCorta } = await import('../format');
+        expect(formatFechaCorta('2030-11-14T21:00:00')).toEqual({ mes: 'nov', dia: 14 });
+        expect(formatFechaCorta('x')).toBeNull();
+    });
+
+    it('horaApertura resta los minutos al inicio', async () => {
+        const { horaApertura } = await import('../format');
+        expect(horaApertura('2030-12-12T20:00:00', 90)).toBe('18:30');
+        expect(horaApertura('2030-12-12T20:00:00', 0)).toBe('20:00');
+        expect(horaApertura('2030-12-12T20:00:00', null)).toBeNull();
+        expect(horaApertura(null, 30)).toBeNull();
+    });
+
+    it('formatDuracion combina horas y minutos', async () => {
+        const { formatDuracion } = await import('../format');
+        expect([140, 90, 180, 0, null].map(formatDuracion)).toEqual(['2 h 20 min', '1 h 30 min', '3 h', '', '']);
+    });
+});

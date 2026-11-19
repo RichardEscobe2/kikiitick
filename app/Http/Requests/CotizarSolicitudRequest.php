@@ -21,7 +21,6 @@ class CotizarSolicitudRequest extends FormRequest
             'vigencia_dias' => ['nullable', 'integer', 'min:1', 'max:90'],
             'notas_cotizacion' => ['nullable', 'string', 'max:2000'],
             'datos_bancarios_pago' => ['nullable', 'string', 'max:2000'],
-            'contrato_url' => ['nullable', 'url', 'max:500'],
         ];
     }
 

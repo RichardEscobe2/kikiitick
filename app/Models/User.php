@@ -26,7 +26,6 @@ class User extends Authenticatable
         'nombre',
         'correo',
         'telefono',
-        'rfc',
         'contrasena',
         'rol',
         'estatus_organizador',

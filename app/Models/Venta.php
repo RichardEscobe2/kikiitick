@@ -17,7 +17,6 @@ class Venta extends Model
         'evento_id',
         'vendido_por_usuario_id',
         'taquilla_id',
-        'vendedor_id',
         'monto_neto',
         'total_comisiones',
         'monto_total',
@@ -63,8 +62,9 @@ class Venta extends Model
         return $this->belongsTo(Taquilla::class, 'taquilla_id');
     }
 
+    /** Cajero que procesó la venta de taquilla (nulo en ventas en línea). */
     public function vendedor()
     {
-        return $this->belongsTo(User::class, 'vendedor_id');
+        return $this->belongsTo(User::class, 'vendido_por_usuario_id');
     }
 }

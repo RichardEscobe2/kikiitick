@@ -44,9 +44,9 @@ class ComisionPactadaTest extends TestCase
         $org = User::factory()->organizador()->conSuscripcion(12)->create();
         $t = $this->recintoDe($org);
 
-        $res = $this->actingAs($org)->postJson('/api/organizador/eventos', $this->payloadEvento($t, ['comision_fija_empresa' => 0]))->assertCreated();
+        $res = $this->actingAs($org)->postJson('/api/organizador/eventos', $this->payloadEvento($t, ['comision_por_boleto' => 0]))->assertCreated();
 
-        $this->assertSame('12.00', Evento::findOrFail($res->json('evento.id'))->comision_fija_empresa);
+        $this->assertSame('12.00', Evento::findOrFail($res->json('evento.id'))->comision_por_boleto);
     }
 
     public function test_organizador_sin_suscripcion_vigente_no_puede_crear_eventos(): void
@@ -71,9 +71,9 @@ class ComisionPactadaTest extends TestCase
     {
         $org = User::factory()->organizador()->conSuscripcion(15)->create();
         $res = $this->actingAs(User::factory()->admin()->create())
-            ->postJson('/api/organizador/eventos', $this->payloadEvento($this->recintoDe($org), ['comision_fija_empresa' => 1]))->assertCreated();
+            ->postJson('/api/organizador/eventos', $this->payloadEvento($this->recintoDe($org), ['comision_por_boleto' => 1]))->assertCreated();
 
-        $this->assertSame('15.00', Evento::findOrFail($res->json('evento.id'))->comision_fija_empresa);
+        $this->assertSame('15.00', Evento::findOrFail($res->json('evento.id'))->comision_por_boleto);
     }
 
     public function test_el_recinto_vinculado_manda_sobre_la_suscripcion_mas_reciente_del_dueno(): void
@@ -84,7 +84,7 @@ class ComisionPactadaTest extends TestCase
         $t->update(['suscripcion_id' => $otra->id]);
 
         $res = $this->actingAs($org)->postJson('/api/organizador/eventos', $this->payloadEvento($t))->assertCreated();
-        $this->assertSame('9.00', Evento::findOrFail($res->json('evento.id'))->comision_fija_empresa);
+        $this->assertSame('9.00', Evento::findOrFail($res->json('evento.id'))->comision_por_boleto);
     }
 
     public function test_editar_un_evento_no_modifica_la_comision_aunque_se_envie(): void
@@ -93,8 +93,8 @@ class ComisionPactadaTest extends TestCase
         $t = $this->recintoDe($org);
         $id = $this->actingAs($org)->postJson('/api/organizador/eventos', $this->payloadEvento($t))->json('evento.id');
 
-        $this->actingAs($org)->putJson("/api/organizador/eventos/{$id}", $this->payloadEvento($t, ['estatus' => 'borrador', 'comision_fija_empresa' => 0]))->assertOk();
-        $this->assertSame('12.00', Evento::findOrFail($id)->comision_fija_empresa);
+        $this->actingAs($org)->putJson("/api/organizador/eventos/{$id}", $this->payloadEvento($t, ['estatus' => 'borrador', 'comision_por_boleto' => 0]))->assertOk();
+        $this->assertSame('12.00', Evento::findOrFail($id)->comision_por_boleto);
     }
 
     // ───────── T2.2: suscripción al aprobar ─────────

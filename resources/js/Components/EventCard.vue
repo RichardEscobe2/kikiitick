@@ -29,18 +29,17 @@
     <div class="p-4 sm:p-5 flex flex-col flex-1">
       <h3 class="text-base sm:text-lg font-bold text-ink line-clamp-1">{{ evento?.titulo }}</h3>
 
+      <p v-if="evento?.subtitulo" class="mt-0.5 text-xs sm:text-sm text-ink-muted line-clamp-1">{{ evento.subtitulo }}</p>
+
       <p class="flex items-center gap-1 text-xs sm:text-sm text-ink-muted mt-1.5">
-        <svg class="w-3.5 h-3.5 shrink-0 text-ink-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
-        <span class="truncate">{{ evento?.teatro_nombre }}</span>
+        <MapPin class="size-3.5 shrink-0" aria-hidden="true" />
+        <span class="truncate">{{ lugar }}</span>
       </p>
 
       <div class="mt-auto pt-4 flex items-center justify-between gap-3">
         <div v-if="evento?.precio_desde" class="leading-tight">
           <p class="text-[10px] font-semibold text-ink-muted uppercase tracking-wide">Desde</p>
-          <p class="text-lg font-extrabold text-ink">${{ precioFormateado }} <span class="text-[10px] font-bold text-ink-muted">MXN</span></p>
+          <p class="text-lg font-extrabold text-ink">{{ formatMxn(evento.precio_desde, { sinCentavos: true }) }} <span class="text-[10px] font-bold text-ink-muted">MXN</span></p>
         </div>
         <p v-else class="text-xs text-ink-muted italic">Precio por confirmar</p>
 
@@ -59,6 +58,8 @@
 <script setup>
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { MapPin } from 'lucide-vue-next';
+import { formatFechaCorta, formatMxn } from '../utils/format';
 
 const props = defineProps({
   evento: Object
@@ -72,22 +73,21 @@ const imagenFallback = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200"><rect width="400" height="200" fill="#e0e7ff"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#6366f1" font-family="sans-serif" font-size="18" font-weight="bold">KikiiTick</text></svg>'
 );
 
-const precioFormateado = computed(() => {
-  const num = Number(props.evento?.precio_desde || 0);
-  return Number.isInteger(num) ? num.toString() : num.toFixed(2);
-});
+const fechaCorta = computed(() => formatFechaCorta(props.evento?.fecha_hora));
+const lugar = computed(() => [props.evento?.teatro_nombre, props.evento?.teatro_ciudad].filter(Boolean).join(', '));
 
-const fechaCorta = computed(() => {
-  const f = props.evento?.fecha_hora ? new Date(props.evento.fecha_hora) : null;
-  if (!f || isNaN(f)) return null;
-  return { mes: f.toLocaleString('es-MX', { month: 'short' }).replace('.', ''), dia: f.getDate() };
-});
-
-// Insignia de disponibilidad derivada de lo que ya entrega el API (fecha y precio): sin inventar aforo.
+// Insignia derivada de lo que entrega el API (aforo, fecha y precio): nada inventado.
 const estadoBadge = computed(() => {
-  const f = props.evento?.fecha_hora ? new Date(props.evento.fecha_hora) : null;
-  if (f && f - Date.now() < 7 * 86400000 && f > Date.now()) return { texto: '🔥 Esta semana', clase: 'badge bg-amber-400 text-amber-950' };
-  if (!props.evento?.precio_desde) return { texto: 'Próximamente', clase: 'badge bg-gray-900/70 text-white' };
+  const e = props.evento;
+  const total = Number(e?.butacas_totales ?? 0);
+  const libres = Number(e?.butacas_disponibles ?? 0);
+  const f = e?.fecha_hora ? new Date(e.fecha_hora) : null;
+
+  if (total > 0 && libres === 0) return { texto: 'Agotado', clase: 'badge bg-gray-900/80 text-white' };
+  if (total > 0 && libres / total <= 0.1) return { texto: 'Últimos lugares', clase: 'badge bg-amber-400 text-amber-950' };
+  if (f && f - Date.now() < 7 * 86400000 && f > Date.now()) return { texto: 'Esta semana', clase: 'badge bg-amber-400 text-amber-950' };
+  if (!e?.precio_desde) return { texto: 'Próximamente', clase: 'badge bg-gray-900/70 text-white' };
+
   return { texto: 'Boletos disponibles', clase: 'badge bg-cta text-white' };
 });
 

@@ -40,7 +40,7 @@ class ConfiguracionComercialEventoTest extends TestCase
 
         $res = $this->actingAs($this->org)->postJson('/api/organizador/eventos', [
             'teatro_id' => $this->teatro->id, 'titulo' => 'Concierto', 'imagen_url' => 'https://e.com/i.jpg',
-            'categoria' => 'Concierto', 'fecha_hora' => now()->addDays(10)->toDateTimeString(), 'comision_fija_empresa' => 10,
+            'categoria' => 'Concierto', 'fecha_hora' => now()->addDays(10)->toDateTimeString(), 'comision_por_boleto' => 10,
             'estatus' => 'activo', // se debe ignorar: un evento nace en borrador hasta publicarse
         ])->assertCreated();
         $this->evento = Evento::findOrFail($res->json('evento.id'));

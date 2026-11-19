@@ -11,9 +11,10 @@ const api = useApi();
 
 const editando = computed(() => !!route.params.id);
 const TOPE = 7; // R-06
-const f = reactive({ teatro_id: '', titulo: '', descripcion: '', categoria: '', fecha_hora: '', apertura_puertas_minutos: 60, max_boletos_por_orden: TOPE, imagen_url: '' });
+const f = reactive({ teatro_id: '', titulo: '', subtitulo: '', duracion_minutos: '', clasificacion: '', descripcion: '', categoria: '', fecha_hora: '', apertura_puertas_minutos: 60, max_boletos_por_orden: TOPE, imagen_url: '' });
 const teatros = ref([]);
 const categorias = ref([]);
+const clasificaciones = ref([]);
 const errores = ref({});
 const error = ref('');
 const enviando = ref(false);
@@ -44,7 +45,7 @@ const guardar = async () => {
   enviando.value = true;
   try {
     const cuerpo = {
-      teatro_id: Number(f.teatro_id), titulo: f.titulo.trim(), descripcion: f.descripcion.trim() || null, categoria: f.categoria,
+      teatro_id: Number(f.teatro_id), titulo: f.titulo.trim(), subtitulo: f.subtitulo.trim() || null, duracion_minutos: f.duracion_minutos === '' ? null : Number(f.duracion_minutos), clasificacion: f.clasificacion || null, descripcion: f.descripcion.trim() || null, categoria: f.categoria,
       fecha_hora: f.fecha_hora, apertura_puertas_minutos: Number(f.apertura_puertas_minutos), max_boletos_por_orden: Number(f.max_boletos_por_orden),
       imagen_url: f.imagen_url.trim() || null,
     };
@@ -68,11 +69,12 @@ onMounted(async () => {
   ]);
   teatros.value = t.status === 'fulfilled' ? t.value : [];
   categorias.value = c.status === 'fulfilled' ? c.value.categorias : [];
+  clasificaciones.value = c.status === 'fulfilled' ? (c.value.clasificaciones ?? []) : [];
   if (c.status === 'fulfilled') TOPE_LIMITE.value = c.value.limites?.max_boletos_por_orden ?? TOPE;
   if (editando.value && e.status === 'fulfilled') {
     const ev = e.value.find((x) => String(x.id) === String(route.params.id));
     if (ev) {
-      Object.assign(f, { teatro_id: ev.teatro_id, titulo: ev.titulo, descripcion: ev.descripcion ?? '', categoria: ev.categoria, fecha_hora: aLocal(ev.fecha_hora), apertura_puertas_minutos: ev.apertura_puertas_minutos ?? 60, max_boletos_por_orden: ev.max_boletos_por_orden ?? TOPE, imagen_url: ev.imagen_url ?? '' });
+      Object.assign(f, { teatro_id: ev.teatro_id, titulo: ev.titulo, subtitulo: ev.subtitulo ?? '', duracion_minutos: ev.duracion_minutos ?? '', clasificacion: ev.clasificacion ?? '', descripcion: ev.descripcion ?? '', categoria: ev.categoria, fecha_hora: aLocal(ev.fecha_hora), apertura_puertas_minutos: ev.apertura_puertas_minutos ?? 60, max_boletos_por_orden: ev.max_boletos_por_orden ?? TOPE, imagen_url: ev.imagen_url ?? '' });
       estatusActual.value = ev.estatus;
     } else error.value = 'No encontramos ese evento.';
   }
@@ -97,6 +99,9 @@ const TOPE_LIMITE = ref(TOPE);
       <FormField v-slot="{ id, describedby, invalid }" label="Título" requerido :error="errores.titulo?.[0]" class="sm:col-span-2">
         <input :id="id" v-model="f.titulo" class="field" maxlength="255" :aria-invalid="invalid" :aria-describedby="describedby" />
       </FormField>
+      <FormField v-slot="{ id, describedby, invalid }" label="Subtítulo" ayuda="Opcional. Una línea corta bajo el título (máx. 160 caracteres)." :error="errores.subtitulo?.[0]" class="sm:col-span-2">
+        <input :id="id" v-model="f.subtitulo" class="field" maxlength="160" :aria-invalid="invalid" :aria-describedby="describedby" />
+      </FormField>
       <FormField v-slot="{ id, describedby, invalid }" label="Categoría" requerido :error="errores.categoria?.[0]">
         <select :id="id" v-model="f.categoria" class="field" :aria-invalid="invalid" :aria-describedby="describedby">
           <option value="">Elige una</option>
@@ -108,6 +113,15 @@ const TOPE_LIMITE = ref(TOPE);
       </FormField>
       <FormField v-slot="{ id, describedby, invalid }" label="Apertura de puertas (min antes)" :error="errores.apertura_puertas_minutos?.[0]">
         <input :id="id" v-model="f.apertura_puertas_minutos" type="number" min="0" max="720" class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
+      </FormField>
+      <FormField v-slot="{ id, describedby, invalid }" label="Duración (minutos)" ayuda="Opcional." :error="errores.duracion_minutos?.[0]">
+        <input :id="id" v-model="f.duracion_minutos" type="number" min="1" max="1440" class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
+      </FormField>
+      <FormField v-slot="{ id, describedby, invalid }" label="Clasificación" ayuda="Opcional." :error="errores.clasificacion?.[0]">
+        <select :id="id" v-model="f.clasificacion" class="field" :aria-invalid="invalid" :aria-describedby="describedby">
+          <option value="">Sin clasificar</option>
+          <option v-for="c in clasificaciones" :key="c" :value="c">{{ c }}</option>
+        </select>
       </FormField>
       <FormField v-slot="{ id, describedby, invalid }" label="Máximo de boletos por orden" :ayuda="`Hasta ${TOPE_LIMITE}.`" :error="errores.max_boletos_por_orden?.[0]">
         <input :id="id" v-model="f.max_boletos_por_orden" type="number" min="1" :max="TOPE_LIMITE" class="field" :aria-invalid="invalid" :aria-describedby="describedby" />

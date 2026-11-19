@@ -1,4 +1,6 @@
 <script setup>
+import BrandLogo from './BrandLogo.vue';
+
 defineProps({
   titulo: { type: String, required: true },
   subtitulo: { type: String, default: '' },
@@ -11,7 +13,7 @@ defineProps({
   <div class="flex flex-1 items-center justify-center px-4 py-10">
     <div class="card w-full max-w-md p-8">
       <header class="mb-6 text-center">
-        <p class="text-2xl font-black tracking-tight text-ink" aria-hidden="true">Kikii<span class="text-brand-text">Tick</span></p>
+        <BrandLogo class="justify-center" aria-hidden="true" />
         <h1 class="mt-3 text-xl font-bold text-ink">{{ titulo }}</h1>
         <p v-if="subtitulo" class="mt-1 text-sm text-ink-muted">{{ subtitulo }}</p>
       </header>

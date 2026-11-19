@@ -13,23 +13,29 @@ class Evento extends Model
 
     protected $table = 'eventos';
 
+    /** Catálogo de clasificación por edad (también se sirve en /api/catalogos). */
+    public const CLASIFICACIONES = ['Público general', '+8', '+12', '+15', '+18'];
+
     protected $fillable = [
         'teatro_id',
         'layout_id',
         'titulo',
+        'subtitulo',
         'descripcion',
         'imagen_url',
         'categoria',
         'fecha_hora',
         'apertura_puertas_minutos',
+        'duracion_minutos',
+        'clasificacion',
         'max_boletos_por_orden',
-        'comision_fija_empresa',
+        'comision_por_boleto',
         'estatus',
     ];
 
     protected $casts = [
         'fecha_hora' => 'datetime',
-        'comision_fija_empresa' => 'decimal:2',
+        'comision_por_boleto' => 'decimal:2',
     ];
 
     /**

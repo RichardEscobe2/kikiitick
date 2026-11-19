@@ -74,12 +74,15 @@ class EventoController extends Controller
         $validated = $request->validate([
             'teatro_id' => 'required|exists:teatros,id',
             'titulo' => 'required|string|max:255',
+            'subtitulo' => 'nullable|string|max:160',
             'descripcion' => 'nullable|string',
             'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
             'imagen_url' => 'nullable|string|max:500',
             'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
             'fecha_hora' => 'required|date|after:now',
             'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
+            'duracion_minutos' => 'nullable|integer|min:1|max:1440',
+            'clasificacion' => ['nullable', 'string', Rule::in(Evento::CLASIFICACIONES)],
             'max_boletos_por_orden' => 'nullable|integer|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN,
             'estatus' => 'nullable|in:borrador,activo,finalizado',
         ], [
@@ -115,13 +118,16 @@ class EventoController extends Controller
             'teatro_id' => $validated['teatro_id'],
             'layout_id' => $layout->id,
             'titulo' => $validated['titulo'],
+            'subtitulo' => $validated['subtitulo'] ?? null,
             'descripcion' => $validated['descripcion'] ?? null,
             'imagen_url' => $urlFinalImagen,
             'categoria' => $validated['categoria'],
             'fecha_hora' => $validated['fecha_hora'],
             'apertura_puertas_minutos' => $validated['apertura_puertas_minutos'] ?? null,
+            'duracion_minutos' => $validated['duracion_minutos'] ?? null,
+            'clasificacion' => $validated['clasificacion'] ?? null,
             'max_boletos_por_orden' => $validated['max_boletos_por_orden'] ?? CompraService::MAX_BOLETOS_POR_ORDEN,
-            'comision_fija_empresa' => $suscripcion->comision_por_boleto,
+            'comision_por_boleto' => $suscripcion->comision_por_boleto,
             // Un evento nace SIEMPRE en borrador: solo se activa al publicarlo (zonas y tarifas completas).
             'estatus' => 'borrador',
         ]);
@@ -150,12 +156,15 @@ class EventoController extends Controller
         $validated = $request->validate([
             'teatro_id' => 'required|exists:teatros,id',
             'titulo' => 'required|string|max:255',
+            'subtitulo' => 'nullable|string|max:160',
             'descripcion' => 'nullable|string',
             'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
             'imagen_url' => 'nullable|string|max:500',
             'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
             'fecha_hora' => 'required|date',
             'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
+            'duracion_minutos' => 'nullable|integer|min:1|max:1440',
+            'clasificacion' => ['nullable', 'string', Rule::in(Evento::CLASIFICACIONES)],
             'max_boletos_por_orden' => 'nullable|integer|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN,
             'estatus' => 'required|in:borrador,activo,finalizado',
         ]);
@@ -337,14 +346,14 @@ class EventoController extends Controller
 
         return response()->json([
             'evento' => [
-                'id' => $evento->id, 'titulo' => $evento->titulo, 'descripcion' => $evento->descripcion,
-                'categoria' => $evento->categoria, 'imagen_url' => $evento->imagen_url, 'fecha_hora' => $evento->fecha_hora,
-                'comision_fija_empresa' => (float) $evento->comision_fija_empresa,
+                'id' => $evento->id, 'titulo' => $evento->titulo, 'subtitulo' => $evento->subtitulo, 'descripcion' => $evento->descripcion,
+                'categoria' => $evento->categoria, 'clasificacion' => $evento->clasificacion, 'duracion_minutos' => $evento->duracion_minutos, 'imagen_url' => $evento->imagen_url, 'fecha_hora' => $evento->fecha_hora,
+                'comision_por_boleto' => (float) $evento->comision_por_boleto,
                 'max_boletos_por_orden' => (int) ($evento->max_boletos_por_orden ?: 7),
                 'apertura_puertas_minutos' => $evento->apertura_puertas_minutos,
             ],
             'teatro' => [
-                'id' => $teatro->id, 'nombre' => $teatro->nombre, 'ubicacion' => $teatro->ubicacion,
+                'id' => $teatro->id, 'nombre' => $teatro->nombre, 'ubicacion' => $teatro->ubicacion, 'ciudad' => $teatro->ciudad, 'telefono' => $teatro->telefono,
                 'layout_id' => $layout->id, 'filas' => $layout->filas, 'columnas' => $layout->columnas,
                 'tipo_escenario' => $layout->tipo_escenario,
             ],

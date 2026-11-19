@@ -146,6 +146,7 @@ class SolicitudOrganizadorService
         return [
             'nombre' => trim($r['nombre']),
             'ubicacion' => trim($r['ubicacion']),
+            'ciudad' => filled($r['ciudad'] ?? null) ? trim($r['ciudad']) : null,
             'capacidad_declarada' => $capacidad,
             'filas' => $filas,
             'columnas' => $columnas,
@@ -160,7 +161,7 @@ class SolicitudOrganizadorService
     /**
      * Cotiza la solicitud: renta anual por recinto (el total se deriva), comisión por boleto y vigencia de la propuesta.
      *
-     * @param  array{rentas_por_recinto:array<int|string,numeric>, comision_por_boleto_cotizada:numeric, vigencia_dias?:?int, notas_cotizacion?:?string, datos_bancarios_pago?:?string, contrato_url?:?string}  $d
+     * @param  array{rentas_por_recinto:array<int|string,numeric>, comision_por_boleto_cotizada:numeric, vigencia_dias?:?int, notas_cotizacion?:?string, datos_bancarios_pago?:?string}  $d
      */
     public function cotizar(SolicitudOrganizador $solicitud, array $d): SolicitudOrganizador
     {
@@ -186,7 +187,6 @@ class SolicitudOrganizadorService
                 'comision_por_boleto_cotizada' => $d['comision_por_boleto_cotizada'],
                 'notas_cotizacion' => $d['notas_cotizacion'] ?? null,
                 'datos_bancarios_pago' => $d['datos_bancarios_pago'] ?? $s->datos_bancarios_pago,
-                'contrato_url' => $d['contrato_url'] ?? $s->contrato_url,
                 'cotizada_at' => now(),
                 'cotizacion_vigente_hasta' => now()->addDays($d['vigencia_dias'] ?? config('kikitick.vigencia_cotizacion_dias')),
                 'aceptada_cliente_at' => null,
@@ -200,13 +200,13 @@ class SolicitudOrganizadorService
         return $s;
     }
 
-    /** El admin registra (o corrige) los datos de pago y el contrato mientras se firma y se valida el pago. */
-    public function registrarContrato(SolicitudOrganizador $solicitud, ?string $datosBancarios, ?string $contratoUrl): SolicitudOrganizador
+    /** El admin registra (o corrige) los datos de pago mientras se firma el contrato (PDF del expediente) y se valida el pago. */
+    public function registrarContrato(SolicitudOrganizador $solicitud, ?string $datosBancarios): SolicitudOrganizador
     {
-        return DB::transaction(function () use ($solicitud, $datosBancarios, $contratoUrl) {
+        return DB::transaction(function () use ($solicitud, $datosBancarios) {
             $s = $this->bloquear($solicitud);
-            $this->exigirEstado($s, [SolicitudOrganizador::COTIZADA, SolicitudOrganizador::EN_ESPERA_PAGO], 'registrar datos de pago y contrato en');
-            $s->update(['datos_bancarios_pago' => $datosBancarios ?? $s->datos_bancarios_pago, 'contrato_url' => $contratoUrl ?? $s->contrato_url]);
+            $this->exigirEstado($s, [SolicitudOrganizador::COTIZADA, SolicitudOrganizador::EN_ESPERA_PAGO], 'registrar datos de pago en');
+            $s->update(['datos_bancarios_pago' => $datosBancarios ?? $s->datos_bancarios_pago]);
 
             return $s->fresh('recintos');
         }, attempts: 3);
@@ -357,6 +357,7 @@ class SolicitudOrganizadorService
             'usuario_id' => $dueno->id,
             'nombre' => $recinto->nombre,
             'ubicacion' => $recinto->ubicacion,
+            'ciudad' => $recinto->ciudad,
             'capacidad_total' => $recinto->capacidad_declarada,
         ]);
 

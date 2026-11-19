@@ -214,7 +214,7 @@ class SolicitudOrganizadorTest extends TestCase
 
         // 3. El admin registra datos de pago y contrato mientras se firma.
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/contrato", [
-            'datos_bancarios_pago' => 'BBVA CLABE 012345678901234567', 'contrato_url' => 'https://contratos.kikiitick.mx/c/123.pdf',
+            'datos_bancarios_pago' => 'BBVA CLABE 012345678901234567',
         ])->assertOk()->assertJsonPath('solicitud.estatus', 'en_espera_pago');
 
         // 4. El admin confirma la transferencia y aprueba de forma selectiva: 3 de los 4 recintos.
@@ -295,7 +295,7 @@ class SolicitudOrganizadorTest extends TestCase
         // Sin cotizar no se puede aceptar ni aprobar.
         $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id}/aceptar-cotizacion")->assertStatus(409);
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertStatus(409);
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/contrato", ['contrato_url' => 'https://x.mx/c.pdf'])->assertStatus(409);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/contrato", ['datos_bancarios_pago' => 'BBVA CLABE 012345678901234567'])->assertStatus(409);
 
         // La cotización exige montos válidos.
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/cotizar", ['rentas_por_recinto' => [$rid => 0], 'comision_por_boleto_cotizada' => -1])
