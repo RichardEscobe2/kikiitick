@@ -29,6 +29,14 @@ class EventoComercialController extends Controller
             : $this->noEncontrado();
     }
 
+    /** GET /api/organizador/eventos/{id}/checklist — requisitos de publicación con su estado. */
+    public function checklist(Request $request, $id): JsonResponse
+    {
+        $evento = $this->evento($request, $id);
+
+        return $evento ? response()->json($this->comercial->checklist($evento)) : $this->noEncontrado();
+    }
+
     public function crearZona(Request $request, $id): JsonResponse
     {
         $evento = $this->evento($request, $id);

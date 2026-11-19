@@ -281,14 +281,21 @@ class CompraController extends Controller
             'asiento_ids'    => 'required|array|min:1|max:7',
             'asiento_ids.*'  => 'exists:asientos,id',
             'metodo_pago'    => 'nullable|in:tarjeta,oxxo',
+            'requiere_factura' => 'nullable|boolean',
         ]);
+
+        $requiereFactura = (bool) ($validated['requiere_factura'] ?? false);
+        if ($requiereFactura && ! $request->user()->datosFiscales()->exists()) {
+            return response()->json(['message' => 'Registra tus datos fiscales antes de solicitar factura.'], 422);
+        }
 
         try {
             $venta = $this->compraService->procesarCompra(
                 $request->user(),
                 $validated['evento_id'],
                 $validated['asiento_ids'],
-                $validated['metodo_pago'] ?? 'tarjeta'
+                $validated['metodo_pago'] ?? 'tarjeta',
+                $requiereFactura
             );
         } catch (CompraException $e) {
             return response()->json(['message' => $e->getMessage()], 422);

@@ -102,6 +102,25 @@ class LayoutRecintoController extends Controller
         return response()->json($g);
     }
 
+    /** Atajo de clonado: una nueva versión en borrador a partir de esta (sin tocar la publicada). */
+    public function clonar(Request $request, $id): JsonResponse
+    {
+        [$layout, $error] = $this->layoutAutorizado($request, $id);
+        if ($error) {
+            return $error;
+        }
+
+        try {
+            $nuevo = $this->layouts->clonar($layout);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => ['layout' => [$e->getMessage()]]], 422);
+        } catch (LayoutInvalidoException $e) {
+            return $this->respuestaInvalida($e);
+        }
+
+        return response()->json(['message' => 'Nueva versión creada en borrador.', 'layout' => $this->resumen($nuevo)], 201);
+    }
+
     public function show(Request $request, $id): JsonResponse
     {
         [$layout, $error] = $this->layoutAutorizado($request, $id);

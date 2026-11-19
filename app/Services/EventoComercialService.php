@@ -224,6 +224,37 @@ class EventoComercialService
         return ['errores' => $errores, 'detalle' => $detalle];
     }
 
+    /**
+     * Requisitos de publicación como lista legible para el asistente de eventos. Las mismas reglas que exigirPublicable():
+     * el checklist nunca promete algo que la publicación no verifique.
+     *
+     * @return array{publicable:bool, items:array<int,array{clave:string,titulo:string,ok:bool,detalle:string}>}
+     */
+    public function checklist(Evento $evento): array
+    {
+        $r = $this->validarPublicacion($evento);
+        $d = $r['detalle'];
+        $layout = $evento->layout_id ? LayoutRecinto::find($evento->layout_id) : null;
+        $tieneZonas = ZonaEvento::where('evento_id', $evento->id)->exists();
+
+        $item = fn (string $clave, string $titulo, bool $ok, string $siOk, string $siNo) => [
+            'clave' => $clave, 'titulo' => $titulo, 'ok' => $ok, 'detalle' => $ok ? $siOk : $siNo,
+        ];
+
+        $items = [
+            $item('plano_publicado', 'Plano del recinto publicado', $layout !== null && $layout->estado !== 'borrador',
+                $layout ? "Plano v{$layout->version} publicado." : '', $layout ? 'El plano sigue en borrador: publícalo antes de publicar el evento.' : 'El evento no tiene un plano asignado.'),
+            $item('butacas', 'El plano tiene butacas', $d['butacas'] > 0, "{$d['butacas']} butacas disponibles para vender.", 'El plano no tiene butacas que vender.'),
+            $item('zonas', 'Al menos una zona con tarifa', $tieneZonas, 'Hay zonas configuradas.', 'Crea al menos una zona con tarifa.'),
+            $item('butacas_con_zona', 'Toda butaca tiene zona', $d['butacas'] > 0 && $d['asientos_sin_zona'] === 0,
+                'Todas las butacas tienen zona asignada.', $d['butacas'] === 0 ? 'No hay butacas.' : "Faltan {$d['asientos_sin_zona']} butaca(s) por asignar a una zona."),
+            $item('tarifas', 'Toda zona usada tiene precio mayor a $0', $d['zonas_sin_precio'] === [],
+                'Todas las zonas tienen tarifa.', 'Sin tarifa: ' . implode(', ', $d['zonas_sin_precio']) . '.'),
+        ];
+
+        return ['publicable' => $r['errores'] === [], 'items' => $items];
+    }
+
     /** @throws ConfiguracionComercialException */
     public function publicar(Evento $evento): Evento
     {

@@ -32,7 +32,10 @@ use Illuminate\Support\Str;
 class CompraService
 {
     /** Duración estricta del bloqueo temporal de asientos (RN-05): 5 minutos / 300 segundos. */
-    private const MINUTOS_RESERVA = 5;
+    public const MINUTOS_RESERVA = 5;
+
+    /** Tope duro por orden en línea (RN-08); cada evento puede fijar uno menor en `max_boletos_por_orden`. */
+    public const MAX_BOLETOS_POR_ORDEN = 7;
 
     /**
      * Ventana de gracia para pagos en efectivo (OXXO/SPEI): el pago puede tardar horas en tienda,
@@ -51,7 +54,8 @@ class CompraService
     public function reservarAsientos(User $usuario, int $eventoId, array $asientoIds): array
     {
         $asientoIds = $this->normalizarIds($asientoIds);
-        $this->eventoActivoOFalla($eventoId, 'Este evento no está disponible para reservas en este momento.');
+        $evento = $this->eventoActivoOFalla($eventoId, 'Este evento no está disponible para reservas en este momento.');
+        $this->exigirLimiteDeOrden($evento, count($asientoIds));
 
         $expiraEn = DB::transaction(function () use ($usuario, $eventoId, $asientoIds) {
             $this->liberarReservasExpiradas($eventoId);
@@ -145,15 +149,19 @@ class CompraService
      *
      * @throws CompraException
      */
-    public function procesarCompra(User $usuario, int $eventoId, array $asientoIds, string $metodoPago = 'tarjeta'): Venta
+    public function procesarCompra(User $usuario, int $eventoId, array $asientoIds, string $metodoPago = 'tarjeta', bool $requiereFactura = false): Venta
     {
         $asientoIds = $this->normalizarIds($asientoIds);
 
-        return DB::transaction(function () use ($usuario, $eventoId, $asientoIds, $metodoPago) {
+        return DB::transaction(function () use ($usuario, $eventoId, $asientoIds, $metodoPago, $requiereFactura) {
             $evento = $this->eventoActivoOFalla($eventoId, 'Este evento no está disponible para procesar compras en este momento.');
+            $this->exigirLimiteDeOrden($evento, count($asientoIds));
             $ahora = Carbon::now();
 
             if ($existente = $this->ordenPendienteEquivalente($usuario, $eventoId, $asientoIds, $ahora)) {
+                if ((bool) $existente->requiere_factura !== $requiereFactura) {
+                    $existente->update(['requiere_factura' => $requiereFactura]);
+                }
                 if ($existente->metodo_pago !== $metodoPago) {
                     $existente->update(['metodo_pago' => $metodoPago]);
                     if ($metodoPago === 'oxxo') {
@@ -177,6 +185,7 @@ class CompraService
                 'monto_total'      => $montoTotal,
                 'estatus_pago'     => 'pendiente',
                 'metodo_pago'      => $metodoPago,
+                'requiere_factura' => $requiereFactura,
                 'fecha_venta'      => $ahora,
             ]);
 
@@ -204,6 +213,15 @@ class CompraService
             // RN-11/RN-16: las butacas siguen 'reservado'; pasan a 'vendido' solo al confirmarse el pago.
             return $venta;
         }, attempts: 3);
+    }
+
+    /** El evento puede fijar un máximo por orden menor al tope de la plataforma. */
+    private function exigirLimiteDeOrden(Evento $evento, int $cantidad): void
+    {
+        $max = min(self::MAX_BOLETOS_POR_ORDEN, (int) ($evento->max_boletos_por_orden ?: self::MAX_BOLETOS_POR_ORDEN));
+        if ($cantidad > $max) {
+            throw new CompraException("Este evento permite máximo {$max} boleto(s) por orden.");
+        }
     }
 
     /** Orden pendiente del mismo usuario cuyas butacas son exactamente estas y siguen vigentes. */

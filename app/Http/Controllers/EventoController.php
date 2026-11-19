@@ -73,6 +73,8 @@ class EventoController extends Controller
             'imagen_url'            => 'nullable|string|max:500',
             'categoria'             => 'required|string|max:50',
             'fecha_hora'            => 'required|date|after:now',
+            'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
+            'max_boletos_por_orden' => 'nullable|integer|min:1|max:' . \App\Services\CompraService::MAX_BOLETOS_POR_ORDEN,
             'estatus'               => 'nullable|in:borrador,activo,finalizado'
         ], [
             'fecha_hora.after' => 'La fecha y hora del evento debe ser posterior a la fecha actual.',
@@ -111,6 +113,8 @@ class EventoController extends Controller
             'imagen_url'            => $urlFinalImagen,
             'categoria'             => $validated['categoria'],
             'fecha_hora'            => $validated['fecha_hora'],
+            'apertura_puertas_minutos' => $validated['apertura_puertas_minutos'] ?? null,
+            'max_boletos_por_orden' => $validated['max_boletos_por_orden'] ?? \App\Services\CompraService::MAX_BOLETOS_POR_ORDEN,
             'comision_fija_empresa' => $suscripcion->comision_por_boleto,
             // Un evento nace SIEMPRE en borrador: solo se activa al publicarlo (zonas y tarifas completas).
             'estatus'               => 'borrador',
@@ -145,6 +149,8 @@ class EventoController extends Controller
             'imagen_url'  => 'nullable|string|max:500',
             'categoria'   => 'required|string|max:50',
             'fecha_hora'  => 'required|date',
+            'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
+            'max_boletos_por_orden' => 'nullable|integer|min:1|max:' . \App\Services\CompraService::MAX_BOLETOS_POR_ORDEN,
             'estatus'     => 'required|in:borrador,activo,finalizado'
         ]);
 
@@ -154,6 +160,9 @@ class EventoController extends Controller
         }
 
         unset($validated['imagen']);
+        if (array_key_exists('max_boletos_por_orden', $validated) && $validated['max_boletos_por_orden'] === null) {
+            unset($validated['max_boletos_por_orden']); // la columna no admite NULL: omitirlo conserva el valor actual
+        }
 
         try {
             if ($evento->layout_id && (int) $validated['teatro_id'] !== (int) $evento->teatro_id) {

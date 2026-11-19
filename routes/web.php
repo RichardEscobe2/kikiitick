@@ -30,6 +30,9 @@ Route::prefix('api')->group(function () {
     Route::get('/documentos-solicitud/{documento}/descargar', [\App\Http\Controllers\SolicitudDocumentoController::class, 'descargar'])
         ->middleware(['signed', 'throttle:60,1'])->name('solicitud-documentos.descargar');
 
+    // 🗂️ Catálogos estáticos (categorías, fiscales, límites)
+    Route::get('/catalogos', [\App\Http\Controllers\CatalogoController::class, 'index'])->middleware('throttle:60,1');
+
     // 🔒 PROTECCIÓN ALTA — login/registro directo del cliente (límite ajustable por
     // entorno vía el rate limiter nombrado 'auth-throttle' en AppServiceProvider)
     Route::middleware('throttle:auth-throttle')->group(function () {
@@ -125,6 +128,8 @@ Route::prefix('api')->group(function () {
         // correo, contraseña ni rol). Cualquier rol autenticado puede editar
         // SU PROPIO perfil.
         Route::patch('/user/perfil', [UserController::class, 'actualizarPerfil']);
+        Route::get('/perfil/datos-fiscales', [\App\Http\Controllers\DatosFiscalesController::class, 'show']);
+        Route::put('/perfil/datos-fiscales', [\App\Http\Controllers\DatosFiscalesController::class, 'update']);
 
         // 🆕 Auto-servicio: un 'cliente' ya autenticado pide convertirse en
         // organizador (a diferencia de /registro-organizador, que es para
@@ -178,6 +183,7 @@ Route::prefix('api')->group(function () {
         Route::get('/organizador/layouts/{id}', [LayoutRecintoController::class, 'show']);
         Route::put('/organizador/layouts/{id}', [LayoutRecintoController::class, 'update']);
         Route::post('/organizador/layouts/{id}/publicar', [LayoutRecintoController::class, 'publicar']);
+        Route::post('/organizador/layouts/{id}/clonar', [LayoutRecintoController::class, 'clonar']);
         Route::delete('/organizador/teatros/{id}', [TeatroController::class, 'destroy']);
 
 
@@ -190,6 +196,7 @@ Route::prefix('api')->group(function () {
 
         // 💲 Configuración comercial del evento: zonas, tarifas, asignación sobre el plano y publicación.
         Route::get('/organizador/eventos/{id}/configuracion', [EventoComercialController::class, 'configuracion']);
+        Route::get('/organizador/eventos/{id}/checklist', [EventoComercialController::class, 'checklist']);
         Route::post('/organizador/eventos/{id}/zonas', [EventoComercialController::class, 'crearZona']);
         Route::put('/organizador/eventos/{id}/zonas/asignacion', [EventoComercialController::class, 'asignar']);
         Route::put('/organizador/zonas-evento/{id}', [EventoComercialController::class, 'actualizarZona']);
