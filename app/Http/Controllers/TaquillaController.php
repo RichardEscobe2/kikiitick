@@ -25,15 +25,6 @@ class TaquillaController extends Controller
     private const MSG_NOMBRE_CAJA = 'El nombre de la caja solo puede contener letras, números y espacios.';
 
     /**
-     * Un admin siempre tiene acceso a todo; un organizador solo a sus propios
-     * recursos — mismo patrón de ownership que TeatroController::esPropietarioOAdmin().
-     */
-    private function esPropietarioOAdmin($user, int $ownerId): bool
-    {
-        return $user->rol === 'admin' || $user->id === $ownerId;
-    }
-
-    /**
      * 🛡️ Normaliza (trim + strip_tags) un campo de texto ANTES de que corran las
      * reglas de validación — así 'required' rechaza correctamente un valor que solo
      * contenía espacios/HTML, y las reglas regex de abajo nunca evalúan marcado sin
@@ -87,11 +78,7 @@ class TaquillaController extends Controller
         // 🛡️ BOLA: el recinto elegido debe pertenecer al organizador que hace la
         // petición (o ser admin) — sin esto, cualquier organizador podría crear
         // taquillas dentro del teatro de otro organizador con solo adivinar su id.
-        if (!$this->esPropietarioOAdmin($user, $teatro->usuario_id)) {
-            return response()->json([
-                'message' => 'No tienes permiso para crear una taquilla en este recinto.'
-            ], 403);
-        }
+        $this->authorize('gestionarContenido', $teatro);
 
         $taquilla = Taquilla::create([
             'teatro_id' => $teatro->id,
@@ -119,9 +106,7 @@ class TaquillaController extends Controller
             return response()->json(['message' => 'Taquilla no encontrada.'], 404);
         }
 
-        if (!$this->esPropietarioOAdmin($user, $taquilla->teatro->usuario_id)) {
-            return response()->json(['message' => 'No tienes permiso para modificar esta taquilla.'], 403);
-        }
+        $this->authorize('update', $taquilla);
 
         $this->normalizarCampoTexto($request, 'nombre');
 
@@ -185,7 +170,7 @@ class TaquillaController extends Controller
 
             // 🛡️ BOLA: mismo chequeo que en store() — no se puede asignar un cajero a
             // una taquilla que vive en el recinto de otro organizador.
-            if (!$this->esPropietarioOAdmin($user, $taquilla->teatro->usuario_id)) {
+            if ($user->cannot('update', $taquilla)) {
                 return response()->json([
                     'message' => 'No puedes asignar una taquilla que no pertenece a uno de tus recintos.'
                 ], 403);
@@ -245,9 +230,7 @@ class TaquillaController extends Controller
         }
 
         // 🛡️ BOLA: solo el organizador dueño de este cajero (o un admin) puede editarlo.
-        if (!$this->esPropietarioOAdmin($user, $cajero->organizador_padre_id)) {
-            return response()->json(['message' => 'No tienes permiso para modificar este cajero.'], 403);
-        }
+        $this->authorize('gestionarCajero', [Taquilla::class, $cajero]);
 
         $this->normalizarCampoTexto($request, 'nombre');
 
@@ -264,7 +247,7 @@ class TaquillaController extends Controller
 
             // 🛡️ BOLA: mismo chequeo que en storeCajero() — no reasignar a una taquilla
             // que vive en el recinto de otro organizador.
-            if (!$this->esPropietarioOAdmin($user, $taquilla->teatro->usuario_id)) {
+            if ($user->cannot('update', $taquilla)) {
                 return response()->json([
                     'message' => 'No puedes asignar una taquilla que no pertenece a uno de tus recintos.'
                 ], 403);
@@ -293,9 +276,7 @@ class TaquillaController extends Controller
             return response()->json(['message' => 'Cajero no encontrado.'], 404);
         }
 
-        if (!$this->esPropietarioOAdmin($user, $cajero->organizador_padre_id)) {
-            return response()->json(['message' => 'No tienes permiso para deshabilitar este cajero.'], 403);
-        }
+        $this->authorize('gestionarCajero', [Taquilla::class, $cajero]);
 
         $cajero->delete();
 
@@ -321,9 +302,7 @@ class TaquillaController extends Controller
             return response()->json(['message' => 'Cajero no encontrado.'], 404);
         }
 
-        if (!$this->esPropietarioOAdmin($user, $cajero->organizador_padre_id)) {
-            return response()->json(['message' => 'No tienes permiso para restablecer la contraseña de este cajero.'], 403);
-        }
+        $this->authorize('gestionarCajero', [Taquilla::class, $cajero]);
 
         $passwordNueva = Str::password(12, symbols: false);
 

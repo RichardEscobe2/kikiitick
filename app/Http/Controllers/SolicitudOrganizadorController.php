@@ -88,7 +88,10 @@ class SolicitudOrganizadorController extends Controller
 
     private function propia(Request $request, $id): ?SolicitudOrganizador
     {
-        return SolicitudOrganizador::where('usuario_id', $request->user()->id)->find($id);
+        $s = SolicitudOrganizador::find($id);
+
+        // Una solicitud ajena se comporta como inexistente (404).
+        return $s && $request->user()->can('view', $s) && $s->usuario_id === $request->user()->id ? $s : null;
     }
 
     private function ocultar(SolicitudOrganizador $s, bool $conPlano): SolicitudOrganizador

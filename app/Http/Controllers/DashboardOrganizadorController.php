@@ -25,12 +25,9 @@ class DashboardOrganizadorController extends Controller
 {
     private function eventoAutorizado($user, $id): ?Evento
     {
-        $q = Evento::query();
-        if ($user->rol !== 'admin') {
-            $q->whereIn('teatro_id', Teatro::where('usuario_id', $user->id)->select('id'));
-        }
+        $evento = Evento::find($id);
 
-        return $q->find($id);
+        return $evento && $user->can('view', $evento) ? $evento : null;
     }
 
     /**

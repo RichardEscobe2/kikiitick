@@ -97,6 +97,17 @@ class User extends Authenticatable
         return $this->hasMany(SolicitudOrganizador::class, 'usuario_id')->orderByDesc('id');
     }
 
+    public function esAdmin(): bool
+    {
+        return $this->rol === \App\Enums\Rol::Admin->value;
+    }
+
+    /** Organizador con la solicitud ya aprobada (un organizador pendiente o rechazado no gestiona nada). */
+    public function esOrganizadorAprobado(): bool
+    {
+        return $this->rol === \App\Enums\Rol::Organizador->value && $this->estatus_organizador === 'aprobado';
+    }
+
     /** Suscripciones anuales del organizador (la más reciente primero). */
     public function suscripciones()
     {

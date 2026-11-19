@@ -128,13 +128,9 @@ class EventoComercialController extends Controller
 
     private function evento(Request $request, $id): ?Evento
     {
-        $user = $request->user();
-        $q = Evento::query();
-        if ($user->rol !== 'admin') {
-            $q->whereIn('teatro_id', Teatro::where('usuario_id', $user->id)->select('id'));
-        }
+        $evento = Evento::find($id);
 
-        return $q->find($id);
+        return $evento && $request->user()->can('view', $evento) ? $evento : null;
     }
 
     private function zonaAutorizada(Request $request, $zonaId): ?ZonaEvento

@@ -48,10 +48,16 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // 🛡️ Alias para los middlewares de verificación de rol (RN-02)
         $middleware->alias([
-            'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
-            'organizador' => \App\Http\Middleware\EnsureUserIsOrganizador::class,
+            'rol' => \App\Http\Middleware\EnsureRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // 🛡️ Las Policies lanzan AuthorizationException: se responde 403 en español (con el motivo de la Policy si lo trae).
+        $exceptions->render(function (\Illuminate\Auth\Access\AuthorizationException $e, Request $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                $mensaje = $e->getMessage() === 'This action is unauthorized.' ? 'No tienes permiso para realizar esta acción.' : $e->getMessage();
+
+                return response()->json(['message' => $mensaje], 403);
+            }
+        });
     })->create();

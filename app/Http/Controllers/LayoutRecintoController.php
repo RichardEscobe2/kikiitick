@@ -191,8 +191,7 @@ class LayoutRecintoController extends Controller
         if (! $teatro) {
             return [null, response()->json(['message' => 'Recinto no encontrado.'], 404)];
         }
-        $user = $request->user();
-        if ($user->rol !== 'admin' && $user->id !== $teatro->usuario_id) {
+        if ($request->user()->cannot('gestionarContenido', $teatro)) {
             return [null, response()->json(['message' => 'No tienes permiso sobre este recinto.'], 403)];
         }
 

@@ -55,25 +55,15 @@ class EventoController extends Controller
      */
     private function buscarEventoAutorizado($usuario, $id)
     {
-        $query = Evento::query();
+        $evento = Evento::find($id);
 
-        if ($usuario->rol !== 'admin') {
-            $query->whereIn('teatro_id', Teatro::where('usuario_id', $usuario->id)->select('id'));
-        }
-
-        return $query->find($id);
+        // Un evento ajeno se comporta como inexistente (404), no como "prohibido": no revela que existe.
+        return $evento && $usuario->can('view', $evento) ? $evento : null;
     }
 
     public function store(Request $request)
     {
         $usuario = $request->user();
-
-        // 🛡️ RN-02: bloquear publicación de eventos a organizadores no aprobados
-        if ($usuario->rol !== 'admin' && $usuario->estatus_organizador !== 'aprobado') {
-            return response()->json([
-                'message' => 'Tu cuenta de organizador no ha sido aprobada por un administrador.'
-            ], 403);
-        }
 
         $validated = $request->validate([
             'teatro_id'             => 'required|exists:teatros,id',
@@ -91,17 +81,9 @@ class EventoController extends Controller
             'imagen.max'       => 'La imagen no puede pesar más de 4MB.'
         ]);
 
-        $teatroQuery = Teatro::where('id', $validated['teatro_id']);
-
-        if ($usuario->rol !== 'admin') {
-            $teatroQuery->where('usuario_id', $usuario->id);
-        }
-
-        $teatro = $teatroQuery->first();
-
-        if (!$teatro) {
-            return response()->json(['message' => 'No tienes permisos para crear un evento en este recinto.'], 403);
-        }
+        // 🛡️ RN-02 / RN-17: solo el dueño aprobado del recinto (o un admin) crea eventos en él (TeatroPolicy).
+        $teatro = Teatro::findOrFail($validated['teatro_id']);
+        $this->authorize('gestionarContenido', $teatro);
 
         // 💰 La comisión por boleto es la pactada en la suscripción del dueño del recinto, congelada en el evento
         // (snapshot). Nadie la teclea: un organizador no puede fijar su propia comisión.

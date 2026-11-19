@@ -80,7 +80,7 @@ Route::prefix('api')->group(function () {
     });
 
     // 🛡️ RUTAS ADMINISTRATIVAS (RN-02: requieren sesión Sanctum + rol 'admin')
-    Route::middleware(['auth:sanctum', 'admin', 'throttle:60,1'])->prefix('admin')->group(function () {
+    Route::middleware(['auth:sanctum', 'rol:admin', 'throttle:60,1'])->prefix('admin')->group(function () {
         // Rutas de Administración
         Route::get('/usuarios', [AdminController::class, 'index']);
         Route::put('/usuarios/{id}/rol', [AdminController::class, 'cambiarRol']);
@@ -153,7 +153,7 @@ Route::prefix('api')->group(function () {
     });
 
     // 🏛️ RUTAS DE ORGANIZADOR (RN-02: requieren sesión Sanctum + rol 'organizador' aprobado, o admin)
-    Route::middleware(['auth:sanctum', 'organizador'])->group(function () {
+    Route::middleware(['auth:sanctum', 'rol:organizador,admin'])->group(function () {
         Route::get('/suscripcion', [\App\Http\Controllers\SuscripcionController::class, 'show']);
         Route::get('/organizador/teatros', [TeatroController::class, 'index']);
         Route::post('/organizador/teatros', [TeatroController::class, 'store']);
@@ -189,7 +189,7 @@ Route::prefix('api')->group(function () {
 
 
         // 🏧 Gestión de taquillas y cajeros (Módulo 5, Fase 2) — mismo middleware
-        // ['auth:sanctum', 'organizador'] de arriba (organizador aprobado o admin);
+        // ['auth:sanctum', 'rol:organizador,admin'] de arriba (organizador aprobado o admin);
         // el ownership por recinto/organizador_padre_id se verifica dentro del
         // controlador (TaquillaController), igual que en TeatroController.
         Route::get('/organizador/taquillas', [TaquillaController::class, 'index']);

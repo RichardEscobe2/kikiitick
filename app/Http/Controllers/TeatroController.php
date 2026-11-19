@@ -18,22 +18,6 @@ use InvalidArgumentException;
  */
 class TeatroController extends Controller
 {
-    private function verificarEstatusOrganizador($user)
-    {
-        if ($user->rol !== 'admin' && $user->estatus_organizador !== 'aprobado') {
-            return response()->json([
-                'message' => 'Tu cuenta de organizador no ha sido aprobada por un administrador.'
-            ], 403);
-        }
-        return null;
-    }
-
-    /** Un admin siempre tiene acceso; cualquier otro usuario debe ser el propietario del recurso. */
-    private function esPropietarioOAdmin($user, int $ownerId): bool
-    {
-        return $user->rol === 'admin' || $user->id === $ownerId;
-    }
-
     public function index(Request $request)
     {
         $user = $request->user();
@@ -77,12 +61,8 @@ class TeatroController extends Controller
         $user = $request->user();
 
         // Modelo SaaS: un organizador NO crea recintos por su cuenta; los recibe al aprobarse una solicitud
-        // (alta o ampliación). Solo un admin puede dar de alta un recinto directamente.
-        if ($user->rol !== 'admin') {
-            return response()->json([
-                'message' => 'Los organizadores no pueden crear recintos directamente. Envía una solicitud de ampliación de recintos.'
-            ], 403);
-        }
+        // (alta o ampliación). Solo un admin puede dar de alta un recinto directamente (TeatroPolicy::create).
+        $this->authorize('create', Teatro::class);
 
         $validated = $request->validate([
             'nombre'             => ['required', 'string', 'max:255', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/'],
@@ -136,18 +116,13 @@ class TeatroController extends Controller
     /** Datos generales del recinto. El plano (estructura física) se edita en sus layouts. */
     public function update(Request $request, $id)
     {
-        $user = $request->user();
-        if ($error = $this->verificarEstatusOrganizador($user)) return $error;
-
         $teatro = Teatro::find($id);
 
         if (!$teatro) {
             return response()->json(['message' => 'Recinto no encontrado.'], 404);
         }
 
-        if (!$this->esPropietarioOAdmin($user, $teatro->usuario_id)) {
-            return response()->json(['message' => 'No tienes permiso para editar este recinto.'], 403);
-        }
+        $this->authorize('update', $teatro);
 
         $validated = $request->validate([
             'nombre'          => ['required', 'string', 'max:255', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/'],
@@ -191,9 +166,7 @@ class TeatroController extends Controller
             return response()->json(['message' => 'Recinto no encontrado.'], 404);
         }
 
-        if (!$this->esPropietarioOAdmin($user, $teatro->usuario_id)) {
-            return response()->json(['message' => 'No tienes permiso para eliminar este recinto.'], 403);
-        }
+        $this->authorize('delete', $teatro);
 
         if (Evento::where('teatro_id', $id)->exists()) {
             return response()->json([
