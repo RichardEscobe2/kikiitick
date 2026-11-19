@@ -49,3 +49,25 @@ jobs:
 
       - name: Execute automated tests
         run: php artisan test
+
+  frontend:
+    name: Frontend (Vitest y build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Run Vitest
+        run: npm run test -- --run
+
+      - name: Build assets
+        run: npm run build
