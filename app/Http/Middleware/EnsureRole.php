@@ -37,6 +37,7 @@ class EnsureRole
 
         return match (true) {
             $valores === ['admin'] => 'Acceso denegado. Se requiere rol de administrador.',
+            in_array('vendedor', $valores, true) => 'Acceso denegado. Se requiere una cuenta de taquilla, organizador o administrador.',
             in_array('organizador', $valores, true) => 'Acceso denegado. Se requiere una cuenta de organizador aprobada.',
             default => 'Acceso denegado. No tienes permiso para esta acción.',
         };

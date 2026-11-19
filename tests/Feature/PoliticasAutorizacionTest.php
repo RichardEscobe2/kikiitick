@@ -10,6 +10,7 @@ use App\Models\Teatro;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\Concerns\CreaSolicitudesSaaS;
 use Tests\TestCase;
@@ -53,6 +54,19 @@ class PoliticasAutorizacionTest extends TestCase
         foreach (['pendiente', 'rechazado', 'ninguno'] as $estatus) {
             $this->actingAs(User::factory()->organizador()->estatusOrganizador($estatus)->create())
                 ->getJson('/api/suscripcion')->assertForbidden()->assertJsonPath('message', fn ($m) => str_contains($m, 'organizador aprobada'));
+        }
+    }
+
+    public function test_las_rutas_del_pos_declaran_el_middleware_de_rol_y_responden_403_a_otros_roles(): void
+    {
+        foreach (['api/pos/contexto' => 'GET', 'api/boletos/comprar-pos' => 'POST'] as $uri => $metodo) {
+            $ruta = collect(Route::getRoutes()->getRoutes())->first(fn ($r) => $r->uri() === $uri && in_array($metodo, $r->methods(), true));
+            $this->assertContains('rol:vendedor,organizador,admin', $ruta->gatherMiddleware(), $uri);
+        }
+
+        foreach ([User::factory()->create(), User::factory()->acceso()->create()] as $u) {
+            $this->actingAs($u)->getJson('/api/pos/contexto')->assertForbidden()->assertJsonPath('message', fn ($m) => str_contains($m, 'taquilla'));
+            $this->actingAs($u)->postJson('/api/boletos/comprar-pos', [])->assertForbidden();
         }
     }
 

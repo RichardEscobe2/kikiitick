@@ -12,7 +12,8 @@ use App\Http\Controllers\DatosFiscalesController;
 use App\Http\Controllers\EventoComercialController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\LayoutRecintoController;
-use App\Http\Controllers\PosController; // <--- Controlador de Eventos
+use App\Http\Controllers\PersonalAccesoController; // <--- Controlador de Eventos
+use App\Http\Controllers\PosController;
 use App\Http\Controllers\SolicitudDocumentoController;
 use App\Http\Controllers\SolicitudOrganizadorController;
 use App\Http\Controllers\SuscripcionController;
@@ -158,8 +159,8 @@ Route::prefix('api')->group(function () {
         // 🏧 RF-10/RN-09: venta directa en taquilla. Autorización por rol (vendedor,
         // organizador, admin) se valida DENTRO del controlador, no vía route middleware,
         // porque ningún middleware de rol existente cubre esta combinación de 3 roles.
-        Route::post('/boletos/comprar-pos', [CompraController::class, 'comprarPos']);
-        Route::get('/pos/contexto', [PosController::class, 'contexto']);
+        Route::post('/boletos/comprar-pos', [CompraController::class, 'comprarPos'])->middleware('rol:vendedor,organizador,admin');
+        Route::get('/pos/contexto', [PosController::class, 'contexto'])->middleware('rol:vendedor,organizador,admin');
 
         // 🧾 Detalle de orden para ConfirmacionCompra.vue / FichaOxxo.vue (autorización
         // por propiedad dentro del controlador)
@@ -224,6 +225,12 @@ Route::prefix('api')->group(function () {
         Route::put('/organizador/cajeros/{id}', [TaquillaController::class, 'updateCajero']);
         Route::delete('/organizador/cajeros/{id}', [TaquillaController::class, 'destroyCajero']);
         Route::put('/organizador/cajeros/{id}/contrasena', [TaquillaController::class, 'resetPasswordCajero']);
+
+        // 🚪 Personal de puerta (rol `acceso`) del organizador.
+        Route::get('/organizador/personal-acceso', [PersonalAccesoController::class, 'index']);
+        Route::post('/organizador/personal-acceso', [PersonalAccesoController::class, 'store']);
+        Route::put('/organizador/personal-acceso/{id}', [PersonalAccesoController::class, 'update']);
+        Route::put('/organizador/personal-acceso/{id}/contrasena', [PersonalAccesoController::class, 'resetPassword']);
     });
 });
 
