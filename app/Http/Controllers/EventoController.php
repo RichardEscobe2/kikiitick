@@ -38,7 +38,7 @@ class EventoController extends Controller
         $ids = $eventos->pluck('id');
         $zonas = ZonaEvento::whereIn('evento_id', $ids)->selectRaw('evento_id, COUNT(*) total')->groupBy('evento_id')->pluck('total', 'evento_id');
         $butacas = AsientoEvento::whereIn('evento_id', $ids)
-            ->selectRaw('evento_id, COUNT(*) total, SUM(CASE WHEN zona_evento_id IS NULL THEN 1 ELSE 0 END) sin_zona')
+            ->selectRaw('evento_id, COUNT(*) total, SUM(CASE WHEN zona_evento_id IS NULL THEN 1 ELSE 0 END) sin_zona, SUM(CASE WHEN estado IN (\'reservado\', \'vendido\') THEN 1 ELSE 0 END) comprometidas')
             ->groupBy('evento_id')->get()->keyBy('evento_id');
         $layouts = LayoutRecinto::whereIn('id', $eventos->pluck('layout_id')->filter())->pluck('version', 'id');
 
@@ -47,6 +47,8 @@ class EventoController extends Controller
                 'zonas' => (int) ($zonas[$e->id] ?? 0),
                 'butacas' => (int) ($butacas[$e->id]->total ?? 0),
                 'butacas_sin_zona' => (int) ($butacas[$e->id]->sin_zona ?? 0),
+                // RN-14: con butacas reservadas o vendidas el evento no se puede eliminar.
+                'butacas_comprometidas' => (int) ($butacas[$e->id]->comprometidas ?? 0),
                 'layout_version' => $e->layout_id ? ($layouts[$e->layout_id] ?? null) : null,
             ]);
         });

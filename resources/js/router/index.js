@@ -17,7 +17,6 @@ import { homeParaRol } from '../config/navConfig';
  * Las pantallas que aún no se migran (Fase 4) usan EnConstruccion dentro de su layout definitivo.
  */
 const Pendiente = () => import('../Views/EnConstruccion.vue');
-const Organizador = () => import('../Views/Organizador.vue');
 
 const SOLO_CLIENTES_Y_ORGANIZADORES = ['cliente', 'organizador'];
 const STAFF_ORGANIZADOR = ['organizador', 'admin'];
@@ -79,11 +78,18 @@ const routes = [
             { path: '/admin/auditoria', name: 'AdminAuditoria', component: () => import('../Views/admin/Auditoria.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Bitácora de auditoría' }] } },
             // — Organizador —
             { path: '/organizador', redirect: '/organizador/dashboard' },
-            { path: '/organizador/dashboard', name: 'DashboardOrganizador', component: () => import('../Views/DashboardOrganizador.vue'), meta: { claroForzado: true, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Dashboard' }] } },
-            { path: '/organizador/recintos', name: 'OrganizadorRecintos', component: Organizador, props: { tabInicial: 'recintos' }, meta: { claroForzado: true, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Mis recintos' }] } },
-            { path: '/organizador/eventos', name: 'OrganizadorEventos', component: Organizador, props: { tabInicial: 'eventos' }, meta: { claroForzado: true, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Eventos' }] } },
-            { path: '/organizador/taquillas', name: 'OrganizadorTaquillas', component: Organizador, props: { tabInicial: 'taquillas' }, meta: { claroForzado: true, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Taquillas' }] } },
-            { path: '/organizador/personal-acceso', name: 'OrganizadorPersonalAcceso', component: Pendiente, meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Personal de puerta' }] } },
+            { path: '/organizador/dashboard', name: 'DashboardOrganizador', component: () => import('../Views/organizador/Dashboard.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Dashboard' }] } },
+            { path: '/organizador/recintos', name: 'OrganizadorRecintos', component: () => import('../Views/organizador/Recintos.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Mis recintos' }] } },
+            { path: '/organizador/recintos/:id/plano', name: 'OrganizadorEditorPlano', component: () => import('../Views/organizador/EditorPlano.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Mis recintos', to: '/organizador/recintos' }, { label: 'Plano' }] } },
+            { path: '/organizador/eventos', name: 'OrganizadorEventos', component: () => import('../Views/organizador/Eventos.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Eventos' }] } },
+            { path: '/organizador/eventos/nuevo', name: 'EventoNuevo', component: () => import('../Views/organizador/EventoWizard/PasoDatos.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Nuevo evento' }] } },
+            { path: '/organizador/eventos/:id/editar', name: 'EventoEditar', component: () => import('../Views/organizador/EventoWizard/PasoDatos.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Editar evento' }] } },
+            { path: '/organizador/eventos/:id/zonas', name: 'EventoZonas', component: () => import('../Views/organizador/EventoWizard/PasoZonasTarifas.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Zonas y tarifas' }] } },
+            { path: '/organizador/eventos/:id/publicacion', name: 'EventoPublicacion', component: () => import('../Views/organizador/EventoWizard/PasoPublicacion.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Publicación' }] } },
+            { path: '/organizador/eventos/:id/publicado', name: 'EventoPublicado', component: () => import('../Views/organizador/EventoWizard/EventoPublicado.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Publicado' }] } },
+            { path: '/organizador/eventos/:id/ventas', name: 'OrganizadorVentasEvento', component: () => import('../Views/organizador/VentasEvento.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Ventas' }] } },
+            { path: '/organizador/taquillas', name: 'OrganizadorTaquillas', component: () => import('../Views/organizador/Taquillas.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Taquillas' }] } },
+            { path: '/organizador/personal-acceso', name: 'OrganizadorPersonalAcceso', component: () => import('../Views/organizador/PersonalAcceso.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Personal de puerta' }] } },
         ],
     },
     {

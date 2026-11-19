@@ -1,0 +1,128 @@
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { Banknote, Receipt, Ticket, TrendingDown } from 'lucide-vue-next';
+import BentoGrid from '../../Components/ui/BentoGrid.vue';
+import BentoKpiCard from '../../Components/ui/BentoKpiCard.vue';
+import DataTable from '../../Components/ui/DataTable.vue';
+import EmptyState from '../../Components/ui/EmptyState.vue';
+import MoneyText from '../../Components/ui/MoneyText.vue';
+import { useApi } from '../../composables/useApi';
+import { formatMxn } from '../../utils/format';
+
+const api = useApi();
+const f = reactive({ desde: '', hasta: '', teatro_id: '', evento_id: '' });
+const teatros = ref([]);
+const eventos = ref([]);
+const d = ref(null);
+const cargando = ref(true);
+const error = ref('');
+
+const COL_EVENTOS = [
+  { key: 'titulo', label: 'Evento' }, { key: 'vendidos', label: 'Vendidos', align: 'right' },
+  { key: 'capacidad_publicada', label: 'Capacidad', align: 'right' }, { key: 'tasa_ocupacion', label: 'Ocupación', align: 'right' },
+];
+const COL_RECINTOS = [
+  { key: 'nombre', label: 'Recinto' }, { key: 'eventos', label: 'Eventos', align: 'right' },
+  { key: 'vendidos', label: 'Vendidos', align: 'right' }, { key: 'tasa_ocupacion', label: 'Ocupación', align: 'right' },
+];
+const COL_VENDEDORES = [
+  { key: 'nombre', label: 'Cajero' }, { key: 'ventas', label: 'Ventas', align: 'right' },
+  { key: 'boletos', label: 'Boletos', align: 'right' }, { key: 'monto_vendido', label: 'Monto', align: 'right' },
+];
+const COL_ACCESO = [{ key: 'nombre', label: 'Personal de puerta' }, { key: 'validaciones', label: 'Validaciones', align: 'right' }];
+
+const fin = computed(() => d.value?.financieros);
+const sinActividad = computed(() => d.value && fin.value.ordenes === 0 && d.value.ocupacion.por_evento.length === 0);
+const pct = (v) => `${Number(v ?? 0).toFixed(1)} %`;
+
+const cargar = async () => {
+  cargando.value = true;
+  error.value = '';
+  try {
+    const params = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''));
+    d.value = await api.get('/api/organizador/dashboard', { params, silencioso: true });
+  } catch (e) {
+    error.value = e.message;
+    d.value = null;
+  } finally {
+    cargando.value = false;
+  }
+};
+watch(f, cargar);
+
+onMounted(async () => {
+  const [t, e] = await Promise.allSettled([api.get('/api/organizador/teatros', { silencioso: true }), api.get('/api/organizador/eventos', { silencioso: true })]);
+  teatros.value = t.status === 'fulfilled' ? t.value : [];
+  eventos.value = e.status === 'fulfilled' ? e.value : [];
+  cargar();
+});
+</script>
+
+<template>
+  <div class="space-y-6">
+    <header>
+      <h1 class="text-2xl font-black text-ink">Dashboard</h1>
+      <p class="text-sm text-ink-muted">Ventas, ocupación y rendimiento de tu operación.</p>
+    </header>
+
+    <form class="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" role="search" @submit.prevent>
+      <div><label for="d-des" class="mb-1 block text-xs font-semibold text-ink">Desde</label><input id="d-des" v-model="f.desde" type="date" class="field" /></div>
+      <div><label for="d-has" class="mb-1 block text-xs font-semibold text-ink">Hasta</label><input id="d-has" v-model="f.hasta" type="date" class="field" /></div>
+      <div><label for="d-rec" class="mb-1 block text-xs font-semibold text-ink">Recinto</label>
+        <select id="d-rec" v-model="f.teatro_id" class="field"><option value="">Todos</option><option v-for="t in teatros" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></div>
+      <div><label for="d-eve" class="mb-1 block text-xs font-semibold text-ink">Evento</label>
+        <select id="d-eve" v-model="f.evento_id" class="field"><option value="">Todos</option><option v-for="e in eventos" :key="e.id" :value="e.id">{{ e.titulo }}</option></select></div>
+    </form>
+
+    <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
+    <p v-if="cargando" role="status" class="py-10 text-center text-sm text-ink-muted">Calculando indicadores…</p>
+
+    <div v-else-if="sinActividad" class="card">
+      <EmptyState titulo="Aún no hay ventas en este periodo" descripcion="Cuando publiques un evento y se venda el primer boleto, aquí verás tus indicadores." :icono="Ticket">
+        <template #acciones><router-link :to="{ name: 'OrganizadorEventos' }" class="btn-primary px-4 py-2 text-sm">Ir a eventos</router-link></template>
+      </EmptyState>
+    </div>
+
+    <template v-else-if="d">
+      <BentoGrid>
+        <BentoKpiCard etiqueta="Ingresos brutos" :valor="formatMxn(fin.ingresos_brutos)" :icono="Banknote" tono="brand" />
+        <BentoKpiCard etiqueta="Ingreso neto" :valor="formatMxn(fin.ingreso_neto)" ayuda="Sin comisiones de la plataforma" :icono="Banknote" tono="ok" />
+        <BentoKpiCard etiqueta="Comisiones de la plataforma" :valor="formatMxn(fin.comisiones_plataforma)" :icono="Receipt" />
+        <BentoKpiCard etiqueta="Boletos vendidos" :valor="fin.boletos" :ayuda="`${fin.ordenes} órdenes`" :icono="Ticket" />
+        <BentoKpiCard etiqueta="Ticket promedio" :valor="formatMxn(fin.ticket_promedio)" />
+        <BentoKpiCard etiqueta="Ocupación global" :valor="pct(d.ocupacion.tasa_global)" :ayuda="`${d.ocupacion.vendidos} de ${d.ocupacion.capacidad_publicada} butacas`" />
+      </BentoGrid>
+
+      <section class="grid gap-4 sm:grid-cols-2" aria-labelledby="t-canales">
+        <h2 id="t-canales" class="sr-only">Ventas por canal</h2>
+        <article class="card p-5" data-testid="canal-online"><p class="text-sm font-bold text-ink">Ventas en línea</p><p class="text-xs text-ink-muted">{{ fin.canales.online.boletos }} boletos · {{ fin.canales.online.ordenes }} órdenes</p><p class="mt-1 text-xl font-black text-ink"><MoneyText :valor="fin.canales.online.total" /></p></article>
+        <article class="card p-5" data-testid="canal-taquilla"><p class="text-sm font-bold text-ink">Taquilla</p><p class="text-xs text-ink-muted">{{ fin.canales.taquilla.boletos }} boletos · {{ fin.canales.taquilla.ordenes }} órdenes · sin comisión</p><p class="mt-1 text-xl font-black text-ink"><MoneyText :valor="fin.canales.taquilla.total" /></p></article>
+      </section>
+
+      <section class="card space-y-3 p-5" aria-labelledby="t-perd" data-testid="perdidas">
+        <h2 id="t-perd" class="flex items-center gap-2 text-sm font-bold text-ink"><TrendingDown class="size-4" aria-hidden="true" /> Pérdidas y oportunidad</h2>
+        <dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div><dt class="text-xs text-ink-muted">Ventas canceladas</dt><dd class="font-semibold text-ink">{{ d.perdidas.ventas_canceladas.ordenes }} · <MoneyText :valor="d.perdidas.ventas_canceladas.monto" /></dd></div>
+          <div><dt class="text-xs text-ink-muted">Pagos fallidos</dt><dd class="font-semibold text-ink">{{ d.perdidas.ventas_fallidas.ordenes }} · <MoneyText :valor="d.perdidas.ventas_fallidas.monto" /></dd></div>
+          <div><dt class="text-xs text-ink-muted">Reservas expiradas</dt><dd class="font-semibold text-ink">{{ d.perdidas.reservas_expiradas.total }}</dd></div>
+          <div><dt class="text-xs text-ink-muted">Aforo no vendido</dt><dd class="font-semibold text-ink">{{ d.perdidas.aforo_no_vendido.boletos }} boletos · <MoneyText :valor="d.perdidas.aforo_no_vendido.monto_potencial" /></dd></div>
+        </dl>
+        <p class="text-sm text-ink-muted">Costo de oportunidad total: <MoneyText :valor="d.perdidas.costo_oportunidad_total" class="font-bold text-ink" /></p>
+      </section>
+
+      <DataTable titulo="Ocupación por evento" :columnas="COL_EVENTOS" :filas="d.ocupacion.por_evento" clave-fila="evento_id" vacio-titulo="Sin eventos en el periodo">
+        <template #celda-tasa_ocupacion="{ valor }">{{ pct(valor) }}</template>
+      </DataTable>
+      <DataTable titulo="Ocupación por recinto" :columnas="COL_RECINTOS" :filas="d.ocupacion.por_recinto" clave-fila="teatro_id" vacio-titulo="Sin recintos">
+        <template #celda-tasa_ocupacion="{ valor }">{{ pct(valor) }}</template>
+      </DataTable>
+
+      <section class="grid gap-4 lg:grid-cols-2" aria-label="Personal">
+        <DataTable titulo="Ventas por cajero" :columnas="COL_VENDEDORES" :filas="d.personal.vendedores" clave-fila="vendedor_id" vacio-titulo="Sin cajeros registrados">
+          <template #celda-monto_vendido="{ valor }"><MoneyText :valor="valor" /></template>
+        </DataTable>
+        <DataTable titulo="Validaciones del personal de puerta" :columnas="COL_ACCESO" :filas="d.personal.acceso" clave-fila="usuario_id" vacio-titulo="Sin personal de puerta registrado" />
+      </section>
+    </template>
+  </div>
+</template>

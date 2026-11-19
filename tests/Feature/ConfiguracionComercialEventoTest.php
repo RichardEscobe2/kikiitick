@@ -93,6 +93,17 @@ class ConfiguracionComercialEventoTest extends TestCase
         $this->assertSame(0, ZonaEvento::where('evento_id', $this->evento->id)->count());          // nada de zonas amarradas al recinto
     }
 
+    public function test_el_listado_informa_las_butacas_comprometidas_para_el_bloqueo_rn14(): void
+    {
+        $this->actingAs($this->org)->getJson('/api/organizador/eventos')->assertOk()
+            ->assertJsonPath('0.resumen.butacas_comprometidas', 0);
+
+        AsientoEvento::where('evento_id', $this->evento->id)->limit(2)->update(['estado' => 'vendido']);
+
+        $this->actingAs($this->org)->getJson('/api/organizador/eventos')->assertOk()
+            ->assertJsonPath('0.resumen.butacas_comprometidas', 2);
+    }
+
     public function test_no_se_puede_cambiar_el_recinto_de_un_evento_ya_fijado(): void
     {
         $otro = $this->recintoDe($this->org, 'Otro Foro', 2, 3)->id;
