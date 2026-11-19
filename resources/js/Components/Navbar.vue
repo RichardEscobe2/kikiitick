@@ -76,7 +76,7 @@
               </router-link>
               <router-link
                 v-if="userRole === 'admin'"
-                to="/admin/usuarios"
+                to="/admin/solicitudes"
                 @click="menuAbierto = false"
                 class="block px-4 py-2 text-sm hover:bg-indigo-50 hover:text-indigo-600 transition font-medium text-indigo-600"
               >
@@ -84,7 +84,7 @@
               </router-link>
               <router-link
                 v-if="userRole === 'organizador'"
-                to="/organizador"
+                to="/organizador/recintos"
                 @click="menuAbierto = false"
                 class="block px-4 py-2 text-sm hover:bg-indigo-50 hover:text-indigo-600 transition font-medium text-indigo-600"
               >
@@ -99,7 +99,7 @@
                 📊 Dashboard de ventas
               </router-link>
               <router-link
-                v-if="['vendedor', 'organizador', 'admin'].includes(userRole)"
+                v-if="['acceso', 'organizador', 'admin'].includes(userRole)"
                 to="/puerta"
                 @click="menuAbierto = false"
                 class="block px-4 py-2 text-sm hover:bg-indigo-50 hover:text-indigo-600 transition font-medium text-indigo-600"
@@ -225,11 +225,12 @@ const enlacesRol = computed(() => {
   const l = [];
   if (!isAuthenticated.value) return l;
   if (r === 'cliente' || r === 'organizador' || r === 'admin') l.push({ to: '/mis-boletos', t: 'Mis boletos' });
-  if (r === 'organizador') l.push({ to: '/organizador', t: 'Panel organizador' });
+  if (r === 'organizador') l.push({ to: '/organizador/recintos', t: 'Panel organizador' });
   if (r === 'organizador' || r === 'admin') l.push({ to: '/organizador/dashboard', t: 'Ventas' });
-  if (r === 'organizador' || r === 'admin') l.push({ to: '/pos', t: 'Taquilla POS' });
-  if (r === 'vendedor' || r === 'organizador' || r === 'admin') l.push({ to: '/puerta', t: 'Control de acceso' });
-  if (r === 'admin') l.push({ to: '/admin/usuarios', t: 'Administración' });
+  if (r === 'vendedor' || r === 'organizador' || r === 'admin') l.push({ to: '/pos', t: 'Taquilla POS' });
+  // R-02: la puerta la atiende el personal de acceso; el cajero (vendedor) solo vende.
+  if (r === 'acceso' || r === 'organizador' || r === 'admin') l.push({ to: '/puerta', t: 'Control de acceso' });
+  if (r === 'admin') l.push({ to: '/admin/solicitudes', t: 'Administración' });
   return l;
 });
 const menuMovilAbierto = ref(false);

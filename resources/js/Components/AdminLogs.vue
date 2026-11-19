@@ -126,8 +126,12 @@ const cargarLogs = async () => {
   cargando.value = true;
   error.value = '';
   try {
-    const res = await axios.get('/api/admin/logs/auditoria');
-    entradas.value = res.data;
+    // Endpoint estructurado (GET /api/admin/auditoria); se adapta al formato que ya pinta este visor hasta migrarlo (Fase 4).
+    const res = await axios.get('/api/admin/auditoria', { params: { per_page: 100 } });
+    entradas.value = res.data.data.map((e) => ({
+      timestamp: e.ocurrido_en, category: e.categoria, event_name: e.accion, mensaje: e.accion,
+      usuario_id: e.usuario?.id ?? null, correo: e.usuario?.correo ?? null, ip: e.ip,
+    }));
   } catch (err) {
     error.value = err.response?.data?.message || 'No se pudo cargar la bitácora de auditoría.';
   } finally {

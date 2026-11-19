@@ -67,10 +67,12 @@
 
 <script setup>
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { homeParaRol } from '../config/navConfig';
 import { useAuth, axios } from '../composables/useAuth';
 
 const router = useRouter();
+const route = useRoute();
 const { fetchUser } = useAuth();
 const cargando = ref(false);
 const errorMsg = ref('');
@@ -95,16 +97,10 @@ const handleLogin = async () => {
       await fetchUser();
     }
 
-    const rol = data.user?.rol;
-    if (rol === 'admin') {
-      router.push({ name: 'AdminUsuarios' });
-    } else if (rol === 'organizador') {
-      router.push({ name: 'Organizador' });
-    } else if (rol === 'vendedor') {
-      router.push({ name: 'POSTaquilla' });
-    } else {
-      router.push({ name: 'Home' });
-    }
+    // Si el router lo mandó a iniciar sesión, regresa a donde iba (solo rutas internas); si no, a su herramienta.
+    const destino = route.query.redirect;
+    const esInterna = typeof destino === 'string' && destino.startsWith('/') && !destino.startsWith('//');
+    router.push(esInterna ? destino : homeParaRol(data.user?.rol));
   } catch (e) {
     const data = e.response?.data;
     // El backend siempre responde con la clave 'message' (nunca 'error') — con

@@ -640,8 +640,9 @@ const limpiarFiltros = () => {
 const cargarUsuarios = async () => {
   cargando.value = true;
   try {
-    const res = await axios.get('/api/admin/usuarios');
-    usuarios.value = res.data;
+    // El backend ahora pagina ({ data, meta }); mientras esta vista no se migra (Fase 4) se piden 100 por página.
+    const res = await axios.get('/api/admin/usuarios', { params: { per_page: 100 } });
+    usuarios.value = Array.isArray(res.data) ? res.data : res.data.data;
   } catch (err) {
     errorGeneral.value = 'Error al cargar los usuarios.';
   } finally {

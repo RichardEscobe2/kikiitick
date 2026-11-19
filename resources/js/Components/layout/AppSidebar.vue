@@ -26,7 +26,7 @@ const esActivo = (to) => esExacto(to) || route.path.startsWith(`${to}/`);
     :inert="movil && !abierto ? true : undefined"
     class="flex w-64 shrink-0 flex-col border-r border-line/60 bg-surface"
     :class="movil
-      ? ['fixed inset-y-0 left-0 z-50 transition-transform duration-200 lg:static lg:translate-x-0', abierto ? 'translate-x-0' : '-translate-x-full']
+      ? ['fixed inset-y-0 left-0 z-50 transition-transform duration-200 lg:hidden', abierto ? 'translate-x-0' : '-translate-x-full']
       : 'sticky top-0 hidden h-screen lg:flex'"
     @keydown.esc="emit('cerrar')"
   >

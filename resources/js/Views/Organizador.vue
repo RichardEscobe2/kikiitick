@@ -34,7 +34,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import { axios } from '../composables/useAuth';
 import GestionTaquillas from './GestionTaquillas.vue';
 import TabRecintos from '../Components/organizador/TabRecintos.vue';
@@ -48,7 +48,10 @@ const tabs = [
   { id: 'taquillas', etiqueta: '🏧 Taquillas y Cajeros' },
 ];
 
-const tabActual = ref('recintos');
+// La ruta (/organizador/recintos | eventos | taquillas) decide la pestaña inicial y la sincroniza al navegar.
+const props = defineProps({ tabInicial: { type: String, default: 'recintos' } });
+const tabActual = ref(props.tabInicial);
+watch(() => props.tabInicial, (t) => { tabActual.value = t; });
 const recintos = ref([]);
 const cargando = ref(true);
 const mensajeExito = ref('');
