@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditoriaService;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,12 +27,17 @@ class AdminController extends Controller
     {
         $request->validate([
             // 'vendedor' (Módulo 5, RF-10/RN-09): personal autorizado para vender en taquilla
-            'rol' => 'required|in:cliente,organizador,admin,vendedor'
+            'rol' => ['required', \Illuminate\Validation\Rule::in(\App\Enums\Rol::values())]
         ]);
 
         $usuario = User::findOrFail($id);
+        $rolAnterior = $usuario->rol;
         $usuario->rol = $request->rol;
         $usuario->save();
+
+        app(AuditoriaService::class)->registrar('AUDITORIA_USUARIO', 'Rol de usuario modificado', [
+            'target_user' => $usuario->id, 'rol_anterior' => $rolAnterior, 'rol_nuevo' => $usuario->rol,
+        ], 'INFO', $request->user(), 'usuario', $usuario->id);
 
         return response()->json([
             'mensaje' => 'Rol actualizado correctamente',
@@ -52,11 +58,11 @@ class AdminController extends Controller
         // auto-eliminación primero para dar un mensaje más específico que el
         // genérico de "cuenta de admin protegida".
         if ($solicitante->id === $usuario->id) {
-            Log::channel('auditoria')->warning('AUDITORIA_SEGURIDAD: Intento no autorizado de eliminación de cuenta admin', [
+            app(AuditoriaService::class)->registrar('AUDITORIA_SEGURIDAD', 'Intento no autorizado de eliminación de cuenta admin', [
                 'attempted_by' => $solicitante->id,
                 'target_user'  => $usuario->id,
                 'motivo'       => 'auto_eliminacion',
-            ]);
+            ], 'WARN');
 
             return response()->json([
                 'message' => 'No puedes eliminar tu propia cuenta de administrador.'
@@ -64,11 +70,11 @@ class AdminController extends Controller
         }
 
         if ($usuario->rol === 'admin') {
-            Log::channel('auditoria')->warning('AUDITORIA_SEGURIDAD: Intento no autorizado de eliminación de cuenta admin', [
+            app(AuditoriaService::class)->registrar('AUDITORIA_SEGURIDAD', 'Intento no autorizado de eliminación de cuenta admin', [
                 'attempted_by' => $solicitante->id,
                 'target_user'  => $usuario->id,
                 'motivo'       => 'cuenta_admin_protegida',
-            ]);
+            ], 'WARN');
 
             return response()->json([
                 'message' => 'Las cuentas de administrador son protegidas y no pueden ser eliminadas.'
@@ -76,6 +82,10 @@ class AdminController extends Controller
         }
 
         $usuario->delete(); // Ejecuta Soft Delete automático debido al Trait
+
+        app(AuditoriaService::class)->registrar('AUDITORIA_USUARIO', 'Usuario eliminado', [
+            'target_user' => $usuario->id, 'rol' => $usuario->rol,
+        ], 'INFO', $solicitante, 'usuario', $usuario->id);
 
         return response()->json([
             'mensaje' => 'Usuario eliminado lógicamente con éxito.'
@@ -103,154 +113,13 @@ class AdminController extends Controller
         $usuario->contrasena = Hash::make($request->contrasena);
         $usuario->save();
 
+        // Nunca se registra la contraseña, solo que el administrador la restableció.
+        app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_PASSWORD', 'Contraseña restablecida por un administrador', [
+            'target_user' => $usuario->id,
+        ], 'WARN', $request->user(), 'usuario', $usuario->id);
+
         return response()->json([
             'mensaje' => "La contraseña del usuario #{$id} se ha actualizado correctamente."
         ]);
-    }
-
-    // ==========================================
-    // 🆕 NUVOS MÉTODOS DE GESTIÓN DE ORGANIZADORES
-    // ==========================================
-
-    /**
-     * Prefijos reales que el código emite hoy (grep de
-     * `Log::channel('auditoria')` en toda la app) mapeados a una categoría
-     * para el badge del visor. Ordenados de más a menos específico no hace
-     * falta: ningún prefijo real es substring de otro salvo a propósito
-     * (AUDITORIA_RESERVA / AUDITORIA_RESERVA_EXPIRADA, AUDITORIA_VENTA_WEB /
-     * AUDITORIA_VENTA_POS comparten categoría intencionalmente). Categorías
-     * como 'gestion_recinto'/'gestion_evento'/'cambio_password' están
-     * reconocidas aquí para cuando existan (forward-compatible), aunque
-     * ningún controlador las emite todavía — no es una promesa de que ya
-     * funcionen, solo que el visor no las mostrará como "Otro" el día que se
-     * agreguen.
-     */
-    private const CATEGORIAS_AUDITORIA = [
-        'AUDITORIA_AUTH_REGISTRO'         => ['autenticacion', 'Autenticación'],
-        'AUDITORIA_AUTH_LOGIN'            => ['autenticacion', 'Autenticación'],
-        'AUDITORIA_AUTH_LOGOUT'           => ['autenticacion', 'Autenticación'],
-        'AUDITORIA_AUTH_PASSWORD'         => ['cambio_password', 'Cambio Contraseña'],
-        'AUDITORIA_SOLICITUD_ORGANIZADOR' => ['solicitud_organizador', 'Solicitud Organizador'],
-        'AUDITORIA_RECINTO'               => ['gestion_recinto', 'Gestión Recinto'],
-        'AUDITORIA_EVENTO'                => ['gestion_evento', 'Gestión Evento'],
-        'AUDITORIA_RESERVA'               => ['apartado_boleto', 'Apartado Boleto'],
-        'AUDITORIA_VENTA'                 => ['compra_boleto', 'Compra Boleto'],
-        'AUDITORIA_SEGURIDAD'             => ['seguridad', 'Seguridad'],
-    ];
-
-    /**
-     * Mensajes de auditoría de login/logout emitidos ANTES de que
-     * AuthController empezara a usar el prefijo AUDITORIA_AUTH_LOGIN/LOGOUT —
-     * cualquier entrada real ya escrita en storage/logs/ con el texto viejo
-     * (sin prefijo) seguiría cayendo en 'otro' sin este mapa de compatibilidad,
-     * a pesar de ser un evento de autenticación genuino.
-     */
-    private const CATEGORIA_LEGADO = [
-        'Login exitoso'                             => ['autenticacion'],
-        'Intento de login fallido'                  => ['autenticacion'],
-        'Intento de login con cuenta no verificada' => ['autenticacion'],
-        'Logout'                                    => ['autenticacion'],
-    ];
-
-    /**
-     * GET /api/admin/logs/auditoria — lee y parsea el canal 'auditoria'
-     * (config/logging.php, driver 'daily') para el visor de auditoría del
-     * panel de admin. Nunca se re-escribe el archivo, solo lectura.
-     *
-     * Formato de cada línea (Monolog LineFormatter estándar de Laravel):
-     * "[2026-08-11 14:30:45] local.INFO: AUDITORIA_VENTA_WEB: Venta exitosa {"usuario_id":52,...}"
-     */
-    public function getLogsAuditoria(Request $request)
-    {
-        $archivos = glob(storage_path('logs/auditoria-*.log')) ?: [];
-        // El driver 'daily' también puede dejar un 'auditoria.log' sin fecha
-        // en instalaciones muy nuevas (primer día antes de rotar) — se incluye
-        // también por si acaso.
-        $archivoBase = storage_path('logs/auditoria.log');
-        if (file_exists($archivoBase)) {
-            $archivos[] = $archivoBase;
-        }
-
-        $patron = '/^\[(?<timestamp>[\d\-]+ [\d:]+)\]\s+\S+\.(?<level>\w+):\s+(?<mensaje>.+?)\s+(?<contexto>\{.*\})\s*$/';
-
-        $entradas = [];
-
-        foreach ($archivos as $archivo) {
-            $lineas = @file($archivo, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
-
-            foreach ($lineas as $linea) {
-                if (!preg_match($patron, $linea, $m)) {
-                    continue; // línea de continuación de una traza previa, etc. — se ignora
-                }
-
-                $contexto = json_decode($m['contexto'], true) ?? [];
-
-                // Separa "AUDITORIA_XXX: Descripción legible" en tag + descripción.
-                // Si un mensaje algún día no trae ":", se trata todo como descripción
-                // y el tag queda vacío (cae en categoría 'otro' abajo).
-                [$tag, $descripcion] = array_pad(explode(': ', $m['mensaje'], 2), 2, $m['mensaje']);
-
-                $categoria = self::CATEGORIA_LEGADO[$m['mensaje']][0] ?? 'otro';
-                foreach (self::CATEGORIAS_AUDITORIA as $prefijo => [$catKey, $catLabel]) {
-                    if (str_starts_with($tag, $prefijo)) {
-                        $categoria = $catKey;
-                        break;
-                    }
-                }
-
-                // 🛡️ Cada tipo de evento nombra su usuario/correo con claves distintas
-                // según el contexto de negocio (quién vende vs. quién compra, quién
-                // intentó la acción vs. el objetivo) — antes solo se leía
-                // 'usuario_id'/'correo', así que AUDITORIA_VENTA_POS (vendedor_usuario_id
-                // + cliente_email) y AUDITORIA_SEGURIDAD (attempted_by) siempre
-                // mostraban "Desconocido" aunque el dato SÍ estaba en el contexto.
-                $usuarioId = $contexto['usuario_id']
-                    ?? $contexto['vendedor_usuario_id']
-                    ?? $contexto['attempted_by']
-                    ?? null;
-
-                $correo = $contexto['correo']
-                    ?? $contexto['correo_intentado']
-                    ?? $contexto['cliente_email']
-                    ?? null;
-
-                $entradas[] = [
-                    'timestamp'   => $m['timestamp'],
-                    'category'    => $categoria,
-                    'event_name'  => $categoria === 'otro' ? $tag : trim($descripcion),
-                    'mensaje'     => $m['mensaje'],
-                    'usuario_id'  => $usuarioId,
-                    'correo'      => $correo,
-                    'ip'          => $contexto['ip'] ?? null,
-                ];
-            }
-        }
-
-        // 🛡️ Resuelve el correo por lookup de BD cuando el contexto del log trae
-        // usuario_id pero no un correo directo (ej. AUDITORIA_RESERVA/VENTA_WEB
-        // nunca guardaron el correo, solo el id) — así el frontend nunca muestra
-        // "Desconocido" para una entrada que sí tiene un usuario identificable.
-        $idsSinCorreo = collect($entradas)
-            ->filter(fn ($e) => $e['usuario_id'] && !$e['correo'])
-            ->pluck('usuario_id')
-            ->unique();
-
-        if ($idsSinCorreo->isNotEmpty()) {
-            $correosPorId = User::whereIn('id', $idsSinCorreo)->pluck('correo', 'id');
-
-            foreach ($entradas as &$entrada) {
-                if ($entrada['usuario_id'] && !$entrada['correo']) {
-                    $entrada['correo'] = $correosPorId->get($entrada['usuario_id']);
-                }
-            }
-            unset($entrada);
-        }
-
-        // Más reciente primero.
-        usort($entradas, fn ($a, $b) => strcmp($b['timestamp'], $a['timestamp']));
-
-        // Límite razonable de payload — el visor no necesita el historial
-        // completo de meses, solo actividad reciente para auditar accesos.
-        return response()->json(array_slice($entradas, 0, 500));
     }
 }

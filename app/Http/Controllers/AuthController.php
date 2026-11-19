@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditoriaService;
 use App\Models\User;
 use App\Exceptions\SolicitudOrganizadorException;
 use App\Http\Requests\SolicitudOrganizadorRequest;
@@ -129,10 +130,10 @@ class AuthController extends Controller
         if (!$usuario || !Hash::check($request->contrasena, $usuario->contrasena)) {
             // 🛡️ Auditoría: nunca se registra la contraseña recibida, solo el correo
             // intentado — suficiente para detectar fuerza bruta sin guardar secretos.
-            Log::channel('auditoria')->warning('AUDITORIA_AUTH_LOGIN: Intento de login fallido', [
+            app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_LOGIN', 'Intento de login fallido', [
                 'correo_intentado' => $request->correo,
                 'ip'               => $request->ip(),
-            ]);
+            ], 'WARN');
 
             return response()->json([
                 'message' => 'Las credenciales proporcionadas son incorrectas.'
@@ -141,11 +142,11 @@ class AuthController extends Controller
 
         // 🛡️ Bloquea el login si la cuenta no ha completado la verificación por OTP/correo.
         if (!$usuario->correo_verificado_at) {
-            Log::channel('auditoria')->warning('AUDITORIA_AUTH_LOGIN: Intento de login con cuenta no verificada', [
+            app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_LOGIN', 'Intento de login con cuenta no verificada', [
                 'usuario_id' => $usuario->id,
                 'correo'     => $usuario->correo,
                 'ip'         => $request->ip(),
-            ]);
+            ], 'WARN');
 
             return response()->json([
                 'message' => 'Account not verified. Please check your email for the verification code.'
@@ -155,11 +156,11 @@ class AuthController extends Controller
         Auth::login($usuario);
         $request->session()->regenerate();
 
-        Log::channel('auditoria')->info('AUDITORIA_AUTH_LOGIN: Login exitoso', [
+        app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_LOGIN', 'Login exitoso', [
             'usuario_id' => $usuario->id,
             'correo'     => $usuario->correo,
             'ip'         => $request->ip(),
-        ]);
+        ], 'INFO');
 
         return response()->json([
             'message' => 'Inicio de sesión exitoso.',
@@ -235,11 +236,11 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        Log::channel('auditoria')->info('AUDITORIA_AUTH_LOGOUT: Logout', [
+        app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_LOGOUT', 'Logout', [
             'usuario_id' => $usuario?->id,
             'correo'     => $usuario?->correo,
             'ip'         => $request->ip(),
-        ]);
+        ], 'INFO');
 
         return response()->json([
             'message' => 'Sesión cerrada correctamente.'

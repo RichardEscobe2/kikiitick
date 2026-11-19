@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditoriaService;
 use App\Exceptions\CompraException;
 use App\Mail\ConfirmacionCompraMail;
 use App\Models\DetalleVenta;
@@ -470,14 +471,14 @@ class CompraController extends Controller
 
             $venta->load(['accesos', 'evento.teatro']);
 
-            Log::channel('auditoria')->info('AUDITORIA_VENTA_POS: Venta en taquilla realizada', [
+            app(AuditoriaService::class)->registrar('AUDITORIA_VENTA_POS', 'Venta en taquilla realizada', [
                 'venta_id'           => $venta->id,
                 'vendedor_usuario_id' => $user->id,
                 'cliente_email'      => $validated['cliente_email'],
                 'metodo_pago'        => $venta->metodo_pago,
                 'monto_total'        => (float) $venta->monto_total,
                 'asiento_ids'        => $validated['asiento_ids'],
-            ]);
+            ], 'INFO');
 
             // 📧 Envío SÍNCRONO (no encolado): la venta de taquilla ya nace 'pagado'
             // (RN-09) y el cliente está esperando en el mostrador — no puede depender

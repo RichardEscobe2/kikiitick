@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditoriaService;
 use App\Models\Taquilla;
 use App\Models\Teatro;
 use App\Models\User;
@@ -98,6 +99,10 @@ class TaquillaController extends Controller
             'activa'    => true,
         ]);
 
+        app(AuditoriaService::class)->registrar('AUDITORIA_TAQUILLA', 'Taquilla creada', [
+            'teatro_id' => $teatro->id, 'nombre' => $taquilla->nombre,
+        ], 'INFO', $user, 'taquilla', $taquilla->id);
+
         return response()->json($taquilla->load('teatro'), 201);
     }
 
@@ -128,6 +133,10 @@ class TaquillaController extends Controller
         ]);
 
         $taquilla->update($validated);
+
+        app(AuditoriaService::class)->registrar('AUDITORIA_TAQUILLA', 'Taquilla actualizada', [
+            'campos' => array_keys($validated),
+        ], 'INFO', $request->user(), 'taquilla', $taquilla->id);
 
         return response()->json($taquilla->fresh('teatro'), 200);
     }
@@ -204,6 +213,10 @@ class TaquillaController extends Controller
             // habría llenado por ningún otro camino).
             'correo_verificado_at'  => now(),
         ]);
+
+        app(AuditoriaService::class)->registrar('AUDITORIA_TAQUILLA', 'Cajero creado', [
+            'taquilla_id' => $cajero->taquilla_id,
+        ], 'INFO', $request->user(), 'usuario', $cajero->id);
 
         return response()->json([
             'id'               => $cajero->id,
@@ -286,6 +299,8 @@ class TaquillaController extends Controller
 
         $cajero->delete();
 
+        app(AuditoriaService::class)->registrar('AUDITORIA_TAQUILLA', 'Cajero deshabilitado', [], 'INFO', $request->user(), 'usuario', $cajero->id);
+
         return response()->json(['message' => 'Cajero deshabilitado correctamente.'], 200);
     }
 
@@ -313,6 +328,8 @@ class TaquillaController extends Controller
         $passwordNueva = Str::password(12, symbols: false);
 
         $cajero->update(['contrasena' => Hash::make($passwordNueva)]);
+
+        app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_PASSWORD', 'Contraseña de cajero restablecida', [], 'WARN', $request->user(), 'usuario', $cajero->id);
 
         return response()->json([
             'id'               => $cajero->id,

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\AuditoriaService;
 use App\Exceptions\CompraException;
 use App\Models\Acceso;
 use App\Models\AsientoEvento;
@@ -83,12 +84,12 @@ class CompraService
             return $expiraEn;
         }, attempts: 3);
 
-        Log::channel('auditoria')->info('AUDITORIA_RESERVA: Asientos bloqueados temporalmente', [
+        app(AuditoriaService::class)->registrar('AUDITORIA_RESERVA', 'Asientos bloqueados temporalmente', [
             'usuario_id'  => $usuario->id,
             'evento_id'   => $eventoId,
             'asiento_ids' => $asientoIds,
             'expira_en'   => $expiraEn->toIso8601String(),
-        ]);
+        ], 'INFO');
 
         return [
             'message'           => 'Asientos reservados temporalmente por ' . self::MINUTOS_RESERVA . ' minutos.',
@@ -127,11 +128,11 @@ class CompraService
                 'reservas_expiradas'       => DB::raw('reservas_expiradas + 1'),
             ]);
 
-        Log::channel('auditoria')->info('AUDITORIA_RESERVA_EXPIRADA: Liberación de asientos', [
+        app(AuditoriaService::class)->registrar('AUDITORIA_RESERVA_EXPIRADA', 'Liberación de asientos', [
             'evento_id'   => $eventoId,
             'asiento_ids' => $idsLiberados->all(),
             'cantidad'    => $idsLiberados->count(),
-        ]);
+        ], 'INFO');
     }
 
     // ───────────────────────── Orden online ─────────────────────────
@@ -266,27 +267,27 @@ class CompraService
 
                 Acceso::whereIn('id', $perdidos->pluck('id'))->update(['estatus' => 'revocado']);
 
-                Log::channel('auditoria')->warning('AUDITORIA_VENTA_CONFLICTO: Pago confirmado con butacas ya tomadas por otro comprador', [
+                app(AuditoriaService::class)->registrar('AUDITORIA_VENTA_CONFLICTO', 'Pago confirmado con butacas ya tomadas por otro comprador', [
                     'venta_id'         => $ventaBloqueada->id,
                     'usuario_id'       => $ventaBloqueada->usuario_id,
                     'evento_id'        => $ventaBloqueada->evento_id,
                     'monto_total'      => (float) $ventaBloqueada->monto_total,
                     'butacas_perdidas' => $perdidos->pluck('asiento_evento_id')->all(),
                     'accion'           => 'Boletos revocados; requiere reembolso manual.',
-                ]);
+                ], 'WARN');
             }
 
             // metodo_pago ya quedó fijado al crear la orden (intención real del comprador).
             $ventaBloqueada->update(['estatus_pago' => 'pagado']);
 
             // Único lugar donde una Venta online pasa a 'pagado': este log corre exactamente una vez.
-            Log::channel('auditoria')->info('AUDITORIA_VENTA_WEB: Venta exitosa', [
+            app(AuditoriaService::class)->registrar('AUDITORIA_VENTA_WEB', 'Venta exitosa', [
                 'venta_id'          => $ventaBloqueada->id,
                 'usuario_id'        => $ventaBloqueada->usuario_id,
                 'evento_id'         => $ventaBloqueada->evento_id,
                 'monto_total'       => (float) $ventaBloqueada->monto_total,
                 'cantidad_asientos' => $esperadas,
-            ]);
+            ], 'INFO');
 
             return true;
         }, attempts: 3);

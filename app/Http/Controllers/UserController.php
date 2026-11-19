@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditoriaService;
 use App\Http\Requests\UpdatePerfilRequest;
 
 class UserController extends Controller
@@ -18,6 +19,10 @@ class UserController extends Controller
     {
         $usuario = $request->user();
         $usuario->update($request->validated());
+
+        app(AuditoriaService::class)->registrar('AUDITORIA_PERFIL', 'Perfil actualizado', [
+            'campos' => array_keys($request->validated()),
+        ], 'INFO', $usuario, 'usuario', $usuario->id);
 
         return response()->json([
             'message' => 'Perfil actualizado correctamente.',

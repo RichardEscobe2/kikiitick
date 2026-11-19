@@ -96,7 +96,8 @@ Route::prefix('api')->group(function () {
         Route::put('/solicitudes-organizador/{id}/rechazar', [AdminSolicitudController::class, 'rechazar']);
 
         // Visor de auditoría (solo lectura del canal 'auditoria')
-        Route::get('/logs/auditoria', [AdminController::class, 'getLogsAuditoria']);
+        Route::get('/auditoria', [\App\Http\Controllers\AdminAuditoriaController::class, 'index']);
+        Route::get('/auditoria/export', [\App\Http\Controllers\AdminAuditoriaController::class, 'exportar']);
     });
 
     // 🔑 RUTAS AUTENTICADAS CON SANCTUM (cualquier usuario autenticado, sin restricción de rol)

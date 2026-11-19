@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditoriaService;
 use App\Models\Acceso;
 use App\Models\Evento;
 use App\Models\Teatro;
@@ -123,7 +124,14 @@ class AccesoController extends Controller
 
     private function auditar(string $resultado, ?Acceso $acceso, $user, ?string $codigo = null): void
     {
-        Log::channel('auditoria')->info('AUDITORIA_ACCESO: escaneo de boleto', [
+        // Nivel: válido = INFO; fraude de integridad = CRIT; el resto (inválido, duplicado, revocado…) = WARN.
+        $nivel = match (true) {
+            $resultado === 'valido' => 'INFO',
+            $resultado === 'hash_invalido' => 'CRIT',
+            default => 'WARN',
+        };
+
+        app(AuditoriaService::class)->registrar('AUDITORIA_ACCESO', 'escaneo de boleto', [
             'resultado'  => $resultado,
             'acceso_id'  => $acceso?->id,
             'evento_id'  => $acceso?->clave_evento,
@@ -131,6 +139,6 @@ class AccesoController extends Controller
             'ip'         => request()->ip(),
             // Nunca se registra el token completo de un boleto inexistente/ajeno.
             'codigo'     => $codigo ? substr($codigo, 0, 4) . '…' : null,
-        ]);
+        ], $nivel, $user, $acceso ? 'acceso' : null, $acceso?->id);
     }
 }
