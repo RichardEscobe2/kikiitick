@@ -19,7 +19,7 @@ composer dev                        # serve + queue:listen + pail + vite togethe
 php artisan test                    # whole suite (SQLite in-memory via phpunit.xml)
 php artisan test --filter=NombreDelTest          # single test / method
 php artisan test tests/Feature/AdminProteccionTest.php
-./vendor/bin/phpstan analyse --level=1 app       # CI runs this; baseline in phpstan-baseline.neon (24 known relationExistence false positives — new findings fail CI)
+./vendor/bin/phpstan analyse --level=1 app       # CI runs this; baseline in phpstan-baseline.neon (20 known relationExistence false positives — new findings fail CI)
 ```
 
 CI (`.github/workflows/ci.yml`) runs PHPStan and `php artisan test`. No JS tests or linter exist. Tests never write to the real audit log: `tests/TestCase.php` redirects the `auditoria` channel to `storage/logs/testing/` (the admin viewer only shows the 500 newest real entries).
@@ -39,6 +39,8 @@ Mail: Mailpit SMTP `127.0.0.1:1025`, UI `:8025` (set `MAIL_MAILER=smtp` in `.env
 - `EventoComercialService`: an event's zones, fares and assignment of zones onto the seats of the plan it pinned; publishing requires every seat to have a zone with fare > 0.
 - `AccesoSeguridad`: HMAC of each ticket (token + sale + event + seat), re-verified by the gate scanner (`AccesoController`).
 - `MercadoPagoService`: preference creation and payment lookup (`mercadopago/dx-php`).
+- `SolicitudOrganizadorService`: SaaS contracting (annual rent per venue). A `cliente` sends an `alta_organizador` request (fiscal data + N venues with a cell grid in `solicitud_recintos`), an approved organizer sends `ampliacion_recintos`. States `pendiente_cotizacion → cotizada → en_espera_pago → aprobada | rechazada`; on approval the admin picks which venues are accepted and they are materialized into `teatros` + `layouts_recinto` + `asientos` (via `LayoutRecintoService::crearInicialDesdeCeldas`). **An organizer cannot create venues** (`POST /api/organizador/teatros` → 403 unless admin). Throws `SolicitudOrganizadorException`.
+- `KpiOrganizadorService`: organizer-wide KPIs for `GET /api/organizador/dashboard` (financial, losses, occupancy per venue/event, staff & box-office performance), scoped to the organizer's venues; filters `desde`, `hasta`, `evento_id`, `teatro_id`.
 
 **Payment flow (Módulo 5):** reserve → create MP preference → user pays → confirmed by up to three paths that must stay idempotent: user return redirect, `POST /api/pagos/webhook` (public, CSRF-exempt in `bootstrap/app.php`, authenticity via HMAC signature verified in `CompraController`), and the scheduled `ReconciliarPagosPendientes` command. `CancelarVentasPendientesExpiradas` frees abandoned pending sales/seats. Both are scheduled in `routes/console.php` (every 10 / 5 min, `withoutOverlapping`) and only run if a scheduler (`schedule:work` / cron) is up. Confirmation emails go through the `database` queue, so a queue worker is needed for them.
 

@@ -4,12 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Asiento;
 use App\Models\AsientoEvento;
-use App\Models\BoletoEvento;
 use App\Models\Evento;
-use App\Models\Teatro;
+use App\Models\Taquilla;
 use App\Models\User;
-use App\Models\ZonaTeatro;
-use App\Services\SeatGeneratorService;
+use App\Services\CompraService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\TestCase;
@@ -24,7 +22,7 @@ use Tests\TestCase;
  */
 class AuditoriaTransaccionalTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     /**
      * Ejecuta $accion() y devuelve SOLO el contenido que se agregó al log de
@@ -39,7 +37,7 @@ class AuditoriaTransaccionalTest extends TestCase
 
         $accion();
 
-        if (!file_exists($archivo)) {
+        if (! file_exists($archivo)) {
             return '';
         }
 
@@ -64,14 +62,14 @@ class AuditoriaTransaccionalTest extends TestCase
 
         $nuevo = $this->contenidoNuevoDeAuditoria(function () use ($cliente, $evento, $asientoIds) {
             $this->actingAs($cliente)->postJson('/api/boletos/reservar', [
-                'evento_id'   => $evento->id,
+                'evento_id' => $evento->id,
                 'asiento_ids' => [$asientoIds[0], $asientoIds[1]],
             ])->assertStatus(200);
         });
 
         $this->assertStringContainsString('AUDITORIA_RESERVA: Asientos bloqueados temporalmente', $nuevo);
-        $this->assertStringContainsString('"usuario_id":' . $cliente->id, $nuevo);
-        $this->assertStringContainsString('"evento_id":' . $evento->id, $nuevo);
+        $this->assertStringContainsString('"usuario_id":'.$cliente->id, $nuevo);
+        $this->assertStringContainsString('"evento_id":'.$evento->id, $nuevo);
         $this->assertStringContainsString((string) $asientoIds[0], $nuevo);
     }
 
@@ -83,7 +81,7 @@ class AuditoriaTransaccionalTest extends TestCase
 
         // Reserva real (no expirada) del primer cliente.
         $this->actingAs($clienteOriginal)->postJson('/api/boletos/reservar', [
-            'evento_id'   => $evento->id,
+            'evento_id' => $evento->id,
             'asiento_ids' => [$asientoIds[0]],
         ])->assertStatus(200);
 
@@ -97,39 +95,42 @@ class AuditoriaTransaccionalTest extends TestCase
         // expiradas (reservarAsientos() la corre al inicio, antes de validar).
         $nuevo = $this->contenidoNuevoDeAuditoria(function () use ($clienteNuevo, $evento, $asientoIds) {
             $this->actingAs($clienteNuevo)->postJson('/api/boletos/reservar', [
-                'evento_id'   => $evento->id,
+                'evento_id' => $evento->id,
                 'asiento_ids' => [$asientoIds[1]],
             ])->assertStatus(200);
         });
 
         $this->assertStringContainsString('AUDITORIA_RESERVA_EXPIRADA: Liberación de asientos', $nuevo);
-        $this->assertStringContainsString('"evento_id":' . $evento->id, $nuevo);
+        $this->assertStringContainsString('"evento_id":'.$evento->id, $nuevo);
         $this->assertStringContainsString('"cantidad":1', $nuevo);
 
         // El asiento realmente quedó disponible para el segundo cliente.
         $this->assertDatabaseHas('asientos_evento', [
-            'evento_id'  => $evento->id,
+            'evento_id' => $evento->id,
             'asiento_id' => $asientoIds[0],
-            'estado'     => 'disponible',
+            'estado' => 'disponible',
         ]);
     }
 
     public function test_venta_pos_registra_auditoria(): void
     {
-        ['evento' => $evento, 'asientoIds' => $asientoIds] = $this->crearEventoConAsientos();
-        $vendedor = User::factory()->create(['rol' => 'vendedor']);
+        ['evento' => $evento, 'asientoIds' => $asientoIds, 'organizador' => $organizador, 'teatro' => $teatro] = $this->crearEventoConAsientos();
+        $vendedor = User::factory()->create([
+            'rol' => 'vendedor', 'organizador_padre_id' => $organizador->id,
+            'taquilla_id' => Taquilla::create(['teatro_id' => $teatro->id, 'nombre' => 'Caja 1'])->id,
+        ]);
 
         $nuevo = $this->contenidoNuevoDeAuditoria(function () use ($vendedor, $evento, $asientoIds) {
             $this->actingAs($vendedor)->postJson('/api/boletos/comprar-pos', [
-                'evento_id'     => $evento->id,
-                'asiento_ids'   => [$asientoIds[0]],
-                'metodo_pago'   => 'efectivo',
+                'evento_id' => $evento->id,
+                'asiento_ids' => [$asientoIds[0]],
+                'metodo_pago' => 'efectivo',
                 'cliente_email' => 'comprador.mostrador@ejemplo.com',
             ])->assertStatus(201);
         });
 
         $this->assertStringContainsString('AUDITORIA_VENTA_POS: Venta en taquilla realizada', $nuevo);
-        $this->assertStringContainsString('"vendedor_usuario_id":' . $vendedor->id, $nuevo);
+        $this->assertStringContainsString('"vendedor_usuario_id":'.$vendedor->id, $nuevo);
         $this->assertStringContainsString('comprador.mostrador@ejemplo.com', $nuevo);
         $this->assertStringContainsString('"metodo_pago":"efectivo"', $nuevo);
     }
@@ -140,7 +141,7 @@ class AuditoriaTransaccionalTest extends TestCase
         $cliente = User::factory()->create();
 
         $this->actingAs($cliente)->postJson('/api/boletos/reservar', [
-            'evento_id'   => $evento->id,
+            'evento_id' => $evento->id,
             'asiento_ids' => [$asientoIds[0]],
         ])->assertStatus(200);
 
@@ -151,7 +152,7 @@ class AuditoriaTransaccionalTest extends TestCase
         // que no debe determinar si un test unitario pasa o falla. CompraService::
         // procesarCompra() en sí NUNCA llama a Mercado Pago (eso lo hace el
         // controlador por separado), así que evita el problema por completo.
-        $venta = app(\App\Services\CompraService::class)->procesarCompra(
+        $venta = app(CompraService::class)->procesarCompra(
             $cliente,
             $evento->id,
             [$asientoIds[0]],
@@ -168,8 +169,8 @@ class AuditoriaTransaccionalTest extends TestCase
         $ventaId = $venta->id;
 
         $this->assertStringContainsString('AUDITORIA_VENTA_WEB: Venta exitosa', $nuevo);
-        $this->assertStringContainsString('"venta_id":' . $ventaId, $nuevo);
-        $this->assertStringContainsString('"usuario_id":' . $cliente->id, $nuevo);
+        $this->assertStringContainsString('"venta_id":'.$ventaId, $nuevo);
+        $this->assertStringContainsString('"usuario_id":'.$cliente->id, $nuevo);
         $this->assertStringContainsString('"cantidad_asientos":1', $nuevo);
     }
 }

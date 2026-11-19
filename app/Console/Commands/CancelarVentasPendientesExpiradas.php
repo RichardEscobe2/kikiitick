@@ -70,7 +70,7 @@ class CancelarVentasPendientesExpiradas extends Command
                 $pago = $this->mercadoPago->buscarPagoAprobado($venta);
             } catch (\Throwable $e) {
                 Log::warning('Cancelación de pendientes: no se pudo verificar el pago antes de cancelar; se pospone al siguiente ciclo.', [
-                    'venta_id'  => $venta->id,
+                    'venta_id' => $venta->id,
                     'exception' => $e,
                 ]);
 

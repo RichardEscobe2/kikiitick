@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CategoriaEvento;
 use App\Exceptions\ConfiguracionComercialException;
-use App\Models\Evento;
-use App\Models\ZonaEvento;
 use App\Models\Asiento;
 use App\Models\AsientoEvento;
+use App\Models\Evento;
 use App\Models\LayoutRecinto;
-use App\Services\EventoComercialService;
 use App\Models\Teatro;
+use App\Models\ZonaEvento;
+use App\Services\CompraService;
+use App\Services\EventoComercialService;
+use App\Services\SuscripcionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class EventoController extends Controller
 {
@@ -34,16 +38,18 @@ class EventoController extends Controller
         $ids = $eventos->pluck('id');
         $zonas = ZonaEvento::whereIn('evento_id', $ids)->selectRaw('evento_id, COUNT(*) total')->groupBy('evento_id')->pluck('total', 'evento_id');
         $butacas = AsientoEvento::whereIn('evento_id', $ids)
-            ->selectRaw('evento_id, COUNT(*) total, SUM(CASE WHEN zona_evento_id IS NULL THEN 1 ELSE 0 END) sin_zona')
+            ->selectRaw('evento_id, COUNT(*) total, SUM(CASE WHEN zona_evento_id IS NULL THEN 1 ELSE 0 END) sin_zona, SUM(CASE WHEN estado IN (\'reservado\', \'vendido\') THEN 1 ELSE 0 END) comprometidas')
             ->groupBy('evento_id')->get()->keyBy('evento_id');
         $layouts = LayoutRecinto::whereIn('id', $eventos->pluck('layout_id')->filter())->pluck('version', 'id');
 
         $eventos->each(function (Evento $e) use ($zonas, $butacas, $layouts) {
             $e->setAttribute('resumen', [
-                'zonas'            => (int) ($zonas[$e->id] ?? 0),
-                'butacas'          => (int) ($butacas[$e->id]->total ?? 0),
+                'zonas' => (int) ($zonas[$e->id] ?? 0),
+                'butacas' => (int) ($butacas[$e->id]->total ?? 0),
                 'butacas_sin_zona' => (int) ($butacas[$e->id]->sin_zona ?? 0),
-                'layout_version'   => $e->layout_id ? ($layouts[$e->layout_id] ?? null) : null,
+                // RN-14: con butacas reservadas o vendidas el evento no se puede eliminar.
+                'butacas_comprometidas' => (int) ($butacas[$e->id]->comprometidas ?? 0),
+                'layout_version' => $e->layout_id ? ($layouts[$e->layout_id] ?? null) : null,
             ]);
         });
 
@@ -55,53 +61,43 @@ class EventoController extends Controller
      */
     private function buscarEventoAutorizado($usuario, $id)
     {
-        $query = Evento::query();
+        $evento = Evento::find($id);
 
-        if ($usuario->rol !== 'admin') {
-            $query->whereIn('teatro_id', Teatro::where('usuario_id', $usuario->id)->select('id'));
-        }
-
-        return $query->find($id);
+        // Un evento ajeno se comporta como inexistente (404), no como "prohibido": no revela que existe.
+        return $evento && $usuario->can('view', $evento) ? $evento : null;
     }
 
     public function store(Request $request)
     {
         $usuario = $request->user();
 
-        // 🛡️ RN-02: bloquear publicación de eventos a organizadores no aprobados
-        if ($usuario->rol !== 'admin' && $usuario->estatus_organizador !== 'aprobado') {
-            return response()->json([
-                'message' => 'Tu cuenta de organizador no ha sido aprobada por un administrador.'
-            ], 403);
-        }
-
         $validated = $request->validate([
-            'teatro_id'             => 'required|exists:teatros,id',
-            'titulo'                => 'required|string|max:255',
-            'descripcion'           => 'nullable|string',
-            'imagen'                => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
-            'imagen_url'            => 'nullable|string|max:500',
-            'categoria'             => 'required|string|max:50',
-            'fecha_hora'            => 'required|date|after:now',
-            'comision_fija_empresa' => 'nullable|numeric|min:0',
-            'estatus'               => 'nullable|in:borrador,activo,finalizado'
+            'teatro_id' => 'required|exists:teatros,id',
+            'titulo' => 'required|string|max:255',
+            'descripcion' => 'nullable|string',
+            'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
+            'imagen_url' => 'nullable|string|max:500',
+            'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
+            'fecha_hora' => 'required|date|after:now',
+            'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
+            'max_boletos_por_orden' => 'nullable|integer|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN,
+            'estatus' => 'nullable|in:borrador,activo,finalizado',
         ], [
             'fecha_hora.after' => 'La fecha y hora del evento debe ser posterior a la fecha actual.',
             'teatro_id.exists' => 'El recinto seleccionado no existe.',
-            'imagen.image'     => 'El archivo debe ser una imagen válida (jpg, png, webp).',
-            'imagen.max'       => 'La imagen no puede pesar más de 4MB.'
+            'imagen.image' => 'El archivo debe ser una imagen válida (jpg, png, webp).',
+            'imagen.max' => 'La imagen no puede pesar más de 4MB.',
         ]);
 
-        $teatroQuery = Teatro::where('id', $validated['teatro_id']);
+        // 🛡️ RN-02 / RN-17: solo el dueño aprobado del recinto (o un admin) crea eventos en él (TeatroPolicy).
+        $teatro = Teatro::findOrFail($validated['teatro_id']);
+        $this->authorize('gestionarContenido', $teatro);
 
-        if ($usuario->rol !== 'admin') {
-            $teatroQuery->where('usuario_id', $usuario->id);
-        }
-
-        $teatro = $teatroQuery->first();
-
-        if (!$teatro) {
-            return response()->json(['message' => 'No tienes permisos para crear un evento en este recinto.'], 403);
+        // 💰 La comisión por boleto es la pactada en la suscripción del dueño del recinto, congelada en el evento
+        // (snapshot). Nadie la teclea: un organizador no puede fijar su propia comisión.
+        $suscripcion = app(SuscripcionService::class)->vigenteParaRecinto($teatro);
+        if (! $suscripcion) {
+            return response()->json(['message' => 'No hay una suscripción anual vigente para este recinto. Renueva tu suscripción para publicar eventos.'], 422);
         }
 
         // 🧱 El evento hereda el plano ACTIVO y publicado del recinto y lo fija: editar el recinto
@@ -116,23 +112,25 @@ class EventoController extends Controller
         $urlFinalImagen = $this->handleImageUpload($request) ?? ($validated['imagen_url'] ?? null) ?: '/images/evento-placeholder.svg';
 
         $evento = Evento::create([
-            'teatro_id'             => $validated['teatro_id'],
-            'layout_id'             => $layout->id,
-            'titulo'                => $validated['titulo'],
-            'descripcion'           => $validated['descripcion'] ?? null,
-            'imagen_url'            => $urlFinalImagen,
-            'categoria'             => $validated['categoria'],
-            'fecha_hora'            => $validated['fecha_hora'],
-            'comision_fija_empresa' => $validated['comision_fija_empresa'] ?? 0.00,
+            'teatro_id' => $validated['teatro_id'],
+            'layout_id' => $layout->id,
+            'titulo' => $validated['titulo'],
+            'descripcion' => $validated['descripcion'] ?? null,
+            'imagen_url' => $urlFinalImagen,
+            'categoria' => $validated['categoria'],
+            'fecha_hora' => $validated['fecha_hora'],
+            'apertura_puertas_minutos' => $validated['apertura_puertas_minutos'] ?? null,
+            'max_boletos_por_orden' => $validated['max_boletos_por_orden'] ?? CompraService::MAX_BOLETOS_POR_ORDEN,
+            'comision_fija_empresa' => $suscripcion->comision_por_boleto,
             // Un evento nace SIEMPRE en borrador: solo se activa al publicarlo (zonas y tarifas completas).
-            'estatus'               => 'borrador',
+            'estatus' => 'borrador',
         ]);
 
         app(EventoComercialService::class)->inicializarInventario($evento);
 
         return response()->json([
             'message' => 'Evento creado exitosamente.',
-            'evento'  => $evento->load('teatro')
+            'evento' => $evento->load('teatro'),
         ], 201);
     }
 
@@ -145,19 +143,21 @@ class EventoController extends Controller
 
         $evento = $this->buscarEventoAutorizado($usuario, $id);
 
-        if (!$evento) {
+        if (! $evento) {
             return response()->json(['message' => 'Evento no encontrado o no autorizado.'], 404);
         }
 
         $validated = $request->validate([
-            'teatro_id'   => 'required|exists:teatros,id',
-            'titulo'      => 'required|string|max:255',
+            'teatro_id' => 'required|exists:teatros,id',
+            'titulo' => 'required|string|max:255',
             'descripcion' => 'nullable|string',
-            'imagen'      => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
-            'imagen_url'  => 'nullable|string|max:500',
-            'categoria'   => 'required|string|max:50',
-            'fecha_hora'  => 'required|date',
-            'estatus'     => 'required|in:borrador,activo,finalizado'
+            'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
+            'imagen_url' => 'nullable|string|max:500',
+            'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
+            'fecha_hora' => 'required|date',
+            'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
+            'max_boletos_por_orden' => 'nullable|integer|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN,
+            'estatus' => 'required|in:borrador,activo,finalizado',
         ]);
 
         $imagenSubida = $this->handleImageUpload($request);
@@ -166,6 +166,9 @@ class EventoController extends Controller
         }
 
         unset($validated['imagen']);
+        if (array_key_exists('max_boletos_por_orden', $validated) && $validated['max_boletos_por_orden'] === null) {
+            unset($validated['max_boletos_por_orden']); // la columna no admite NULL: omitirlo conserva el valor actual
+        }
 
         try {
             if ($evento->layout_id && (int) $validated['teatro_id'] !== (int) $evento->teatro_id) {
@@ -182,7 +185,7 @@ class EventoController extends Controller
 
         return response()->json([
             'message' => 'Evento actualizado correctamente.',
-            'evento'  => $evento->load('teatro')
+            'evento' => $evento->load('teatro'),
         ], 200);
     }
 
@@ -212,7 +215,7 @@ class EventoController extends Controller
     {
         return response()->json([
             'message' => $e->getMessage(),
-            'errors'  => ['publicacion' => $e->errores ?: [$e->getMessage()]],
+            'errors' => ['publicacion' => $e->errores ?: [$e->getMessage()]],
             'detalle' => $e->detalle,
         ], $e->status);
     }
@@ -225,7 +228,7 @@ class EventoController extends Controller
         $usuario = $request->user();
         $evento = $this->buscarEventoAutorizado($usuario, $id);
 
-        if (!$evento) {
+        if (! $evento) {
             return response()->json(['message' => 'Evento no encontrado o no autorizado.'], 404);
         }
 
@@ -252,7 +255,7 @@ class EventoController extends Controller
 
         $evento = $this->buscarEventoAutorizado($usuario, $id);
 
-        if (!$evento) {
+        if (! $evento) {
             return response()->json(['message' => 'Evento no encontrado o no autorizado.'], 404);
         }
 
@@ -265,7 +268,7 @@ class EventoController extends Controller
 
         if ($tieneInventarioComprometido) {
             return response()->json([
-                'message' => 'No se puede eliminar este evento: existen boletos reservados o vendidos. Esta acción destruiría registros de venta y accesos emitidos.'
+                'message' => 'No se puede eliminar este evento: existen boletos reservados o vendidos. Esta acción destruiría registros de venta y accesos emitidos.',
             ], 409);
         }
 
@@ -283,7 +286,7 @@ class EventoController extends Controller
     {
         $evento = Evento::find($id);
 
-        if (!$evento || $evento->estatus !== 'activo') {
+        if (! $evento || $evento->estatus !== 'activo') {
             return response()->json(['message' => 'El evento no se encuentra activo o no existe.'], 404);
         }
 
@@ -337,6 +340,8 @@ class EventoController extends Controller
                 'id' => $evento->id, 'titulo' => $evento->titulo, 'descripcion' => $evento->descripcion,
                 'categoria' => $evento->categoria, 'imagen_url' => $evento->imagen_url, 'fecha_hora' => $evento->fecha_hora,
                 'comision_fija_empresa' => (float) $evento->comision_fija_empresa,
+                'max_boletos_por_orden' => (int) ($evento->max_boletos_por_orden ?: 7),
+                'apertura_puertas_minutos' => $evento->apertura_puertas_minutos,
             ],
             'teatro' => [
                 'id' => $teatro->id, 'nombre' => $teatro->nombre, 'ubicacion' => $teatro->ubicacion,
@@ -363,6 +368,6 @@ class EventoController extends Controller
 
         $path = $request->file('imagen')->store('eventos', 'public');
 
-        return asset('storage/' . $path);
+        return asset('storage/'.$path);
     }
 }

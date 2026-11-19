@@ -25,10 +25,11 @@ use InvalidArgumentException;
 class LayoutGeneratorService
 {
     public const MAX_FILAS_ASIENTOS = 26;   // rótulos A–Z
+
     public const MAX_COLUMNAS = 40;
 
     /**
-     * @param array<int,int> $pasillos posiciones de columna (1-based) que son pasillo
+     * @param  array<int,int>  $pasillos  posiciones de columna (1-based) que son pasillo
      * @return array{filas:int, columnas:int, tipo_escenario:string, celdas:array<int,array{fila:int,columna:int,tipo:string}>}
      */
     public function generar(string $tipoEscenario, int $filas, int $asientosPorFila, array $pasillos = []): array
@@ -37,7 +38,7 @@ class LayoutGeneratorService
             throw new InvalidArgumentException("Tipo de escenario no soportado: {$tipoEscenario}.");
         }
         if ($filas < 1 || $filas > self::MAX_FILAS_ASIENTOS) {
-            throw new InvalidArgumentException('Las filas deben estar entre 1 y ' . self::MAX_FILAS_ASIENTOS . '.');
+            throw new InvalidArgumentException('Las filas deben estar entre 1 y '.self::MAX_FILAS_ASIENTOS.'.');
         }
         if ($asientosPorFila < 1) {
             throw new InvalidArgumentException('Debe haber al menos 1 asiento por fila.');
@@ -51,7 +52,7 @@ class LayoutGeneratorService
         $columnas = $asientosPorFila + count($pasillos);
 
         if ($columnas > self::MAX_COLUMNAS) {
-            throw new InvalidArgumentException('El plano no puede tener más de ' . self::MAX_COLUMNAS . ' columnas (asientos + pasillos).');
+            throw new InvalidArgumentException('El plano no puede tener más de '.self::MAX_COLUMNAS.' columnas (asientos + pasillos).');
         }
         foreach ($pasillos as $slot) {
             if ($slot < 1 || $slot > $columnas) {

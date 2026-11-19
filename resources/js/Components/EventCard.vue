@@ -4,7 +4,7 @@
     @click="irAlEvento"
   >
     <!-- IMAGEN + BADGE DE CATEGORÍA -->
-    <div class="relative overflow-hidden bg-indigo-50">
+    <div class="relative overflow-hidden bg-brand-soft">
       <img
         :src="evento?.imagen_url"
         :alt="evento?.titulo"
@@ -18,19 +18,19 @@
       >
         {{ evento.categoria }}
       </span>
-      <span v-if="fechaCorta" class="absolute top-3 right-3 px-2.5 py-1.5 text-center leading-none bg-white rounded-xl shadow-card">
-        <span class="block text-[9px] font-bold uppercase text-indigo-600">{{ fechaCorta.mes }}</span>
-        <span class="block text-base font-black text-gray-900">{{ fechaCorta.dia }}</span>
+      <span v-if="fechaCorta" class="absolute top-3 right-3 px-2.5 py-1.5 text-center leading-none bg-surface rounded-xl shadow-card">
+        <span class="block text-[9px] font-bold uppercase text-brand-text">{{ fechaCorta.mes }}</span>
+        <span class="block text-base font-black text-ink">{{ fechaCorta.dia }}</span>
       </span>
       <span :class="[estadoBadge.clase, 'absolute bottom-3 left-3']">{{ estadoBadge.texto }}</span>
     </div>
 
     <!-- CONTENIDO -->
     <div class="p-4 sm:p-5 flex flex-col flex-1">
-      <h3 class="text-base sm:text-lg font-bold text-gray-900 line-clamp-1">{{ evento?.titulo }}</h3>
+      <h3 class="text-base sm:text-lg font-bold text-ink line-clamp-1">{{ evento?.titulo }}</h3>
 
-      <p class="flex items-center gap-1 text-xs sm:text-sm text-gray-500 mt-1.5">
-        <svg class="w-3.5 h-3.5 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <p class="flex items-center gap-1 text-xs sm:text-sm text-ink-muted mt-1.5">
+        <svg class="w-3.5 h-3.5 shrink-0 text-ink-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
@@ -39,10 +39,10 @@
 
       <div class="mt-auto pt-4 flex items-center justify-between gap-3">
         <div v-if="evento?.precio_desde" class="leading-tight">
-          <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">Desde</p>
-          <p class="text-lg font-extrabold text-gray-900">${{ precioFormateado }} <span class="text-[10px] font-bold text-gray-500">MXN</span></p>
+          <p class="text-[10px] font-semibold text-ink-muted uppercase tracking-wide">Desde</p>
+          <p class="text-lg font-extrabold text-ink">${{ precioFormateado }} <span class="text-[10px] font-bold text-ink-muted">MXN</span></p>
         </div>
-        <p v-else class="text-xs text-gray-500 italic">Precio por confirmar</p>
+        <p v-else class="text-xs text-ink-muted italic">Precio por confirmar</p>
 
         <button
           @click.stop="irAlEvento"
@@ -88,7 +88,7 @@ const estadoBadge = computed(() => {
   const f = props.evento?.fecha_hora ? new Date(props.evento.fecha_hora) : null;
   if (f && f - Date.now() < 7 * 86400000 && f > Date.now()) return { texto: '🔥 Esta semana', clase: 'badge bg-amber-400 text-amber-950' };
   if (!props.evento?.precio_desde) return { texto: 'Próximamente', clase: 'badge bg-gray-900/70 text-white' };
-  return { texto: 'Boletos disponibles', clase: 'badge bg-emerald-500 text-white' };
+  return { texto: 'Boletos disponibles', clase: 'badge bg-cta text-white' };
 });
 
 const irAlEvento = () => {

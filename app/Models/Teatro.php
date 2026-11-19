@@ -16,6 +16,7 @@ class Teatro extends Model
     use HasFactory, SoftDeletes;
 
     protected $table = 'teatros';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -24,6 +25,7 @@ class Teatro extends Model
         'ubicacion',
         'capacidad_total',
         'layout_activo_id',
+        'suscripcion_id',
     ];
 
     public function usuario()
@@ -39,6 +41,11 @@ class Teatro extends Model
     public function layoutActivo()
     {
         return $this->belongsTo(LayoutRecinto::class, 'layout_activo_id');
+    }
+
+    public function solicitudRecinto()
+    {
+        return $this->hasOne(SolicitudRecinto::class, 'teatro_generado_id');
     }
 
     public function eventos()

@@ -22,6 +22,7 @@ class Acceso extends Model
         'numero_asiento',
         'estatus',
         'escaneado_at',
+        'validado_por_usuario_id',
     ];
 
     protected $casts = [
@@ -36,6 +37,11 @@ class Acceso extends Model
     public function asientoEvento()
     {
         return $this->belongsTo(AsientoEvento::class, 'asiento_evento_id');
+    }
+
+    public function validadoPor()
+    {
+        return $this->belongsTo(User::class, 'validado_por_usuario_id');
     }
 
     public function venta()

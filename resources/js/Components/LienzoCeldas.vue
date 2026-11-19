@@ -1,5 +1,5 @@
 <template>
-  <div class="overflow-auto border border-gray-100 rounded-xl bg-gray-50 p-4">
+  <div class="overflow-auto border border-line/50 rounded-xl bg-surface-low p-4">
     <div
       class="inline-grid gap-1 select-none touch-none mx-auto"
       :style="{ gridTemplateColumns: `repeat(${columnas}, ${tam}rem)` }"

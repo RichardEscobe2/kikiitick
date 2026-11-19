@@ -10,6 +10,7 @@ use App\Models\Teatro;
 use App\Models\User;
 use App\Models\Venta;
 use App\Models\ZonaEvento;
+use App\Services\LayoutRecintoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,20 +24,19 @@ class ConfiguracionComercialEventoTest extends TestCase
     use RefreshDatabase;
 
     private User $org;
+
     private Teatro $teatro;
+
     private Evento $evento;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->org = User::factory()->organizador()->create();
+        $this->org = User::factory()->organizador()->conSuscripcion(10)->create();
 
         // Recinto frontal 3 filas × 4 asientos → filas A, B, C (12 butacas) + fila de escenario.
-        $this->actingAs($this->org)->postJson('/api/organizador/teatros', [
-            'nombre' => 'Foro Prueba', 'ubicacion' => 'CDMX', 'capacidad_total' => 100,
-            'filas_totales' => 3, 'asientos_por_fila' => 4, 'pasillos_slots' => [], 'posicion_escenario' => 'arriba',
-        ])->assertCreated();
-        $this->teatro = Teatro::latest('id')->firstOrFail();
+        // Los recintos los recibe el organizador al aprobarse su solicitud: aquí se crean con el servicio real.
+        $this->teatro = $this->recintoDe($this->org, 'Foro Prueba', 3, 4);
 
         $res = $this->actingAs($this->org)->postJson('/api/organizador/eventos', [
             'teatro_id' => $this->teatro->id, 'titulo' => 'Concierto', 'imagen_url' => 'https://e.com/i.jpg',
@@ -46,9 +46,17 @@ class ConfiguracionComercialEventoTest extends TestCase
         $this->evento = Evento::findOrFail($res->json('evento.id'));
     }
 
+    private function recintoDe(User $org, string $nombre, int $filas, int $porFila): Teatro
+    {
+        $teatro = Teatro::create(['usuario_id' => $org->id, 'nombre' => $nombre, 'ubicacion' => 'CDMX', 'capacidad_total' => 100]);
+        app(LayoutRecintoService::class)->crearInicial($teatro, ['tipo' => 'frontal', 'filas' => $filas, 'asientos_por_fila' => $porFila]);
+
+        return $teatro->fresh();
+    }
+
     private function zona(string $nombre, float $precio, string $nivel = '2x', ?int $eventoId = null)
     {
-        return $this->actingAs($this->org)->postJson('/api/organizador/eventos/' . ($eventoId ?? $this->evento->id) . '/zonas', [
+        return $this->actingAs($this->org)->postJson('/api/organizador/eventos/'.($eventoId ?? $this->evento->id).'/zonas', [
             'nombre' => $nombre, 'nivel_proximidad' => $nivel, 'precio_base' => $precio,
         ]);
     }
@@ -85,12 +93,20 @@ class ConfiguracionComercialEventoTest extends TestCase
         $this->assertSame(0, ZonaEvento::where('evento_id', $this->evento->id)->count());          // nada de zonas amarradas al recinto
     }
 
+    public function test_el_listado_informa_las_butacas_comprometidas_para_el_bloqueo_rn14(): void
+    {
+        $this->actingAs($this->org)->getJson('/api/organizador/eventos')->assertOk()
+            ->assertJsonPath('0.resumen.butacas_comprometidas', 0);
+
+        AsientoEvento::where('evento_id', $this->evento->id)->limit(2)->update(['estado' => 'vendido']);
+
+        $this->actingAs($this->org)->getJson('/api/organizador/eventos')->assertOk()
+            ->assertJsonPath('0.resumen.butacas_comprometidas', 2);
+    }
+
     public function test_no_se_puede_cambiar_el_recinto_de_un_evento_ya_fijado(): void
     {
-        $otro = $this->actingAs($this->org)->postJson('/api/organizador/teatros', [
-            'nombre' => 'Otro Foro', 'ubicacion' => 'CDMX', 'capacidad_total' => 100, 'filas_totales' => 2,
-            'asientos_por_fila' => 3, 'pasillos_slots' => [], 'posicion_escenario' => 'arriba',
-        ])->json('teatro.id');
+        $otro = $this->recintoDe($this->org, 'Otro Foro', 2, 3)->id;
 
         $this->actingAs($this->org)->putJson("/api/organizador/eventos/{$this->evento->id}", [
             'teatro_id' => $otro, 'titulo' => 'Concierto', 'categoria' => 'Concierto',
@@ -166,7 +182,7 @@ class ConfiguracionComercialEventoTest extends TestCase
     public function test_la_api_rechaza_tarifas_menores_o_iguales_a_cero_al_crear_y_al_editar(): void
     {
         foreach ([0, -1, '0.00', -0.01] as $precio) {
-            $this->zona('Z' . md5((string) $precio), $precio)->assertStatus(422)->assertJsonValidationErrors('precio_base');
+            $this->zona('Z'.md5((string) $precio), $precio)->assertStatus(422)->assertJsonValidationErrors('precio_base');
         }
         $this->assertSame(0, ZonaEvento::where('evento_id', $this->evento->id)->count()); // no quedó nada a medias
 

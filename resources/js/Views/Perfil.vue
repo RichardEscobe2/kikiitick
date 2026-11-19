@@ -1,251 +1,192 @@
-<template>
-  <div class="max-w-2xl mx-auto my-10 px-4">
-    <div class="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
-      <div class="flex items-center gap-4 pb-6 border-b border-gray-100">
-        <div class="w-14 h-14 rounded-2xl bg-indigo-100 text-indigo-700 font-black text-xl flex items-center justify-center shrink-0">
-          {{ inicialUsuario }}
-        </div>
-        <div>
-          <h1 class="text-xl font-extrabold text-gray-900">Mi Perfil</h1>
-          <p class="text-sm text-gray-500">Administra tu información de contacto</p>
-        </div>
-      </div>
-
-      <!-- BANNER: perfil incompleto -->
-      <Transition
-        enter-active-class="transition duration-200 ease-out"
-        enter-from-class="opacity-0 -translate-y-1"
-        enter-to-class="opacity-100 translate-y-0"
-      >
-        <div
-          v-if="mostrarBannerIncompleto"
-          class="mt-6 flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-2xl p-4"
-        >
-          <span class="text-lg leading-none">💡</span>
-          <div class="flex-1">
-            <p class="font-bold">Completa la información de tu perfil</p>
-            <p class="text-xs text-amber-700 mt-0.5">
-              Agrega un teléfono de contacto para que podamos ubicarte más fácilmente sobre tus compras y boletos.
-            </p>
-          </div>
-        </div>
-      </Transition>
-
-      <!-- MENSAJES -->
-      <div v-if="mensajeExito" class="mt-6 p-3 bg-emerald-50 border-l-4 border-emerald-500 text-emerald-700 text-sm rounded-r-xl">
-        {{ mensajeExito }}
-      </div>
-      <div v-if="errorGeneral" class="mt-6 p-3 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r-xl">
-        {{ errorGeneral }}
-      </div>
-
-      <form @submit.prevent="guardarPerfil" class="mt-6 space-y-5">
-        <!-- Correo (solo lectura) -->
-        <div>
-          <label class="block text-xs font-bold text-gray-500 uppercase mb-1.5">Correo electrónico</label>
-          <p class="px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-sm text-gray-500 font-mono">
-            {{ user?.correo }}
-          </p>
-        </div>
-
-        <!-- Rol (solo lectura) -->
-        <div>
-          <label class="block text-xs font-bold text-gray-500 uppercase mb-1.5">Rol de usuario</label>
-          <span class="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 font-bold text-xs rounded-full capitalize">
-            {{ user?.rol || 'cliente' }}
-          </span>
-        </div>
-
-        <!-- Nombre -->
-        <div>
-          <label for="nombre" class="block text-xs font-bold text-gray-700 mb-1.5">
-            Nombre completo <span class="text-red-500">*</span>
-          </label>
-          <input
-            id="nombre"
-            :value="form.nombre"
-            type="text"
-            maxlength="255"
-            :class="campoClase('nombre')"
-            @keydown="onKeydownNombre"
-            @input="form.nombre = sanearNombre($event.target.value)"
-            @blur="validarCampo('nombre')"
-          />
-          <p v-if="errores.nombre" class="mt-1 text-xs text-red-600">{{ errores.nombre }}</p>
-        </div>
-
-        <div class="grid sm:grid-cols-2 gap-5">
-          <!-- Teléfono -->
-          <div>
-            <label for="telefono" class="block text-xs font-bold text-gray-700 mb-1.5">
-              Teléfono <span class="text-gray-400 font-medium normal-case">(opcional)</span>
-            </label>
-            <input
-              id="telefono"
-              :value="form.telefono"
-              type="tel"
-              inputmode="numeric"
-              maxlength="10"
-              placeholder="5512345678"
-              :class="campoClase('telefono')"
-              @keydown="onKeydownTelefono"
-              @input="form.telefono = sanearTelefono($event.target.value)"
-              @blur="validarCampo('telefono')"
-            />
-            <p v-if="errores.telefono" class="mt-1 text-xs text-red-600">{{ errores.telefono }}</p>
-          </div>
-
-          <!-- RFC -->
-          <div>
-            <label for="rfc" class="block text-xs font-bold text-gray-700 mb-1.5">
-              RFC / ID fiscal <span class="text-gray-400 font-medium normal-case">(opcional)</span>
-            </label>
-            <input
-              id="rfc"
-              :value="form.rfc"
-              type="text"
-              maxlength="13"
-              placeholder="XAXX010101000"
-              :class="campoClase('rfc') + ' uppercase'"
-              @keydown="onKeydownRfc"
-              @input="form.rfc = sanearRfc($event.target.value)"
-              @blur="validarCampo('rfc')"
-            />
-            <p v-if="errores.rfc" class="mt-1 text-xs text-red-600">{{ errores.rfc }}</p>
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          :disabled="guardando"
-          class="w-full py-3.5 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
-        >
-          {{ guardando ? 'Guardando...' : 'Guardar cambios' }}
-        </button>
-      </form>
-
-      <div class="mt-8 pt-6 border-t border-gray-100">
-        <button
-          type="button"
-          @click="logout"
-          class="w-full sm:w-auto px-5 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm rounded-xl transition-colors cursor-pointer"
-        >
-          🚪 Cerrar Sesión
-        </button>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { reactive, ref, computed, watch } from 'vue';
-import { useAuth, axios } from '../composables/useAuth';
-import {
-  onKeydownTelefono,
-  onKeydownRfc,
-  onKeydownNombre,
-  sanearTelefono,
-  sanearRfc,
-  sanearNombre,
-  PATRON_TELEFONO,
-  PATRON_RFC,
-  PATRON_NOMBRE,
-} from '../composables/useSaneoFormulario';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { CircleCheck, Lightbulb, LogOut } from 'lucide-vue-next';
+import FormField from '../Components/ui/FormField.vue';
+import { useApi } from '../composables/useApi';
+import { useAuth } from '../composables/useAuth';
+import { PATRON_NOMBRE, PATRON_TELEFONO, onKeydownNombre, onKeydownTelefono, sanearNombre, sanearTelefono } from '../composables/useSaneoFormulario';
 
+const api = useApi();
 const { user, logout, fetchUser } = useAuth();
 
-const inicialUsuario = computed(() => (user.value?.nombre || 'U').trim().charAt(0).toUpperCase());
+const inicial = computed(() => (user.value?.nombre || 'U').trim().charAt(0).toUpperCase());
+const faltaTelefono = computed(() => !!user.value && !user.value.telefono);
 
-// Nudge suave: falta el teléfono. El RFC es opcional para cualquier rol (no
-// todo cliente individual tiene uno) así que no condiciona el banner.
-const mostrarBannerIncompleto = computed(() => !!user.value && !user.value.telefono);
+// ───────── Datos personales ─────────
+const personal = reactive({ nombre: '', telefono: '' });
+const errPersonal = reactive({});
+const guardandoPersonal = ref(false);
+const okPersonal = ref('');
+const falloPersonal = ref('');
 
-const form = reactive({ nombre: '', telefono: '', rfc: '' });
-const errores = reactive({});
-const guardando = ref(false);
-const mensajeExito = ref('');
-const errorGeneral = ref('');
+watch(() => user.value, (u) => {
+  if (!u) return;
+  personal.nombre = u.nombre || '';
+  personal.telefono = u.telefono || '';
+}, { immediate: true });
 
-// Sincroniza el formulario cada vez que el usuario cargado cambia (primera
-// carga, o después de guardar y refrescar con fetchUser()).
-watch(
-  () => user.value,
-  (u) => {
-    if (!u) return;
-    form.nombre = u.nombre || '';
-    form.telefono = u.telefono || '';
-    form.rfc = u.rfc || '';
-  },
-  { immediate: true }
-);
+const validarPersonal = () => {
+  Object.keys(errPersonal).forEach((k) => delete errPersonal[k]);
+  if (!personal.nombre.trim()) errPersonal.nombre = 'El nombre es obligatorio.';
+  else if (!PATRON_NOMBRE.test(personal.nombre)) errPersonal.nombre = 'Solo letras y espacios (sin números ni símbolos).';
+  if (personal.telefono && !PATRON_TELEFONO.test(personal.telefono)) errPersonal.telefono = 'El teléfono debe tener exactamente 10 dígitos.';
 
-const REGLAS = {
-  nombre: (v) => {
-    if (!v?.trim()) return 'El nombre es obligatorio.';
-    if (!PATRON_NOMBRE.test(v)) return 'Solo letras y espacios (sin números ni símbolos).';
-    return '';
-  },
-  telefono: (v) => {
-    if (!v) return ''; // opcional
-    if (!PATRON_TELEFONO.test(v)) return 'El teléfono debe tener exactamente 10 dígitos.';
-    return '';
-  },
-  rfc: (v) => {
-    if (!v) return ''; // opcional
-    if (!PATRON_RFC.test(v)) return 'El RFC debe tener entre 12 y 13 caracteres (solo letras y números).';
-    return '';
-  },
+  return Object.keys(errPersonal).length === 0;
 };
 
-const validarCampo = (campo) => {
-  const mensaje = REGLAS[campo]?.(form[campo]) || '';
-  if (mensaje) {
-    errores[campo] = mensaje;
-    return false;
-  }
-  delete errores[campo];
-  return true;
-};
-
-const validarTodo = () => Object.keys(REGLAS).map(validarCampo).every(Boolean);
-
-const campoClase = (campo) => [
-  'w-full px-4 py-3 bg-gray-50 border rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 transition-all',
-  errores[campo] ? 'border-red-300 focus:ring-red-500' : 'border-gray-200 focus:ring-indigo-600',
-].join(' ');
-
-const guardarPerfil = async () => {
-  mensajeExito.value = '';
-  errorGeneral.value = '';
-
-  if (!validarTodo()) {
-    errorGeneral.value = 'Revisa los campos marcados antes de continuar.';
-    return;
-  }
-
-  guardando.value = true;
+const guardarPersonal = async () => {
+  okPersonal.value = '';
+  falloPersonal.value = '';
+  if (!validarPersonal()) return;
+  guardandoPersonal.value = true;
   try {
-    await axios.patch('/api/user/perfil', {
-      nombre: form.nombre,
-      telefono: form.telefono || null,
-      rfc: form.rfc || null,
-    });
-
-    // Refresca el estado compartido (Navbar, etc.) con los datos ya guardados.
-    await fetchUser();
-    mensajeExito.value = 'Perfil actualizado correctamente.';
-  } catch (err) {
-    const data = err.response?.data;
-    if (err.response?.status === 422 && data?.errors) {
-      Object.entries(data.errors).forEach(([campo, mensajes]) => {
-        errores[campo] = mensajes[0];
-      });
-      errorGeneral.value = 'Revisa los campos marcados antes de continuar.';
-    } else {
-      errorGeneral.value = data?.message || 'No se pudo actualizar el perfil. Intenta de nuevo.';
-    }
+    await api.patch('/api/user/perfil', { nombre: personal.nombre, telefono: personal.telefono || null }, { silencioso: true });
+    await fetchUser(); // el Navbar y el resto leen el mismo usuario compartido
+    okPersonal.value = 'Datos personales actualizados.';
+  } catch (e) {
+    Object.entries(e.errores ?? {}).forEach(([campo, msgs]) => { errPersonal[campo] = msgs[0]; });
+    falloPersonal.value = Object.keys(e.errores ?? {}).length ? 'Revisa los campos marcados.' : e.message;
   } finally {
-    guardando.value = false;
+    guardandoPersonal.value = false;
   }
 };
+
+// ───────── Datos fiscales ─────────
+const PATRON_RFC_FISCAL = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
+const regimenes = ref([]);
+const usos = ref([]);
+const fiscal = reactive({ rfc: '', razon_social: '', regimen_fiscal: '', codigo_postal: '', uso_cfdi: '', correo_facturacion: '' });
+const errFiscal = reactive({});
+const guardandoFiscal = ref(false);
+const okFiscal = ref('');
+const falloFiscal = ref('');
+const tieneFiscales = ref(false);
+
+const validarFiscal = () => {
+  Object.keys(errFiscal).forEach((k) => delete errFiscal[k]);
+  if (!PATRON_RFC_FISCAL.test(fiscal.rfc)) errFiscal.rfc = 'El RFC debe tener 12 o 13 caracteres con el formato oficial.';
+  if (!fiscal.razon_social.trim()) errFiscal.razon_social = 'Escribe tu nombre o razón social tal como aparece en tu constancia.';
+  if (!fiscal.regimen_fiscal) errFiscal.regimen_fiscal = 'Elige tu régimen fiscal.';
+  if (!/^\d{5}$/.test(fiscal.codigo_postal)) errFiscal.codigo_postal = 'El código postal debe tener 5 dígitos.';
+  if (!fiscal.uso_cfdi) errFiscal.uso_cfdi = 'Elige el uso de CFDI.';
+  if (fiscal.correo_facturacion && !/^\S+@\S+\.\S+$/.test(fiscal.correo_facturacion)) errFiscal.correo_facturacion = 'Escribe un correo válido.';
+
+  return Object.keys(errFiscal).length === 0;
+};
+
+const guardarFiscal = async () => {
+  okFiscal.value = '';
+  falloFiscal.value = '';
+  if (!validarFiscal()) return;
+  guardandoFiscal.value = true;
+  try {
+    const payload = { ...fiscal, correo_facturacion: fiscal.correo_facturacion || null };
+    await api.put('/api/perfil/datos-fiscales', payload, { silencioso: true });
+    tieneFiscales.value = true;
+    okFiscal.value = 'Datos fiscales guardados.';
+  } catch (e) {
+    Object.entries(e.errores ?? {}).forEach(([campo, msgs]) => { errFiscal[campo] = msgs[0]; });
+    falloFiscal.value = Object.keys(e.errores ?? {}).length ? 'Revisa los campos marcados.' : e.message;
+  } finally {
+    guardandoFiscal.value = false;
+  }
+};
+
+onMounted(async () => {
+  const [catalogo, datos] = await Promise.allSettled([
+    api.get('/api/catalogos', { silencioso: true }),
+    api.get('/api/perfil/datos-fiscales', { silencioso: true }),
+  ]);
+  if (catalogo.status === 'fulfilled') {
+    regimenes.value = catalogo.value.regimenes_fiscales ?? [];
+    usos.value = catalogo.value.usos_cfdi ?? [];
+  } else {
+    falloFiscal.value = 'No pudimos cargar las opciones fiscales. Recarga la página.';
+  }
+  if (datos.status === 'fulfilled' && datos.value.data) {
+    Object.assign(fiscal, { correo_facturacion: '', ...datos.value.data });
+    fiscal.correo_facturacion = datos.value.data.correo_facturacion ?? '';
+    tieneFiscales.value = true;
+  }
+});
 </script>
+
+<template>
+  <div class="mx-auto my-10 w-full max-w-2xl space-y-6 px-4">
+    <header class="card flex items-center gap-4 p-6">
+      <div class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-xl font-black text-brand-text" aria-hidden="true">{{ inicial }}</div>
+      <div class="min-w-0">
+        <h1 class="text-xl font-extrabold text-ink">Mi perfil</h1>
+        <p class="truncate text-sm text-ink-muted">{{ user?.correo }}</p>
+      </div>
+    </header>
+
+    <p v-if="faltaTelefono" class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+      <Lightbulb class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      Agrega tu teléfono de 10 dígitos para completar tu perfil.
+    </p>
+
+    <!-- Datos personales -->
+    <section class="card p-6" aria-labelledby="t-personal">
+      <h2 id="t-personal" class="text-lg font-bold text-ink">Datos personales</h2>
+      <form class="mt-4 space-y-4" novalidate @submit.prevent="guardarPersonal">
+        <FormField v-slot="{ id, describedby, invalid }" label="Nombre completo" requerido :error="errPersonal.nombre">
+          <input :id="id" :value="personal.nombre" type="text" autocomplete="name" class="field" :aria-invalid="invalid" :aria-describedby="describedby"
+            @keydown="onKeydownNombre" @input="personal.nombre = sanearNombre($event.target.value)" />
+        </FormField>
+        <FormField v-slot="{ id, describedby, invalid }" label="Teléfono (10 dígitos)" :error="errPersonal.telefono">
+          <input :id="id" :value="personal.telefono" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" class="field" :aria-invalid="invalid" :aria-describedby="describedby"
+            @keydown="onKeydownTelefono" @input="personal.telefono = sanearTelefono($event.target.value)" />
+        </FormField>
+
+        <p v-if="falloPersonal" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ falloPersonal }}</p>
+        <p v-if="okPersonal" role="status" class="flex items-center gap-1.5 text-sm font-semibold text-cta dark:text-emerald-300"><CircleCheck class="size-4" aria-hidden="true" /> {{ okPersonal }}</p>
+        <button type="submit" class="btn-primary px-5 py-2.5" :disabled="guardandoPersonal">{{ guardandoPersonal ? 'Guardando…' : 'Guardar datos personales' }}</button>
+      </form>
+    </section>
+
+    <!-- Datos fiscales -->
+    <section class="card p-6" aria-labelledby="t-fiscal">
+      <h2 id="t-fiscal" class="text-lg font-bold text-ink">Datos para factura</h2>
+      <p class="mt-1 text-sm text-ink-muted">
+        Se usan cuando marcas «Requiero factura» al comprar. Registramos tu solicitud de factura con estos datos; no se emite automáticamente al pagar.
+      </p>
+      <form class="mt-4 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="guardarFiscal">
+        <FormField v-slot="{ id, describedby, invalid }" label="RFC" requerido :error="errFiscal.rfc" ayuda="12 caracteres (moral) o 13 (física)">
+          <input :id="id" v-model="fiscal.rfc" type="text" maxlength="13" autocomplete="off" class="field uppercase" :aria-invalid="invalid" :aria-describedby="describedby" @input="fiscal.rfc = fiscal.rfc.toUpperCase().replace(/[^A-ZÑ&0-9]/g, '')" />
+        </FormField>
+        <FormField v-slot="{ id, describedby, invalid }" label="Nombre o razón social" requerido :error="errFiscal.razon_social">
+          <input :id="id" v-model="fiscal.razon_social" type="text" maxlength="255" class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
+        </FormField>
+        <FormField v-slot="{ id, describedby, invalid }" label="Régimen fiscal" requerido :error="errFiscal.regimen_fiscal">
+          <select :id="id" v-model="fiscal.regimen_fiscal" class="field" :aria-invalid="invalid" :aria-describedby="describedby">
+            <option value="" disabled>Elige una opción</option>
+            <option v-for="r in regimenes" :key="r.clave" :value="r.clave">{{ r.clave }} · {{ r.descripcion }}</option>
+          </select>
+        </FormField>
+        <FormField v-slot="{ id, describedby, invalid }" label="Código postal fiscal" requerido :error="errFiscal.codigo_postal">
+          <input :id="id" v-model="fiscal.codigo_postal" type="text" inputmode="numeric" maxlength="5" autocomplete="postal-code" class="field" :aria-invalid="invalid" :aria-describedby="describedby" @input="fiscal.codigo_postal = fiscal.codigo_postal.replace(/\D/g, '')" />
+        </FormField>
+        <FormField v-slot="{ id, describedby, invalid }" label="Uso de CFDI" requerido :error="errFiscal.uso_cfdi">
+          <select :id="id" v-model="fiscal.uso_cfdi" class="field" :aria-invalid="invalid" :aria-describedby="describedby">
+            <option value="" disabled>Elige una opción</option>
+            <option v-for="u in usos" :key="u.clave" :value="u.clave">{{ u.clave }} · {{ u.descripcion }}</option>
+          </select>
+        </FormField>
+        <FormField v-slot="{ id, describedby, invalid }" label="Correo de facturación (opcional)" :error="errFiscal.correo_facturacion">
+          <input :id="id" v-model="fiscal.correo_facturacion" type="email" autocomplete="email" class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
+        </FormField>
+
+        <div class="space-y-3 sm:col-span-2">
+          <p v-if="falloFiscal" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ falloFiscal }}</p>
+          <p v-if="okFiscal" role="status" class="flex items-center gap-1.5 text-sm font-semibold text-cta dark:text-emerald-300"><CircleCheck class="size-4" aria-hidden="true" /> {{ okFiscal }}</p>
+          <button type="submit" class="btn-primary px-5 py-2.5" :disabled="guardandoFiscal">{{ guardandoFiscal ? 'Guardando…' : tieneFiscales ? 'Actualizar datos fiscales' : 'Guardar datos fiscales' }}</button>
+        </div>
+      </form>
+    </section>
+
+    <button type="button" class="btn-ghost px-5 py-2.5 text-sm text-danger dark:text-rose-300" @click="logout">
+      <LogOut class="size-4" aria-hidden="true" /> Cerrar sesión
+    </button>
+  </div>
+</template>

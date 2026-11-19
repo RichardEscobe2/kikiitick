@@ -1,159 +1,65 @@
-<template>
-  <div class="min-h-screen bg-canvas pb-10">
-
-    <!-- Temporizador de la reserva -->
-    <div class="sticky top-0 z-40 shadow-md" :class="segundos <= 60 ? 'bg-rose-600 text-white' : 'bg-amber-400 text-amber-950'">
-      <div class="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-center gap-3 text-center flex-wrap" role="timer" aria-live="off">
-        <span class="text-sm font-black">⏱️ Asientos retenidos</span>
-        <span class="text-sm font-bold">
-          Completa tu compra en <span class="font-mono text-base">{{ tiempoFormateado }}</span> o se liberarán.
-        </span>
-      </div>
-    </div>
-
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-5">
-      <!-- Pasos de compra -->
-      <ol class="flex items-center gap-2 text-xs font-bold" aria-label="Progreso de compra">
-        <li class="flex items-center gap-2 text-emerald-700"><span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center" aria-hidden="true">✓</span> Asientos</li>
-        <li class="h-px flex-1 bg-emerald-300" aria-hidden="true"></li>
-        <li class="flex items-center gap-2 text-indigo-700" aria-current="step"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center" aria-hidden="true">2</span> Pago</li>
-        <li class="h-px flex-1 bg-gray-300" aria-hidden="true"></li>
-        <li class="flex items-center gap-2 text-gray-500"><span class="w-6 h-6 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center" aria-hidden="true">3</span> Boletos</li>
-      </ol>
-
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h1 class="text-xl font-black text-gray-900">Confirma y paga tu orden</h1>
-          <p v-if="evento" class="text-xs text-gray-500">{{ evento.titulo }} · {{ formatearFecha(evento.fecha_hora) }}</p>
-        </div>
-        <router-link :to="{ name: 'EventoLanding', params: { id: route.params.id } }" class="text-xs text-indigo-600 font-bold hover:underline shrink-0">
-          ← Volver al evento
-        </router-link>
-      </div>
-
-      <div v-if="errorMsg" role="alert" class="p-3 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r-xl">{{ errorMsg }}</div>
-
-      <div v-if="cargando" class="text-center py-16 bg-white rounded-2xl border border-gray-100">
-        <div class="inline-block animate-spin text-4xl mb-3">🎟️</div>
-        <p class="text-sm text-gray-500">Preparando tu orden…</p>
-      </div>
-
-      <div v-else class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
-        <!-- Resumen de la orden -->
-        <section class="lg:col-span-3 card p-6" aria-label="Resumen de la orden">
-          <h2 class="text-sm font-bold text-gray-900 pb-3 border-b border-gray-100">🛒 Resumen de tu orden</h2>
-
-          <ul class="divide-y divide-gray-100">
-            <li v-for="s in reserva.asientos" :key="s.id" class="py-3 flex items-center justify-between gap-3 text-sm">
-              <div class="min-w-0">
-                <p class="font-semibold text-gray-900 truncate">{{ s.nombre_zona }} · Asiento <span class="font-mono">{{ s.etiqueta }}</span></p>
-                <p class="text-[11px] text-gray-500">{{ teatro?.nombre }}</p>
-              </div>
-              <span class="font-bold text-gray-800 tabular-nums">${{ formatearPrecio(s.precio_base) }}</span>
-            </li>
-          </ul>
-
-          <dl class="pt-4 border-t border-gray-100 space-y-2 text-sm">
-            <div class="flex justify-between text-gray-600"><dt>Cantidad de boletos</dt><dd>{{ reserva.asientos.length }}</dd></div>
-            <div class="flex justify-between text-gray-600"><dt>Subtotal boletos</dt><dd class="tabular-nums">${{ formatearPrecio(subtotal) }}</dd></div>
-            <div class="flex justify-between text-gray-600"><dt>Cargos por servicio</dt><dd class="tabular-nums">${{ formatearPrecio(comisionTotal) }}</dd></div>
-            <div class="flex justify-between text-lg font-black text-gray-900 pt-2 border-t border-gray-100">
-              <dt>Total a pagar</dt><dd class="text-indigo-600 tabular-nums">${{ formatearPrecio(total) }} MXN</dd>
-            </div>
-          </dl>
-        </section>
-
-        <!-- Método de pago -->
-        <section class="lg:col-span-2 card p-6 lg:sticky lg:top-20 ring-1 ring-indigo-100" aria-label="Pago">
-          <h2 class="text-sm font-bold text-gray-900 pb-3 border-b border-gray-100">Método de pago</h2>
-
-          <div class="grid grid-cols-2 gap-2 mt-4 mb-4" role="radiogroup" aria-label="Método de pago">
-            <button v-for="m in metodos" :key="m.id" type="button" role="radio" :aria-checked="metodoPago === m.id" @click="metodoPago = m.id"
-              :class="['py-2.5 text-xs font-bold rounded-xl border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5',
-                metodoPago === m.id ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-200 text-gray-500 hover:border-gray-300']">
-              {{ m.icono }} {{ m.etiqueta }}
-            </button>
-          </div>
-
-          <div v-if="metodoPago === 'tarjeta'" class="bg-gray-50 rounded-xl p-3.5 text-[11px] text-gray-600 leading-relaxed mb-4">
-            Ingresarás los datos de tu tarjeta de forma segura en la página de pago de <strong>Mercado Pago</strong>
-            (nunca los recibimos ni almacenamos en KikiiTick).
-          </div>
-          <div v-else class="bg-gray-50 rounded-xl p-3.5 text-[11px] text-gray-600 leading-relaxed mb-4">
-            Generarás una ficha con código de barras para pagar en efectivo en cualquier tienda <strong>OXXO</strong> o
-            <strong>7-Eleven</strong>. Válida por 24 horas — tus asientos permanecen apartados mientras tanto.
-          </div>
-
-          <button type="button" @click="confirmarPago" :disabled="procesandoPago"
-            class="btn-cta w-full py-4 text-base">
-            {{ procesandoPago ? '⏳ Procesando…' : (metodoPago === 'tarjeta' ? `💳 Pagar $${formatearPrecio(total)} MXN` : '🏪 Generar ficha de pago OXXO') }}
-          </button>
-          <p class="text-[11px] text-gray-500 text-center mt-3">🔒 Pago cifrado procesado por Mercado Pago · No almacenamos datos de tu tarjeta</p>
-        </section>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, ref, toRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { axios } from '../composables/useAuth';
+import { CreditCard, Lock, Store } from 'lucide-vue-next';
+import MoneyText from '../Components/ui/MoneyText.vue';
+import { useApi } from '../composables/useApi';
+import { useCountdown } from '../composables/useCountdown';
 import { useReserva } from '../composables/useReserva';
 
 const route = useRoute();
 const router = useRouter();
-const { reserva, limpiar, vigentePara, segundosRestantes } = useReserva();
+const api = useApi();
+const { reserva, limpiar, vigentePara } = useReserva();
 
 const cargando = ref(true);
 const errorMsg = ref('');
 const evento = ref(null);
 const teatro = ref(null);
-const metodoPago = ref('tarjeta'); // 'tarjeta' | 'oxxo'
+const metodoPago = ref('tarjeta'); // 'tarjeta' | 'oxxo' (ambos por Mercado Pago Checkout Pro)
 const procesandoPago = ref(false);
-const metodos = [
-  { id: 'tarjeta', icono: '💳', etiqueta: 'Tarjeta' },
-  { id: 'oxxo', icono: '🏪', etiqueta: 'Efectivo' },
+const tieneDatosFiscales = ref(false);
+const requiereFactura = ref(false);
+
+const METODOS = [
+  { id: 'tarjeta', icono: CreditCard, etiqueta: 'Tarjeta' },
+  { id: 'oxxo', icono: Store, etiqueta: 'Efectivo en OXXO' },
 ];
 
-const segundos = ref(0);
-let reloj = null;
-const tiempoFormateado = computed(() =>
-  `${String(Math.floor(segundos.value / 60)).padStart(2, '0')}:${String(segundos.value % 60).padStart(2, '0')}`
-);
-
-const formatearPrecio = (v) => { const n = Number(v); return isNaN(n) ? '0.00' : n.toFixed(2); };
 const formatearFecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
-
 const subtotal = computed(() => reserva.asientos.reduce((a, s) => a + Number(s.precio_base || 0), 0));
-// Comisión por boleto congelada al seleccionarlo (fija del evento + la de su zona); respaldo: la del evento.
+// Cargo por boleto congelado al elegirlo (fijo del evento + el de su zona); respaldo: el del evento.
 const comisionTotal = computed(() => reserva.asientos.reduce((a, s) => a + Number(s.comision ?? evento.value?.comision_fija_empresa ?? 0), 0));
 const total = computed(() => subtotal.value + comisionTotal.value);
 
+// El reloj visible lo pinta CheckoutLayout (meta.temporizador); aquí solo se actúa al vencer.
 const volverPorExpiracion = () => {
   limpiar();
   router.replace({ name: 'EventoLanding', params: { id: route.params.id }, query: { expirada: '1' } });
 };
+useCountdown(toRef(reserva, 'expiraEn'), { onExpire: volverPorExpiracion });
 
-// 💳 Tarjeta y 🏪 OXXO comparten el flujo real: Mercado Pago Checkout Pro (redirect a init_point).
-// Nunca capturamos datos de tarjeta en nuestro propio formulario.
-const confirmarPago = async () => {
+// Mercado Pago Checkout Pro: se crea la orden y se redirige a `init_point`. Nunca capturamos datos de tarjeta aquí.
+const pagar = async () => {
   errorMsg.value = '';
   procesandoPago.value = true;
   try {
-    const { data } = await axios.post('/api/boletos/comprar', {
+    const data = await api.post('/api/boletos/comprar', {
       evento_id: Number(route.params.id),
       asiento_ids: reserva.asientos.map((a) => a.id),
       metodo_pago: metodoPago.value,
-    });
-    clearInterval(reloj);
+      requiere_factura: requiereFactura.value,
+    }, { silencioso: true });
+
     limpiar();
-    if (data.init_point) { window.location.href = data.init_point; return; }
+    if (data.init_point) {
+      window.location.assign(data.init_point);
+      return;
+    }
     router.push({ name: 'ConfirmacionCompra', params: { ordenId: data.venta_id } });
-  } catch (err) {
-    errorMsg.value = err.response
-      ? (err.response.data?.message || 'Ocurrió un problema al procesar el pago.')
-      : 'Error al conectar con el servicio de procesamiento de pago.';
+  } catch (e) {
+    // La reserva sigue vigente: el comprador puede reintentar sin perder sus asientos.
+    errorMsg.value = e.message;
   } finally {
     procesandoPago.value = false;
   }
@@ -161,23 +67,102 @@ const confirmarPago = async () => {
 
 onMounted(async () => {
   // Sin reserva vigente de este evento (refresco tardío, enlace directo, expirada): de vuelta al mapa.
-  if (!vigentePara(route.params.id)) { router.replace({ name: 'EventoLanding', params: { id: route.params.id } }); return; }
-
-  segundos.value = segundosRestantes();
-  reloj = setInterval(() => {
-    segundos.value = segundosRestantes();
-    if (segundos.value <= 0) { clearInterval(reloj); volverPorExpiracion(); }
-  }, 1000);
-
-  try {
-    const { data } = await axios.get(`/api/eventos/${route.params.id}/mapa`);
-    evento.value = data.evento;
-    teatro.value = data.teatro;
-  } catch {
-    errorMsg.value = 'No se pudieron cargar los datos del evento, pero tu reserva sigue activa.';
-  } finally {
-    cargando.value = false;
+  if (!vigentePara(route.params.id)) {
+    router.replace({ name: 'EventoLanding', params: { id: route.params.id } });
+    return;
   }
+
+  const [mapa, fiscales] = await Promise.allSettled([
+    api.get(`/api/eventos/${route.params.id}/mapa`, { silencioso: true }),
+    api.get('/api/perfil/datos-fiscales', { silencioso: true }),
+  ]);
+  if (mapa.status === 'fulfilled') {
+    evento.value = mapa.value.evento;
+    teatro.value = mapa.value.teatro;
+  } else {
+    errorMsg.value = 'No se pudieron cargar los datos del evento, pero tu reserva sigue activa.';
+  }
+  tieneDatosFiscales.value = fiscales.status === 'fulfilled' && !!fiscales.value.data;
+  cargando.value = false;
 });
-onUnmounted(() => clearInterval(reloj));
 </script>
+
+<template>
+  <div class="space-y-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-black text-ink">Confirma y paga tu orden</h1>
+        <p v-if="evento" class="text-sm text-ink-muted">{{ evento.titulo }} · {{ formatearFecha(evento.fecha_hora) }}</p>
+      </div>
+      <router-link :to="{ name: 'EventoLanding', params: { id: route.params.id } }" class="text-sm font-bold text-brand-text hover:underline">Volver al evento</router-link>
+    </div>
+
+    <p v-if="errorMsg" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ errorMsg }}</p>
+
+    <p v-if="cargando" role="status" class="card py-16 text-center text-sm text-ink-muted">Preparando tu orden…</p>
+
+    <div v-else class="grid grid-cols-1 items-start gap-6 lg:grid-cols-5">
+      <section class="card p-6 lg:col-span-3" aria-labelledby="t-resumen">
+        <h2 id="t-resumen" class="border-b border-line/50 pb-3 text-sm font-bold text-ink">Resumen de tu orden</h2>
+        <ul class="divide-y divide-line/50">
+          <li v-for="s in reserva.asientos" :key="s.id" class="flex items-center justify-between gap-3 py-3 text-sm">
+            <div class="min-w-0">
+              <p class="truncate font-semibold text-ink">{{ s.nombre_zona }} · Asiento <span class="font-mono">{{ s.etiqueta }}</span></p>
+              <p class="text-xs text-ink-muted">{{ teatro?.nombre }}</p>
+            </div>
+            <MoneyText :valor="s.precio_base" :mostrar-moneda="false" class="font-bold text-ink" />
+          </li>
+        </ul>
+        <dl class="space-y-2 border-t border-line/50 pt-4 text-sm">
+          <div class="flex justify-between text-ink-muted"><dt>Cantidad de boletos</dt><dd data-testid="cantidad">{{ reserva.asientos.length }}</dd></div>
+          <div class="flex justify-between text-ink-muted"><dt>Subtotal boletos</dt><dd data-testid="subtotal"><MoneyText :valor="subtotal" :mostrar-moneda="false" /></dd></div>
+          <div class="flex justify-between text-ink-muted"><dt>Cargos por servicio</dt><dd data-testid="comisiones"><MoneyText :valor="comisionTotal" :mostrar-moneda="false" /></dd></div>
+          <div class="flex justify-between border-t border-line/50 pt-2 text-lg font-black text-ink">
+            <dt>Total a pagar</dt><dd data-testid="total" class="text-brand-text"><MoneyText :valor="total" /></dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card p-6 ring-1 ring-brand lg:sticky lg:top-6 lg:col-span-2" aria-labelledby="t-pago">
+        <h2 id="t-pago" class="border-b border-line/50 pb-3 text-sm font-bold text-ink">Método de pago</h2>
+
+        <div class="mb-4 mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Método de pago">
+          <button
+            v-for="m in METODOS"
+            :key="m.id"
+            type="button"
+            role="radio"
+            :aria-checked="metodoPago === m.id"
+            :class="['flex items-center justify-center gap-1.5 rounded-xl border-2 py-2.5 text-xs font-bold transition-all', metodoPago === m.id ? 'border-brand bg-brand-soft text-brand-text' : 'border-line text-ink-muted hover:border-brand/40']"
+            @click="metodoPago = m.id"
+          >
+            <component :is="m.icono" class="size-4" aria-hidden="true" /> {{ m.etiqueta }}
+          </button>
+        </div>
+
+        <p v-if="metodoPago === 'tarjeta'" class="mb-4 rounded-xl bg-surface-low p-3.5 text-xs leading-relaxed text-ink-muted">
+          Te llevamos a la página de pago de <strong>Mercado Pago</strong>: ahí escribes los datos de tu tarjeta. KikiiTick no los recibe ni los guarda.
+        </p>
+        <p v-else class="mb-4 rounded-xl bg-surface-low p-3.5 text-xs leading-relaxed text-ink-muted">
+          Pagarás en efectivo en una tienda <strong>OXXO</strong> con la ficha que te muestra Mercado Pago. Tus asientos quedan apartados 24 horas.
+        </p>
+
+        <div class="mb-4 text-sm">
+          <label class="flex items-start gap-2" :class="tieneDatosFiscales ? 'cursor-pointer' : 'opacity-70'">
+            <input v-model="requiereFactura" type="checkbox" class="mt-1 size-4 rounded border-line accent-brand" :disabled="!tieneDatosFiscales" />
+            <span class="text-ink">Requiero factura</span>
+          </label>
+          <p v-if="!tieneDatosFiscales" class="ml-6 mt-1 text-xs text-ink-muted">
+            Para solicitar factura registra tus <router-link to="/perfil" class="font-semibold text-brand-text underline">datos fiscales</router-link>.
+          </p>
+          <p v-else-if="requiereFactura" class="ml-6 mt-1 text-xs text-ink-muted">Registraremos tu solicitud de factura con los datos de tu perfil.</p>
+        </div>
+
+        <button type="button" data-testid="pagar" class="btn-cta w-full py-4 text-base" :disabled="procesandoPago" @click="pagar">
+          <Lock class="size-4" aria-hidden="true" />
+          {{ procesandoPago ? 'Procesando…' : metodoPago === 'tarjeta' ? 'Pagar con Mercado Pago' : 'Generar ficha de pago OXXO' }}
+        </button>
+      </section>
+    </div>
+  </div>
+</template>

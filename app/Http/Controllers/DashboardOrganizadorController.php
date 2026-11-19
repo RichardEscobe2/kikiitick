@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Asiento;
 use App\Models\AsientoEvento;
 use App\Models\Evento;
-use App\Models\Teatro;
 use App\Models\ZonaEvento;
+use App\Services\KpiOrganizadorService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,12 +24,30 @@ class DashboardOrganizadorController extends Controller
 {
     private function eventoAutorizado($user, $id): ?Evento
     {
-        $q = Evento::query();
-        if ($user->rol !== 'admin') {
-            $q->whereIn('teatro_id', Teatro::where('usuario_id', $user->id)->select('id'));
-        }
+        $evento = Evento::find($id);
 
-        return $q->find($id);
+        return $evento && $user->can('view', $evento) ? $evento : null;
+    }
+
+    /**
+     * GET /api/organizador/dashboard — KPIs consolidados del organizador (o del admin) sobre SUS recintos:
+     * financieros, pérdidas/mermas, ocupación por recinto/evento y rendimiento de personal y taquillas.
+     * Filtros opcionales: desde, hasta, evento_id, teatro_id (ver KpiOrganizadorService).
+     */
+    public function resumen(Request $request, KpiOrganizadorService $kpis)
+    {
+        $filtros = $request->validate([
+            'desde' => 'nullable|date',
+            'hasta' => 'nullable|date|after_or_equal:desde',
+            'evento_id' => 'nullable|integer',
+            'teatro_id' => 'nullable|integer',
+        ]);
+
+        $datos = $kpis->calcular($request->user(), $filtros);
+
+        return $datos === null
+            ? response()->json(['message' => 'Recinto o evento no encontrado o no autorizado.'], 404)
+            : response()->json($datos);
     }
 
     public function show(Request $request, $id)
@@ -50,12 +68,12 @@ class DashboardOrganizadorController extends Controller
         }
 
         $d = $this->calcular($evento);
-        $nombre = 'dashboard-evento-' . $evento->id . '.csv';
+        $nombre = 'dashboard-evento-'.$evento->id.'.csv';
 
         return response()->streamDownload(function () use ($d) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM para Excel
-            $limpiar = fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'" . $v : $v; // anti CSV-injection
+            $limpiar = fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'".$v : $v; // anti CSV-injection
             fputcsv($out, ['Evento', $limpiar($d['evento']['titulo']), 'Estatus', $d['evento']['estatus']]);
             fputcsv($out, []);
             fputcsv($out, ['Ingresos brutos', 'Comisiones', 'Ingreso neto']);
@@ -88,7 +106,7 @@ class DashboardOrganizadorController extends Controller
             return [
                 'ordenes' => $ids->count(),
                 'boletos' => $ids->isEmpty() ? 0 : (int) DB::table('detalles_venta')->whereIn('venta_id', $ids)->sum('cantidad'),
-                'total'   => (float) (clone $q)->sum('monto_total'),
+                'total' => (float) (clone $q)->sum('monto_total'),
             ];
         };
 
@@ -110,6 +128,7 @@ class DashboardOrganizadorController extends Controller
             if ($seat->estado === 'reservado' && (! $seat->reservado_hasta || $seat->reservado_hasta->gte($ahora))) {
                 return 'reservados';
             }
+
             // Libre (o reserva vencida): solo cuenta como disponible si es vendible (zona con tarifa > 0).
             return ($zona && (float) $zona->precio_base > 0) ? 'disponibles' : 'no_vendibles';
         };
@@ -137,13 +156,13 @@ class DashboardOrganizadorController extends Controller
             $c = $porZonaConteo[$z->id] ?? [];
 
             return [
-                'zona'        => $z->nombre,
+                'zona' => $z->nombre,
                 'precio_base' => (float) $z->precio_base,
-                'capacidad'   => array_sum($c),
-                'vendidos'    => (int) ($c['vendidos'] ?? 0),
-                'reservados'  => (int) ($c['reservados'] ?? 0),
+                'capacidad' => array_sum($c),
+                'vendidos' => (int) ($c['vendidos'] ?? 0),
+                'reservados' => (int) ($c['reservados'] ?? 0),
                 'disponibles' => (int) ($c['disponibles'] ?? 0),
-                'recaudado'   => (float) ($recaudado[$z->id] ?? 0),
+                'recaudado' => (float) ($recaudado[$z->id] ?? 0),
             ];
         })->values()->all();
 
@@ -153,12 +172,12 @@ class DashboardOrganizadorController extends Controller
             DB::table('accesos')->whereIn('venta_id', $idsPagadas)->selectRaw('estatus, COUNT(*) n')->groupBy('estatus')->pluck('n', 'estatus');
 
         return [
-            'evento'    => ['id' => $evento->id, 'titulo' => $evento->titulo, 'estatus' => $evento->estatus],
-            'ingresos'  => ['brutos' => (float) $tot->brutos, 'comisiones' => (float) $tot->comisiones, 'neto' => (float) $tot->neto],
-            'canales'   => ['online' => $canal(false), 'taquilla' => $canal(true)],
+            'evento' => ['id' => $evento->id, 'titulo' => $evento->titulo, 'estatus' => $evento->estatus],
+            'ingresos' => ['brutos' => (float) $tot->brutos, 'comisiones' => (float) $tot->comisiones, 'neto' => (float) $tot->neto],
+            'canales' => ['online' => $canal(false), 'taquilla' => $canal(true)],
             'ocupacion' => ['total' => $capacidad] + $ocupacion,
-            'accesos'   => ['validados' => (int) ($accesos['validado'] ?? 0), 'pendientes' => (int) ($accesos['pendiente'] ?? 0)],
-            'por_zona'  => $porZona,
+            'accesos' => ['validados' => (int) ($accesos['validado'] ?? 0), 'pendientes' => (int) ($accesos['pendiente'] ?? 0)],
+            'por_zona' => $porZona,
         ];
     }
 }

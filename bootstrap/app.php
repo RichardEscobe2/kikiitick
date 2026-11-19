@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\SecureHeaders;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -37,7 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         // 🛡️ Cabeceras de seguridad HTTP (OWASP A05) en todas las respuestas
-        $middleware->append(\App\Http\Middleware\SecureHeaders::class);
+        $middleware->append(SecureHeaders::class);
 
         // 💳 Webhook de Mercado Pago: petición externa servidor-a-servidor, no puede
         // llevar token CSRF de sesión. Autenticidad verificada en su lugar mediante la
@@ -48,10 +51,16 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // 🛡️ Alias para los middlewares de verificación de rol (RN-02)
         $middleware->alias([
-            'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
-            'organizador' => \App\Http\Middleware\EnsureUserIsOrganizador::class,
+            'rol' => EnsureRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // 🛡️ Las Policies lanzan AuthorizationException: se responde 403 en español (con el motivo de la Policy si lo trae).
+        $exceptions->render(function (AuthorizationException $e, Request $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                $mensaje = $e->getMessage() === 'This action is unauthorized.' ? 'No tienes permiso para realizar esta acción.' : $e->getMessage();
+
+                return response()->json(['message' => $mensaje], 403);
+            }
+        });
     })->create();

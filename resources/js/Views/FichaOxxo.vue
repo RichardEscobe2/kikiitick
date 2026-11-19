@@ -1,145 +1,91 @@
-<template>
-  <div class="min-h-screen bg-gray-50 py-10 px-4">
-    <div class="max-w-md mx-auto">
-
-      <div v-if="cargando" class="text-center py-20">
-        <div class="inline-block animate-spin text-4xl mb-3">🎟️</div>
-        <p class="text-sm font-medium text-gray-500">Generando tu ficha de pago...</p>
-      </div>
-
-      <div v-else-if="error" class="text-center py-16 bg-white rounded-3xl shadow-sm border border-rose-100 p-8">
-        <div class="text-4xl mb-3">⚠️</div>
-        <h3 class="text-lg font-bold text-gray-900 mb-1">No pudimos generar la ficha</h3>
-        <p class="text-xs text-gray-500 mb-4">{{ error }}</p>
-        <router-link to="/" class="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl">Volver al Inicio</router-link>
-      </div>
-
-      <template v-else>
-        <div class="text-center mb-6 print:hidden">
-          <div class="text-5xl mb-2">🏪</div>
-          <h1 class="text-2xl font-black text-gray-900">¡Ficha de Pago Generada!</h1>
-          <p class="text-sm text-gray-500 mt-1">Paga en efectivo en cualquier tienda OXXO o 7-Eleven</p>
-        </div>
-
-        <div id="voucher-card" class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-          <div class="bg-gray-900 text-white text-center py-4">
-            <p class="text-xs uppercase tracking-widest text-gray-300">KikiiTick · Orden</p>
-            <p class="text-lg font-black">{{ orden.folio }}</p>
-          </div>
-
-          <div class="p-6 space-y-5">
-            <div class="text-center">
-              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Código de Barras / Referencia</p>
-              <svg ref="barcodeRef" class="mx-auto max-w-full"></svg>
-              <p class="font-mono text-sm font-bold text-gray-700 mt-1 tracking-widest">{{ referencia }}</p>
-            </div>
-
-            <div class="bg-gray-50 rounded-xl p-4 text-center">
-              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Monto a Pagar</p>
-              <p class="text-3xl font-black text-indigo-600">${{ formatearPrecio(orden.monto_total) }} MXN</p>
-            </div>
-
-            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-800 flex items-start gap-2">
-              <span class="text-base">⏰</span>
-              <span>
-                Esta ficha vence el <strong>{{ formatearFecha(vencimiento) }}</strong>.
-                Tus asientos permanecen apartados hasta entonces; si no se completa el pago, se liberarán automáticamente.
-              </span>
-            </div>
-
-            <p class="text-[11px] text-gray-500 text-center leading-relaxed">
-              Presenta este código en caja e indica que es un pago de servicios/entretenimiento.
-              Recibirás la confirmación de tu compra por correo una vez procesado el pago.
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          @click="descargarPdf"
-          class="w-full mt-4 py-3 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold text-sm rounded-xl shadow-sm transition-all cursor-pointer print:hidden"
-        >
-          ⬇️ Descargar Ficha (PDF)
-        </button>
-      </template>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import JsBarcode from 'jsbarcode';
-import { axios } from '../composables/useAuth';
+import { Clock, Printer, Store, TriangleAlert } from 'lucide-vue-next';
+import MoneyText from '../Components/ui/MoneyText.vue';
+import { useApi } from '../composables/useApi';
+import { estadoOrden, vencimientoEfectivo } from '../utils/orden';
 
 const route = useRoute();
+const api = useApi();
 
 const cargando = ref(true);
 const error = ref('');
 const orden = ref(null);
-const barcodeRef = ref(null);
 
-// 🛡️ Nota de arquitectura: esta referencia codifica el folio REAL de la orden en
-// KikiiTick (Venta.id), no un código de pago en efectivo emitido por Mercado Pago —
-// nuestra integración actual usa Checkout Pro (redirect a init_point), donde MP genera
-// y muestra su propio código OXXO nativamente si el usuario elige esa opción ahí. Este
-// código de barras es útil como referencia de la orden, pero la generación de un
-// voucher OXXO real (con código MP verificable en tienda) requeriría integrar la
-// Payments API de Mercado Pago con payment_method_id: 'oxxo' — no fabricamos un número
-// que aparente ser eso sin un pago real detrás.
-const referencia = computed(() => orden.value?.folio || '');
+const estado = computed(() => (orden.value ? estadoOrden(orden.value) : null));
+const vencimiento = computed(() => vencimientoEfectivo(orden.value?.fecha_venta));
+const formatearFecha = (f) => (f ? f.toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
 
-const formatearPrecio = (val) => {
-  const num = Number(val);
-  return isNaN(num) ? '0.00' : num.toFixed(2);
-};
+const imprimir = () => window.print();
 
-const formatearFecha = (fechaStr) => {
-  if (!fechaStr) return '';
-  return new Date(fechaStr).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
-};
-
-const vencimiento = computed(() => {
-  if (!orden.value?.fecha_venta) return null;
-  const fecha = new Date(orden.value.fecha_venta);
-  fecha.setHours(fecha.getHours() + 24);
-  return fecha.toISOString();
-});
-
-const dibujarBarcode = async () => {
-  await nextTick();
-  if (!barcodeRef.value || !referencia.value) return;
-  JsBarcode(barcodeRef.value, referencia.value, {
-    format: 'CODE128',
-    height: 60,
-    width: 2,
-    fontSize: 0,
-    margin: 0,
-  });
-};
-
-const cargarOrden = async () => {
+onMounted(async () => {
   try {
-    const response = await axios.get(`/api/ventas/${route.params.ordenId}`);
-    orden.value = response.data;
-    await dibujarBarcode();
-  } catch (err) {
-    error.value = err.response
-      ? (err.response.data?.message || 'No se encontró la orden solicitada.')
-      : 'Error de conexión con el servidor.';
+    orden.value = await api.get(`/api/ventas/${route.params.ordenId}`, { silencioso: true });
+  } catch (e) {
+    error.value = e.message;
   } finally {
     cargando.value = false;
   }
-};
-
-const descargarPdf = () => {
-  window.print();
-};
-
-onMounted(() => {
-  cargarOrden();
 });
 </script>
+
+<template>
+  <div class="mx-auto w-full max-w-md py-4">
+    <p v-if="cargando" role="status" class="py-20 text-center text-sm font-medium text-ink-muted">Cargando tu orden…</p>
+
+    <div v-else-if="error" class="card p-8 text-center">
+      <TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" />
+      <h1 class="mb-1 text-lg font-bold text-ink">No pudimos encontrar la orden</h1>
+      <p role="alert" class="mb-4 text-sm text-ink-muted">{{ error }}</p>
+      <router-link to="/" class="btn-primary px-4 py-2 text-sm">Volver al inicio</router-link>
+    </div>
+
+    <template v-else>
+      <header class="mb-6 text-center print:hidden">
+        <Store class="mx-auto mb-2 size-10 text-brand-text" aria-hidden="true" />
+        <h1 class="text-2xl font-black text-ink">Pago en efectivo en OXXO</h1>
+        <p class="mt-1 text-sm text-ink-muted">Resumen de tu orden {{ orden.folio }}</p>
+      </header>
+
+      <div id="voucher-card" class="card overflow-hidden">
+        <div class="bg-night-1 py-4 text-center text-white">
+          <p class="text-xs tracking-widest text-gray-300">KikiiTick · Orden</p>
+          <p class="font-mono text-lg font-black">{{ orden.folio }}</p>
+        </div>
+        <div class="space-y-5 p-6">
+          <div class="rounded-xl bg-surface-low p-4 text-center">
+            <p class="text-xs font-bold text-ink-muted">Monto a pagar</p>
+            <p data-testid="monto" class="text-3xl font-black text-brand-text"><MoneyText :valor="orden.monto_total" /></p>
+          </div>
+
+          <template v-if="estado === 'pendiente_oxxo'">
+            <p class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+              <Clock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>Vence el <strong>{{ formatearFecha(vencimiento) }}</strong>. Tus asientos siguen apartados hasta entonces; si no se paga, se liberan solos.</span>
+            </p>
+            <ol class="list-inside list-decimal space-y-1.5 text-sm leading-relaxed text-ink-muted">
+              <li>Abre la ficha que te mostró <strong>Mercado Pago</strong> al pagar (también te la envía por correo).</li>
+              <li>Acude a una tienda OXXO y paga el monto exacto en efectivo.</li>
+              <li>Cuando Mercado Pago acredite el pago, tus boletos se activan en <router-link to="/mis-boletos" class="font-semibold text-brand-text underline">Mis boletos</router-link>.</li>
+            </ol>
+            <p class="text-xs text-ink-muted">Esta página es un resumen de tu orden: la referencia de pago es la de Mercado Pago, no el folio de KikiiTick.</p>
+          </template>
+
+          <p v-else-if="estado === 'pagada'" data-testid="estado" class="text-center text-sm font-semibold text-cta dark:text-emerald-300">Esta orden ya está pagada. Tus boletos están en Mis boletos.</p>
+          <p v-else data-testid="estado" class="text-center text-sm text-ink-muted">Esta orden ya no admite pago en efectivo ({{ estado === 'cancelada' ? 'se canceló y sus asientos se liberaron' : 'el pago no se completó' }}).</p>
+        </div>
+      </div>
+
+      <div class="mt-4 flex flex-col gap-3 sm:flex-row print:hidden">
+        <button type="button" class="btn-ghost flex-1 py-3 text-sm" @click="imprimir">
+          <Printer class="size-4" aria-hidden="true" /> Imprimir resumen
+        </button>
+        <router-link :to="{ name: 'ConfirmacionCompra', params: { ordenId: orden.id } }" class="btn-primary flex-1 py-3 text-sm">Ver estado de mi orden</router-link>
+      </div>
+    </template>
+  </div>
+</template>
 
 <style>
 @media print {

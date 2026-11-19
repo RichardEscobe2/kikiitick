@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('nombre');
             $table->string('ubicacion');
             $table->integer('capacidad_total');
-            
+
             // Matriz física global del teatro
             $table->integer('filas_totales')->default(10);
             $table->integer('asientos_por_fila')->default(20);

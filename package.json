@@ -4,20 +4,24 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test": "vitest"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",
+        "@vue/test-utils": "^2.6.0",
         "concurrently": "^9.0.1",
+        "jsdom": "^31.0.1",
         "laravel-vite-plugin": "^3.1",
         "tailwindcss": "^4.0.0",
-        "vite": "^8.0.0"
+        "vite": "^8.0.0",
+        "vitest": "^5.1.1"
     },
     "dependencies": {
         "@vitejs/plugin-vue": "^6.0.8",
         "axios": "^1.18.1",
-        "jsbarcode": "^3.12.3",
         "jsqr": "^1.4.0",
+        "lucide-vue-next": "^1.0.0",
         "qrcode": "^1.5.4",
         "vue": "^3.5.40",
         "vue-router": "^4.6.4"

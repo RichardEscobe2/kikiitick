@@ -12,9 +12,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('teatro_id')->constrained('teatros')->cascadeOnDelete()->cascadeOnUpdate();
             $table->string('nombre_zona', 100);
-            $table->enum('nivel_proximidad', ['0x','1x', '2x', '3x', '4x']);
+            $table->enum('nivel_proximidad', ['0x', '1x', '2x', '3x', '4x']);
             $table->integer('capacidad_asientos');
-            
+
             // Rangos de filas asignadas a la zona
             $table->string('fila_inicio', 5)->nullable();
             $table->string('fila_fin', 5)->nullable();

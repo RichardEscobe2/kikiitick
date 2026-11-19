@@ -23,8 +23,7 @@ class LayoutRecintoController extends Controller
     public function __construct(
         private readonly LayoutRecintoService $layouts,
         private readonly LayoutGeneratorService $generador,
-    ) {
-    }
+    ) {}
 
     public function index(Request $request, $teatroId): JsonResponse
     {
@@ -35,7 +34,7 @@ class LayoutRecintoController extends Controller
 
         $lista = LayoutRecinto::where('teatro_id', $teatro->id)->orderBy('version')->get()->map(function (LayoutRecinto $l) use ($teatro) {
             return $this->resumen($l) + [
-                'activo'        => $teatro->layout_activo_id === $l->id,
+                'activo' => $teatro->layout_activo_id === $l->id,
                 'eventos_count' => Evento::where('layout_id', $l->id)->count(),
             ];
         });
@@ -52,13 +51,13 @@ class LayoutRecintoController extends Controller
         }
 
         $data = $request->validate([
-            'modo'              => 'required|in:generar,clonar',
-            'layout_origen_id'  => 'required_if:modo,clonar|nullable|integer',
-            'tipo_escenario'    => 'required_if:modo,generar|nullable|in:frontal,centro',
-            'filas'             => 'required_if:modo,generar|nullable|integer|min:1|max:26',
+            'modo' => 'required|in:generar,clonar',
+            'layout_origen_id' => 'required_if:modo,clonar|nullable|integer',
+            'tipo_escenario' => 'required_if:modo,generar|nullable|in:frontal,centro',
+            'filas' => 'required_if:modo,generar|nullable|integer|min:1|max:26',
             'asientos_por_fila' => 'required_if:modo,generar|nullable|integer|min:1|max:40',
-            'pasillos_slots'    => 'nullable|array',
-            'pasillos_slots.*'  => 'integer|min:1|max:40',
+            'pasillos_slots' => 'nullable|array',
+            'pasillos_slots.*' => 'integer|min:1|max:40',
         ]);
 
         try {
@@ -86,11 +85,11 @@ class LayoutRecintoController extends Controller
     public function previsualizar(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'tipo_escenario'    => 'required|in:frontal,centro',
-            'filas'             => 'required|integer|min:1|max:26',
+            'tipo_escenario' => 'required|in:frontal,centro',
+            'filas' => 'required|integer|min:1|max:26',
             'asientos_por_fila' => 'required|integer|min:1|max:40',
-            'pasillos_slots'    => 'nullable|array',
-            'pasillos_slots.*'  => 'integer|min:1|max:40',
+            'pasillos_slots' => 'nullable|array',
+            'pasillos_slots.*' => 'integer|min:1|max:40',
         ]);
 
         try {
@@ -100,6 +99,25 @@ class LayoutRecintoController extends Controller
         }
 
         return response()->json($g);
+    }
+
+    /** Atajo de clonado: una nueva versión en borrador a partir de esta (sin tocar la publicada). */
+    public function clonar(Request $request, $id): JsonResponse
+    {
+        [$layout, $error] = $this->layoutAutorizado($request, $id);
+        if ($error) {
+            return $error;
+        }
+
+        try {
+            $nuevo = $this->layouts->clonar($layout);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => ['layout' => [$e->getMessage()]]], 422);
+        } catch (LayoutInvalidoException $e) {
+            return $this->respuestaInvalida($e);
+        }
+
+        return response()->json(['message' => 'Nueva versión creada en borrador.', 'layout' => $this->resumen($nuevo)], 201);
     }
 
     public function show(Request $request, $id): JsonResponse
@@ -124,13 +142,13 @@ class LayoutRecintoController extends Controller
         }
 
         $data = $request->validate([
-            'filas'            => 'required|integer|min:1',
-            'columnas'         => 'required|integer|min:1',
-            'tipo_escenario'   => 'required|in:frontal,centro',
-            'celdas'           => 'required|array|min:1|max:1600',
-            'celdas.*.fila'    => 'required|integer|min:0',
+            'filas' => 'required|integer|min:1',
+            'columnas' => 'required|integer|min:1',
+            'tipo_escenario' => 'required|in:frontal,centro',
+            'celdas' => 'required|array|min:1|max:1600',
+            'celdas.*.fila' => 'required|integer|min:0',
             'celdas.*.columna' => 'required|integer|min:0',
-            'celdas.*.tipo'    => 'required|in:asiento,pasillo,escenario,vacio',
+            'celdas.*.tipo' => 'required|in:asiento,pasillo,escenario,vacio',
         ]);
 
         // Solo la geometría: cualquier otro campo (p. ej. zonas) se ignora a propósito.
@@ -191,8 +209,7 @@ class LayoutRecintoController extends Controller
         if (! $teatro) {
             return [null, response()->json(['message' => 'Recinto no encontrado.'], 404)];
         }
-        $user = $request->user();
-        if ($user->rol !== 'admin' && $user->id !== $teatro->usuario_id) {
+        if ($request->user()->cannot('gestionarContenido', $teatro)) {
             return [null, response()->json(['message' => 'No tienes permiso sobre este recinto.'], 403)];
         }
 

@@ -12,7 +12,6 @@ use App\Models\ZonaEvento;
 use App\Services\AccesoSeguridad;
 use App\Services\CompraService;
 use App\Services\EventoComercialService;
-use Illuminate\Database\Connection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreaEventosModeloNuevo;
@@ -25,7 +24,7 @@ use Tests\TestCase;
  */
 class CompraModeloPorEventoTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     private CompraService $compra;
 
@@ -86,7 +85,7 @@ class CompraModeloPorEventoTest extends TestCase
         foreach ([[$ids[0]], [$ids[1]], [$idsOtro[0]], [999999]] as $pedido) {
             try {
                 $this->compra->reservarAsientos($cliente, $e->id, $pedido);
-                $this->fail('Debió rechazar ' . json_encode($pedido));
+                $this->fail('Debió rechazar '.json_encode($pedido));
             } catch (CompraException) {
                 $this->addToAssertionCount(1);
             }
@@ -351,7 +350,7 @@ class CompraModeloPorEventoTest extends TestCase
         $this->getJson("/api/eventos/{$e->id}/mapa")->assertJsonPath('zonas.0.comision_unitaria', 99);
     }
 
-    public function test_la_taquilla_cobra_la_misma_comision_efectiva(): void
+    public function test_la_taquilla_no_cobra_ninguna_comision_ni_la_del_evento_ni_la_de_la_zona(): void
     {
         ['evento' => $e, 'zona' => $z, 'asientoIds' => $ids] = $this->crearEventoVendible(2, 3, 300, 10);
         app(EventoComercialService::class)->actualizarZona($z, ['comision_unitaria' => 5]);
@@ -359,7 +358,8 @@ class CompraModeloPorEventoTest extends TestCase
 
         $venta = $this->compra->comprarEnTaquilla($vendedor, $e->id, [$ids[0]], 'efectivo');
 
-        $this->assertEquals([300, 15, 315], [(float) $venta->monto_neto, (float) $venta->total_comisiones, (float) $venta->monto_total]);
+        $this->assertEquals([300, 0, 300], [(float) $venta->monto_neto, (float) $venta->total_comisiones, (float) $venta->monto_total]);
+        $this->assertEquals(0, (float) DetalleVenta::where('venta_id', $venta->id)->value('comision_unitaria'));
     }
 
     // ───────────────────────── Confirmación y cancelación ─────────────────────────
@@ -382,7 +382,7 @@ class CompraModeloPorEventoTest extends TestCase
         $this->assertSame(2, AsientoEvento::where('venta_id', $venta->id)->where('estado', 'vendido')->whereNull('reservado_hasta')->count());
         $this->assertSame(1, substr_count($nuevo, 'AUDITORIA_VENTA_WEB: Venta exitosa'));
         $this->assertStringContainsString('"cantidad_asientos":2', $nuevo);
-        $this->assertStringContainsString('"evento_id":' . $e->id, $nuevo);
+        $this->assertStringContainsString('"evento_id":'.$e->id, $nuevo);
     }
 
     public function test_un_pago_tardio_recupera_las_butacas_si_nadie_las_tomo(): void
@@ -417,7 +417,7 @@ class CompraModeloPorEventoTest extends TestCase
         $this->assertSame(['reservado', $otro->id], [$a->estado, $a->reservado_por_usuario_id]); // intacta
         $this->assertSame('revocado', Acceso::where('venta_id', $venta->id)->value('estatus'));  // no se admite doble entrada
         $this->assertStringContainsString('AUDITORIA_VENTA_CONFLICTO', $nuevo);                  // queda para reembolso manual
-        $this->assertStringContainsString('"venta_id":' . $venta->id, $nuevo);
+        $this->assertStringContainsString('"venta_id":'.$venta->id, $nuevo);
     }
 
     public function test_cancelar_una_orden_pendiente_libera_butacas_y_revoca_boletos(): void
@@ -448,7 +448,7 @@ class CompraModeloPorEventoTest extends TestCase
         $venta = $this->compra->comprarEnTaquilla($vendedor, $e->id, [$ids[0], $ids[1], $ids[2]], 'efectivo');
 
         $this->assertSame([$e->id, 'pagado', 'efectivo', $vendedor->id], [$venta->evento_id, $venta->estatus_pago, $venta->metodo_pago, $venta->vendido_por_usuario_id]);
-        $this->assertEquals([900, 30, 930], [(float) $venta->monto_neto, (float) $venta->total_comisiones, (float) $venta->monto_total]);
+        $this->assertEquals([900, 0, 900], [(float) $venta->monto_neto, (float) $venta->total_comisiones, (float) $venta->monto_total]);
         $this->assertSame(3, DetalleVenta::where('venta_id', $venta->id)->where('zona_nombre', 'General')->count());
         $this->assertSame(3, AsientoEvento::where('venta_id', $venta->id)->where('estado', 'vendido')->count());
         foreach (Acceso::where('venta_id', $venta->id)->get() as $a) {

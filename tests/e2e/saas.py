@@ -1,0 +1,117 @@
+"""T5.2 · Ciclo de vida B2B completo, con dos recintos y aprobación selectiva.
+
+Solicitante: datos fiscales + documento + 2 recintos → Admin: cotiza por recinto → Solicitante: acepta → reporta pago con
+comprobante → Admin: confirma el pago, aprueba UN recinto y rechaza el otro con motivo → solo se materializa el aprobado
+y la suscripción nace con la renta recalculada (solo el recinto aprobado).
+"""
+import re
+
+from comun import BASE, OUT, consola_limpia, contexto, ejecutar, foto, login, ok, tinker
+
+CLIENTE = "cliente@kikiitick.com"
+ADMIN = "admin@kikiitick.com"
+RENTA_UNO, RENTA_DOS, COMISION = 1000, 500, 12
+
+
+def flujo(browser):
+    pdf = f"{OUT}/documento.pdf"
+    with open(pdf, "wb") as f:
+        f.write(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")
+
+    # ── 1 · Solicitante: datos fiscales, documento y dos recintos ─────────────────────────────────────────────
+    c_ctx, cli = contexto(browser)
+    login(cli, CLIENTE)
+    cli.goto(f"{BASE}/solicitud/nueva", wait_until="networkidle")
+    cli.get_by_label(re.compile("Razón social")).fill("Eventos del Valle SA")
+    cli.get_by_label(re.compile("^RFC")).fill("EVA010101AB1")
+    cli.wait_for_function("document.querySelector('select.field').options.length > 1", timeout=10000)
+    cli.get_by_label(re.compile("Régimen fiscal")).select_option(index=1)
+    cli.get_by_label(re.compile("Domicilio fiscal")).fill("Av. Reforma 100")
+    cli.get_by_label(re.compile("Código postal fiscal")).fill("06600")
+    cli.get_by_label(re.compile("Representante legal")).fill("Ana Lopez")
+    cli.get_by_label(re.compile("Teléfono")).fill("5512345678")
+    cli.get_by_label(re.compile("Correo de facturación")).fill("facturas@valle.mx")
+    cli.locator('input[type="file"]').nth(0).set_input_files(pdf)
+    cli.get_by_role("button", name="Continuar a recintos").click()
+    cli.wait_for_url(re.compile("/solicitud/nueva/recintos"), timeout=8000)
+    for i, (nombre, tipo) in enumerate([("Foro Uno", "frontal"), ("Foro Dos", "centro")]):
+        if i == 1:
+            cli.get_by_role("button", name=re.compile("Agregar otro recinto")).click()
+        cli.get_by_label(re.compile("Nombre del recinto")).nth(i).fill(nombre)
+        cli.get_by_label(re.compile("^Ubicación")).nth(i).fill("Ciudad de México")
+        cli.get_by_label(re.compile("Aforo máximo")).nth(i).fill("500")
+        cli.get_by_label(re.compile("Tipo de escenario")).nth(i).select_option(tipo)
+        cli.get_by_role("button", name=re.compile("Generar plano|Regenerar plano")).nth(i).click()
+    ok(cli.locator('[role="grid"]').count() == 2, "el solicitante dibujó el plano de 2 recintos")
+    cli.get_by_role("button", name="Enviar solicitud").click()
+    cli.wait_for_url(re.compile(r"/mis-solicitudes/\d+"), timeout=10000)
+    sid = cli.url.rstrip("/").rsplit("/", 1)[1]
+    cli.wait_for_selector('[data-testid="panel-pendiente"]')
+    ok(cli.locator('[role="timer"]').count() > 0, "Mi solicitud muestra la cuenta regresiva del SLA")
+    ok(tinker(f"echo App\\Models\\SolicitudDocumento::where('solicitud_id',{sid})->count();") == "1", "el documento quedó en el expediente")
+    foto(cli, "saas-1-solicitud")
+
+    # ── 2 · Admin: cotiza por recinto ────────────────────────────────────────────────────────────────────────
+    a_ctx, adm = contexto(browser)
+    login(adm, ADMIN)
+    adm.goto(f"{BASE}/admin/solicitudes", wait_until="networkidle")
+    adm.locator("tbody tr").first.click()
+    adm.wait_for_url(re.compile(rf"/admin/solicitudes/{sid}"), timeout=8000)
+    adm.wait_for_selector('[data-testid="recinto"]')
+    ok(adm.locator('[data-testid="recinto"]').count() == 2, "el expediente muestra los 2 recintos con su plano")
+    ok(adm.locator('[data-testid="documento"]').count() == 1, "el expediente lista el documento subido")
+    adm.locator('[data-testid="cotizar"]').click()
+    dlg = adm.locator('[role="dialog"]')
+    nums = dlg.locator('input[type="number"]')
+    nums.nth(0).fill(str(RENTA_UNO))
+    nums.nth(1).fill(str(RENTA_DOS))
+    nums.nth(2).fill(str(COMISION))
+    ok(dlg.locator('[data-testid="total"]').inner_text().startswith("$1,740.00"), "el cotizador calcula total + IVA 16 % en vivo ($1,740.00)")
+    dlg.locator('[data-testid="enviar-cotizacion"]').click()
+    adm.wait_for_selector('[role="dialog"]', state="detached", timeout=8000)
+    foto(adm, "saas-2-cotizada")
+
+    # ── 3 · Solicitante: acepta ──────────────────────────────────────────────────────────────────────────────
+    cli.goto(f"{BASE}/mis-solicitudes/{sid}", wait_until="networkidle")
+    cli.wait_for_selector('[data-testid="panel-cotizada"]')
+    ok(cli.locator('[data-testid="total"]').inner_text().startswith("$1,740.00"), "el solicitante ve el desglose y el total con IVA")
+    cli.locator('[data-testid="aceptar"]').click()
+    cli.wait_for_selector('[data-testid="panel-pago"]')
+
+    # ── 4 · Solicitante reporta su transferencia con comprobante ─────────────────────────────────────────────
+    cli.locator('[data-testid="panel-pago"] input[type="file"]').set_input_files(pdf)
+    cli.locator('[data-testid="reportar"]').click()
+    cli.wait_for_selector('[data-testid="pago-reportado"]', timeout=8000)
+    ok(tinker(f"echo App\\Models\\SolicitudDocumento::where('solicitud_id',{sid})->where('tipo','comprobante_pago')->count();") == "1", "el comprobante de pago quedó en el expediente")
+    foto(cli, "saas-3-pago-reportado")
+
+    # ── 5 · Admin confirma el pago y aprueba de forma selectiva ──────────────────────────────────────────────
+    adm.goto(f"{BASE}/admin/solicitudes/{sid}", wait_until="networkidle")
+    adm.locator('[data-testid="aprobar"]').wait_for()
+    ok(adm.locator('[data-testid="aprobar"]').is_disabled(), "no se puede aprobar sin confirmar el pago")
+    adm.locator('[data-testid="confirmar-pago"]').click()
+    adm.wait_for_selector('[data-testid="pago-confirmado"]', timeout=8000)
+    dos = adm.locator('[data-testid="decision"]').nth(1)
+    dos.get_by_role("radio", name="Rechazar").click()
+    ok(adm.locator('[data-testid="aprobar"]').is_disabled(), "rechazar un recinto sin motivo bloquea la aprobación")
+    dos.locator("input.field").fill("El plano supera el aforo contratado")
+    ok(adm.locator('[data-testid="total-aprobado"]').inner_text().startswith("$1,160.00"), "el total aprobado se recalcula con solo el recinto aprobado ($1,160.00)")
+    adm.locator('[data-testid="aprobar"]').click()
+    adm.wait_for_selector('[data-testid="aprobar"]', state="detached", timeout=8000)
+    foto(adm, "saas-4-aprobada")
+
+    # ── 6 · Verdad en la base ────────────────────────────────────────────────────────────────────────────────
+    uid = tinker(f"echo App\\Models\\SolicitudOrganizador::find({sid})->usuario_id;")
+    ok(tinker(f"echo App\\Models\\SolicitudOrganizador::find({sid})->estatus;") == "aprobada", "la solicitud quedó aprobada")
+    ok(tinker(f"echo App\\Models\\Teatro::where('usuario_id',{uid})->pluck('nombre')->join(',');") == "Foro Uno", "solo se materializó el recinto aprobado (Foro Uno)")
+    ok(tinker(f"echo App\\Models\\SolicitudRecinto::where('solicitud_id',{sid})->where('nombre','Foro Dos')->value('estatus_revision');") == "rechazado", "Foro Dos quedó rechazado con motivo")
+    ok(tinker(f"echo (float) App\\Models\\Suscripcion::where('usuario_id',{uid})->value('monto_anual');") == str(RENTA_UNO), f"la suscripción nace con la renta recalculada (${RENTA_UNO})")
+    ok(tinker(f"echo (float) App\\Models\\Suscripcion::where('usuario_id',{uid})->value('comision_por_boleto');") == str(COMISION), f"con la comisión pactada (${COMISION})")
+    ok(tinker(f"echo App\\Models\\User::find({uid})->rol;") == "organizador", "el solicitante pasó a rol organizador")
+    consola_limpia(cli, "solicitante")
+    consola_limpia(adm, "admin")
+    c_ctx.close()
+    a_ctx.close()
+
+
+ejecutar("saas", flujo)

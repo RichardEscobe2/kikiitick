@@ -1,19 +1,28 @@
 <?php
 
+use App\Http\Controllers\AccesoController;
+use App\Http\Controllers\AdminAuditoriaController;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminSolicitudController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CatalogoController;
+use App\Http\Controllers\CompraController;
+use App\Http\Controllers\DashboardOrganizadorController;
+use App\Http\Controllers\DatosFiscalesController;
+use App\Http\Controllers\EventoComercialController;
+use App\Http\Controllers\EventoController;
+use App\Http\Controllers\LayoutRecintoController;
+use App\Http\Controllers\PersonalAccesoController; // <--- Controlador de Eventos
+use App\Http\Controllers\PosController;
+use App\Http\Controllers\SolicitudDocumentoController;
+use App\Http\Controllers\SolicitudOrganizadorController;
+use App\Http\Controllers\SuscripcionController;
+use App\Http\Controllers\TaquillaController;
+use App\Http\Controllers\TeatroController;
+use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\AdminController;
-use App\Http\Controllers\TeatroController;
-use App\Http\Controllers\AccesoController;
-use App\Http\Controllers\LayoutRecintoController;
-use App\Http\Controllers\EventoComercialController;
-use App\Http\Controllers\DashboardOrganizadorController;
-use App\Http\Controllers\EventoController; // <--- Controlador de Eventos
-use App\Http\Controllers\CompraController;
-use App\Http\Controllers\TaquillaController;
-use App\Http\Controllers\UserController;
 
 // 1. RUTAS DE LA API
 Route::prefix('api')->group(function () {
@@ -23,6 +32,13 @@ Route::prefix('api')->group(function () {
         Route::post('/enviar-codigo', [AuthController::class, 'enviarCodigo']);
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
     });
+
+    // 📎 Descarga de documentos del expediente: sin sesión, protegida por la firma temporal del enlace.
+    Route::get('/documentos-solicitud/{documento}/descargar', [SolicitudDocumentoController::class, 'descargar'])
+        ->middleware(['signed', 'throttle:60,1'])->name('solicitud-documentos.descargar');
+
+    // 🗂️ Catálogos estáticos (categorías, fiscales, límites)
+    Route::get('/catalogos', [CatalogoController::class, 'index'])->middleware('throttle:60,1');
 
     // 🔒 PROTECCIÓN ALTA — login/registro directo del cliente (límite ajustable por
     // entorno vía el rate limiter nombrado 'auth-throttle' en AppServiceProvider)
@@ -41,7 +57,7 @@ Route::prefix('api')->group(function () {
 
     // 🛡️ PROTECCIÓN ESTÁNDAR
     Route::middleware('throttle:60,1')->group(function () {
-        
+
         // Catálogo público de eventos activos (no archivados). precio_desde = tarifa mínima de sus zonas
         // (zonas_evento); un evento activo siempre tiene tarifas, pero se mantiene el valor null por robustez.
         // teatro_ubicacion alimenta el filtro de "Ubicación" del buscador. Se usa una subconsulta
@@ -78,20 +94,28 @@ Route::prefix('api')->group(function () {
     });
 
     // 🛡️ RUTAS ADMINISTRATIVAS (RN-02: requieren sesión Sanctum + rol 'admin')
-    Route::middleware(['auth:sanctum', 'admin', 'throttle:60,1'])->prefix('admin')->group(function () {
+    Route::middleware(['auth:sanctum', 'rol:admin', 'throttle:60,1'])->prefix('admin')->group(function () {
         // Rutas de Administración
         Route::get('/usuarios', [AdminController::class, 'index']);
+        Route::get('/usuarios/resumen', [AdminController::class, 'resumen']);
         Route::put('/usuarios/{id}/rol', [AdminController::class, 'cambiarRol']);
         Route::delete('/usuarios/{id}', [AdminController::class, 'destroy']);
         Route::put('/usuarios/{id}/contrasena', [AdminController::class, 'cambiarContrasena']);
 
-        // Rutas de Solicitudes de Organizador
-        Route::get('/solicitudes-organizador', [AdminController::class, 'getSolicitudesOrganizador']);
-        Route::put('/organizador/{id}/aprobar', [AdminController::class, 'aprobarOrganizador']);
-        Route::put('/organizador/{id}/rechazar', [AdminController::class, 'rechazarOrganizador']);
+        // 🧾 Contratación SaaS (renta anual por recinto): cotizar → contrato/pago → aprobación selectiva
+        Route::get('/solicitudes-organizador', [AdminSolicitudController::class, 'index']);
+        Route::get('/solicitudes-organizador/{id}', [AdminSolicitudController::class, 'show']);
+        Route::put('/solicitudes-organizador/{id}/cotizar', [AdminSolicitudController::class, 'cotizar']);
+        Route::put('/solicitudes-organizador/{id}/contrato', [AdminSolicitudController::class, 'contrato']);
+        Route::put('/solicitudes-organizador/{id}/confirmar-pago', [AdminSolicitudController::class, 'confirmarPago']);
+        Route::post('/solicitudes-organizador/{id}/documentos', [SolicitudDocumentoController::class, 'storeAdmin'])->name('admin.solicitudes.documentos.store');
+        Route::put('/solicitud-documentos/{id}/verificar', [SolicitudDocumentoController::class, 'verificar']);
+        Route::put('/solicitudes-organizador/{id}/aprobar', [AdminSolicitudController::class, 'aprobar']);
+        Route::put('/solicitudes-organizador/{id}/rechazar', [AdminSolicitudController::class, 'rechazar']);
 
         // Visor de auditoría (solo lectura del canal 'auditoria')
-        Route::get('/logs/auditoria', [AdminController::class, 'getLogsAuditoria']);
+        Route::get('/auditoria', [AdminAuditoriaController::class, 'index']);
+        Route::get('/auditoria/export', [AdminAuditoriaController::class, 'exportar']);
     });
 
     // 🔑 RUTAS AUTENTICADAS CON SANCTUM (cualquier usuario autenticado, sin restricción de rol)
@@ -111,12 +135,22 @@ Route::prefix('api')->group(function () {
         // correo, contraseña ni rol). Cualquier rol autenticado puede editar
         // SU PROPIO perfil.
         Route::patch('/user/perfil', [UserController::class, 'actualizarPerfil']);
+        Route::get('/perfil/datos-fiscales', [DatosFiscalesController::class, 'show']);
+        Route::put('/perfil/datos-fiscales', [DatosFiscalesController::class, 'update']);
 
         // 🆕 Auto-servicio: un 'cliente' ya autenticado pide convertirse en
         // organizador (a diferencia de /registro-organizador, que es para
         // invitados y crea cuenta + Teatro desde cero). Autorización por rol
         // dentro del controlador, mismo patrón que /boletos/comprar-pos arriba.
-        Route::post('/solicitud-organizador', [AuthController::class, 'solicitudOrganizador']);
+        Route::post('/solicitud-organizador', [SolicitudOrganizadorController::class, 'store']);
+        Route::get('/solicitudes-organizador', [SolicitudOrganizadorController::class, 'index']);
+        Route::get('/solicitudes-organizador/{id}', [SolicitudOrganizadorController::class, 'show']);
+        Route::post('/solicitudes-organizador/{id}/aceptar-cotizacion', [SolicitudOrganizadorController::class, 'aceptarCotizacion']);
+        Route::post('/solicitudes-organizador/{id}/declinar-cotizacion', [SolicitudOrganizadorController::class, 'declinarCotizacion']);
+        Route::post('/solicitudes-organizador/{id}/reportar-pago', [SolicitudOrganizadorController::class, 'reportarPago']);
+        Route::get('/solicitudes-organizador/{id}/documentos', [SolicitudDocumentoController::class, 'index']);
+        Route::post('/solicitudes-organizador/{id}/documentos', [SolicitudDocumentoController::class, 'store']);
+        Route::get('/solicitudes-organizador/{id}/documentos/{documento}/enlace', [SolicitudDocumentoController::class, 'enlace']);
 
         // 🎫 Compra/reserva de boletos: acción de cualquier cliente autenticado
         Route::post('/boletos/reservar', [CompraController::class, 'reservarAsientos']);
@@ -125,7 +159,8 @@ Route::prefix('api')->group(function () {
         // 🏧 RF-10/RN-09: venta directa en taquilla. Autorización por rol (vendedor,
         // organizador, admin) se valida DENTRO del controlador, no vía route middleware,
         // porque ningún middleware de rol existente cubre esta combinación de 3 roles.
-        Route::post('/boletos/comprar-pos', [CompraController::class, 'comprarPos']);
+        Route::post('/boletos/comprar-pos', [CompraController::class, 'comprarPos'])->middleware('rol:vendedor,organizador,admin');
+        Route::get('/pos/contexto', [PosController::class, 'contexto'])->middleware('rol:vendedor,organizador,admin');
 
         // 🧾 Detalle de orden para ConfirmacionCompra.vue / FichaOxxo.vue (autorización
         // por propiedad dentro del controlador)
@@ -143,7 +178,8 @@ Route::prefix('api')->group(function () {
     });
 
     // 🏛️ RUTAS DE ORGANIZADOR (RN-02: requieren sesión Sanctum + rol 'organizador' aprobado, o admin)
-    Route::middleware(['auth:sanctum', 'organizador'])->group(function () {
+    Route::middleware(['auth:sanctum', 'rol:organizador,admin'])->group(function () {
+        Route::get('/suscripcion', [SuscripcionController::class, 'show']);
         Route::get('/organizador/teatros', [TeatroController::class, 'index']);
         Route::post('/organizador/teatros', [TeatroController::class, 'store']);
         Route::put('/organizador/teatros/{id}', [TeatroController::class, 'update']);
@@ -155,8 +191,8 @@ Route::prefix('api')->group(function () {
         Route::get('/organizador/layouts/{id}', [LayoutRecintoController::class, 'show']);
         Route::put('/organizador/layouts/{id}', [LayoutRecintoController::class, 'update']);
         Route::post('/organizador/layouts/{id}/publicar', [LayoutRecintoController::class, 'publicar']);
+        Route::post('/organizador/layouts/{id}/clonar', [LayoutRecintoController::class, 'clonar']);
         Route::delete('/organizador/teatros/{id}', [TeatroController::class, 'destroy']);
-
 
         // 🎟️ EVENTOS
         Route::get('/organizador/eventos', [EventoController::class, 'index']);
@@ -167,17 +203,18 @@ Route::prefix('api')->group(function () {
 
         // 💲 Configuración comercial del evento: zonas, tarifas, asignación sobre el plano y publicación.
         Route::get('/organizador/eventos/{id}/configuracion', [EventoComercialController::class, 'configuracion']);
+        Route::get('/organizador/eventos/{id}/checklist', [EventoComercialController::class, 'checklist']);
         Route::post('/organizador/eventos/{id}/zonas', [EventoComercialController::class, 'crearZona']);
         Route::put('/organizador/eventos/{id}/zonas/asignacion', [EventoComercialController::class, 'asignar']);
         Route::put('/organizador/zonas-evento/{id}', [EventoComercialController::class, 'actualizarZona']);
         Route::delete('/organizador/zonas-evento/{id}', [EventoComercialController::class, 'eliminarZona']);
         Route::post('/organizador/eventos/{id}/publicar', [EventoComercialController::class, 'publicar']);
+        Route::get('/organizador/dashboard', [DashboardOrganizadorController::class, 'resumen']);
         Route::get('/organizador/eventos/{id}/dashboard', [DashboardOrganizadorController::class, 'show']);
         Route::get('/organizador/eventos/{id}/dashboard/export', [DashboardOrganizadorController::class, 'exportar']);
 
-
         // 🏧 Gestión de taquillas y cajeros (Módulo 5, Fase 2) — mismo middleware
-        // ['auth:sanctum', 'organizador'] de arriba (organizador aprobado o admin);
+        // ['auth:sanctum', 'rol:organizador,admin'] de arriba (organizador aprobado o admin);
         // el ownership por recinto/organizador_padre_id se verifica dentro del
         // controlador (TaquillaController), igual que en TeatroController.
         Route::get('/organizador/taquillas', [TaquillaController::class, 'index']);
@@ -188,6 +225,12 @@ Route::prefix('api')->group(function () {
         Route::put('/organizador/cajeros/{id}', [TaquillaController::class, 'updateCajero']);
         Route::delete('/organizador/cajeros/{id}', [TaquillaController::class, 'destroyCajero']);
         Route::put('/organizador/cajeros/{id}/contrasena', [TaquillaController::class, 'resetPasswordCajero']);
+
+        // 🚪 Personal de puerta (rol `acceso`) del organizador.
+        Route::get('/organizador/personal-acceso', [PersonalAccesoController::class, 'index']);
+        Route::post('/organizador/personal-acceso', [PersonalAccesoController::class, 'store']);
+        Route::put('/organizador/personal-acceso/{id}', [PersonalAccesoController::class, 'update']);
+        Route::put('/organizador/personal-acceso/{id}/contrasena', [PersonalAccesoController::class, 'resetPassword']);
     });
 });
 

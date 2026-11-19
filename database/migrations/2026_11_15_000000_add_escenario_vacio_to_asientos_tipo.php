@@ -26,8 +26,9 @@ return new class extends Migration
     private function cambiarTipo(array $valores): void
     {
         if (DB::getDriverName() === 'mysql') {
-            $lista = "'" . implode("','", $valores) . "'";
+            $lista = "'".implode("','", $valores)."'";
             DB::statement("ALTER TABLE asientos MODIFY tipo ENUM($lista) NOT NULL DEFAULT 'asiento'");
+
             return;
         }
 

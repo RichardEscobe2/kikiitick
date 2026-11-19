@@ -26,35 +26,35 @@
         >
           <div
             v-if="isOpen"
-            class="relative w-full max-w-md bg-white rounded-3xl shadow-2xl shadow-slate-300/50 border border-slate-200/80 p-8"
+            class="relative w-full max-w-md bg-surface rounded-3xl shadow-2xl shadow-slate-300/50 border border-line/80 p-8"
           >
             <button
               type="button"
               @click="closeAuthModal"
               aria-label="Cerrar"
-              class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 font-bold text-lg leading-none cursor-pointer"
+              class="absolute top-4 right-4 text-ink-muted hover:text-ink-muted font-bold text-lg leading-none cursor-pointer"
             >
               ✕
             </button>
 
             <!-- Header -->
             <div class="text-center mb-6">
-              <h1 id="quick-auth-modal-title" class="text-2xl font-extrabold text-indigo-600 tracking-tight">
+              <h1 id="quick-auth-modal-title" class="text-2xl font-extrabold text-brand-text tracking-tight">
                 KikiiTick
               </h1>
-              <p class="text-sm text-gray-500 mt-1">
+              <p class="text-sm text-ink-muted mt-1">
                 {{ step === 'verify' ? 'Verifica tu correo para continuar' : 'Inicia sesión o crea una cuenta para continuar' }}
               </p>
             </div>
 
             <!-- Tabs -->
-            <div v-if="step !== 'verify'" class="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-xl mb-6">
+            <div v-if="step !== 'verify'" class="grid grid-cols-2 gap-2 bg-surface-low p-1 rounded-xl mb-6">
               <button
                 type="button"
                 @click="cambiarTab('login')"
                 :class="[
                   'py-2 text-sm font-bold rounded-lg transition-all cursor-pointer',
-                  step === 'login' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+                  step === 'login' ? 'bg-surface text-brand-text shadow-sm' : 'text-ink-muted hover:text-ink'
                 ]"
               >
                 Iniciar Sesión
@@ -64,7 +64,7 @@
                 @click="cambiarTab('register')"
                 :class="[
                   'py-2 text-sm font-bold rounded-lg transition-all cursor-pointer',
-                  step === 'register' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+                  step === 'register' ? 'bg-surface text-brand-text shadow-sm' : 'text-ink-muted hover:text-ink'
                 ]"
               >
                 Crear Cuenta
@@ -72,36 +72,36 @@
             </div>
 
             <!-- Errores inline: nunca cierran el modal ni rompen el estado -->
-            <div v-if="errorMsg" class="mb-4 p-3 bg-red-50 border-l-4 border-red-500 text-red-700 text-xs rounded-r-xl">
+            <div v-if="errorMsg" class="mb-4 p-3 bg-danger-soft border-l-4 border-red-500 text-danger dark:text-rose-300 text-xs rounded-r-xl">
               {{ errorMsg }}
             </div>
 
             <!-- LOGIN -->
             <form v-if="step === 'login'" @submit.prevent="handleLogin" class="space-y-4">
               <div>
-                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Correo electrónico</label>
+                <label class="block text-xs font-bold text-ink uppercase mb-1">Correo electrónico</label>
                 <input
                   v-model="loginForm.correo"
                   type="email"
                   required
                   placeholder="correo@ejemplo.com"
-                  class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:outline-none transition-all"
+                  class="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all"
                 />
               </div>
               <div>
-                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Contraseña</label>
+                <label class="block text-xs font-bold text-ink uppercase mb-1">Contraseña</label>
                 <input
                   v-model="loginForm.contrasena"
                   type="password"
                   required
                   placeholder="••••••••"
-                  class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:outline-none transition-all"
+                  class="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all"
                 />
               </div>
               <button
                 type="submit"
                 :disabled="cargando"
-                class="w-full py-3.5 bg-indigo-600 text-white font-bold rounded-xl shadow-lg hover:bg-indigo-700 disabled:opacity-50 transition-all cursor-pointer"
+                class="w-full py-3.5 bg-brand text-white font-bold rounded-xl shadow-lg hover:bg-brand-strong disabled:opacity-50 transition-all cursor-pointer"
               >
                 {{ cargando ? 'Ingresando...' : 'Iniciar sesión' }}
               </button>
@@ -110,40 +110,40 @@
             <!-- REGISTRO -->
             <form v-else-if="step === 'register'" @submit.prevent="handleRegister" class="space-y-4">
               <div>
-                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nombre completo</label>
+                <label class="block text-xs font-bold text-ink uppercase mb-1">Nombre completo</label>
                 <input
                   v-model="registerForm.nombre"
                   type="text"
                   required
                   placeholder="Tu nombre"
-                  class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:outline-none transition-all"
+                  class="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all"
                 />
               </div>
               <div>
-                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Correo electrónico</label>
+                <label class="block text-xs font-bold text-ink uppercase mb-1">Correo electrónico</label>
                 <input
                   v-model="registerForm.correo"
                   type="email"
                   required
                   placeholder="correo@ejemplo.com"
-                  class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:outline-none transition-all"
+                  class="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all"
                 />
               </div>
               <div>
-                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Contraseña</label>
+                <label class="block text-xs font-bold text-ink uppercase mb-1">Contraseña</label>
                 <input
                   v-model="registerForm.contrasena"
                   type="password"
                   required
                   minlength="8"
                   placeholder="Mínimo 8 caracteres"
-                  class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:outline-none transition-all"
+                  class="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all"
                 />
               </div>
               <button
                 type="submit"
                 :disabled="cargando"
-                class="w-full py-3.5 bg-indigo-600 text-white font-bold rounded-xl shadow-lg hover:bg-indigo-700 disabled:opacity-50 transition-all cursor-pointer"
+                class="w-full py-3.5 bg-brand text-white font-bold rounded-xl shadow-lg hover:bg-brand-strong disabled:opacity-50 transition-all cursor-pointer"
               >
                 {{ cargando ? 'Creando cuenta...' : 'Crear cuenta' }}
               </button>
@@ -151,11 +151,11 @@
 
             <!-- VERIFICACIÓN DE CÓDIGO (registro no inicia sesión hasta verificar el correo) -->
             <form v-else @submit.prevent="handleVerify" class="space-y-4">
-              <p class="text-xs text-gray-500 -mt-2 mb-2 text-center">
-                Enviamos un código de 6 dígitos a <span class="font-bold text-gray-800">{{ correoAVerificar }}</span>
+              <p class="text-xs text-ink-muted -mt-2 mb-2 text-center">
+                Enviamos un código de 6 dígitos a <span class="font-bold text-ink">{{ correoAVerificar }}</span>
               </p>
               <div>
-                <label class="block text-xs font-bold text-gray-700 uppercase mb-2 text-center tracking-wider">
+                <label class="block text-xs font-bold text-ink uppercase mb-2 text-center tracking-wider">
                   Código de verificación
                 </label>
                 <input
@@ -164,13 +164,13 @@
                   maxlength="6"
                   required
                   placeholder="0 0 0 0 0 0"
-                  class="w-full text-center text-2xl font-mono tracking-[0.4em] py-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:outline-none transition-all"
+                  class="w-full text-center text-2xl font-mono tracking-[0.4em] py-3 bg-surface-low border border-line rounded-xl focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all"
                 />
               </div>
               <button
                 type="submit"
                 :disabled="cargando"
-                class="w-full py-3.5 bg-indigo-600 text-white font-bold rounded-xl shadow-lg hover:bg-indigo-700 disabled:opacity-50 transition-all cursor-pointer"
+                class="w-full py-3.5 bg-brand text-white font-bold rounded-xl shadow-lg hover:bg-brand-strong disabled:opacity-50 transition-all cursor-pointer"
               >
                 {{ cargando ? 'Verificando...' : 'Verificar y continuar' }}
               </button>
@@ -178,7 +178,7 @@
                 type="button"
                 @click="reenviarCodigo"
                 :disabled="cargando"
-                class="w-full text-xs text-indigo-600 hover:underline font-bold disabled:opacity-50 cursor-pointer"
+                class="w-full text-xs text-brand-text hover:underline font-bold disabled:opacity-50 cursor-pointer"
               >
                 ¿No recibiste el código? Reenviar
               </button>

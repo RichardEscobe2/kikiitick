@@ -10,7 +10,7 @@ return new class extends Migration
     {
         // 1. Agregar indicador numérico a zonas_teatro
         Schema::table('zonas_teatro', function (Blueprint $table) {
-            if (!Schema::hasColumn('zonas_teatro', 'es_numerada')) {
+            if (! Schema::hasColumn('zonas_teatro', 'es_numerada')) {
                 $table->boolean('es_numerada')->default(true)->after('capacidad_asientos');
             }
         });
@@ -20,7 +20,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('teatro_id')->constrained('teatros')->cascadeOnDelete()->cascadeOnUpdate();
             $table->foreignId('zona_teatro_id')->nullable()->constrained('zonas_teatro')->cascadeOnDelete()->cascadeOnUpdate();
-            
+
             $table->string('fila', 10);              // Ej: 'A', 'B', '1', '2'
             $table->integer('numero');               // Ej: 1, 2, 3
             $table->string('codigo', 20);            // Ej: 'A-1', 'B-12'

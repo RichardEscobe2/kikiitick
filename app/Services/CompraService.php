@@ -31,7 +31,10 @@ use Illuminate\Support\Str;
 class CompraService
 {
     /** Duración estricta del bloqueo temporal de asientos (RN-05): 5 minutos / 300 segundos. */
-    private const MINUTOS_RESERVA = 5;
+    public const MINUTOS_RESERVA = 5;
+
+    /** Tope duro por orden en línea (RN-08); cada evento puede fijar uno menor en `max_boletos_por_orden`. */
+    public const MAX_BOLETOS_POR_ORDEN = 7;
 
     /**
      * Ventana de gracia para pagos en efectivo (OXXO/SPEI): el pago puede tardar horas en tienda,
@@ -44,13 +47,15 @@ class CompraService
     /**
      * Bloquea temporalmente las butacas para el usuario (todo o nada).
      *
-     * @param array<int,int|string> $asientoIds
+     * @param  array<int,int|string>  $asientoIds
+     *
      * @throws CompraException
      */
     public function reservarAsientos(User $usuario, int $eventoId, array $asientoIds): array
     {
         $asientoIds = $this->normalizarIds($asientoIds);
-        $this->eventoActivoOFalla($eventoId, 'Este evento no está disponible para reservas en este momento.');
+        $evento = $this->eventoActivoOFalla($eventoId, 'Este evento no está disponible para reservas en este momento.');
+        $this->exigirLimiteDeOrden($evento, count($asientoIds));
 
         $expiraEn = DB::transaction(function () use ($usuario, $eventoId, $asientoIds) {
             $this->liberarReservasExpiradas($eventoId);
@@ -69,11 +74,11 @@ class CompraService
                             ->where('reservado_por_usuario_id', $usuario->id)->whereNull('venta_id'));
                 })
                 ->update([
-                    'estado'                   => 'reservado',
+                    'estado' => 'reservado',
                     'reservado_por_usuario_id' => $usuario->id,
-                    'reservado_hasta'          => $expiraEn,
-                    'venta_id'                 => null,
-                    'lock_version'             => DB::raw('lock_version + 1'),
+                    'reservado_hasta' => $expiraEn,
+                    'venta_id' => null,
+                    'lock_version' => DB::raw('lock_version + 1'),
                 ]);
 
             if ($ganadas !== count($asientoIds)) {
@@ -83,16 +88,16 @@ class CompraService
             return $expiraEn;
         }, attempts: 3);
 
-        Log::channel('auditoria')->info('AUDITORIA_RESERVA: Asientos bloqueados temporalmente', [
-            'usuario_id'  => $usuario->id,
-            'evento_id'   => $eventoId,
+        app(AuditoriaService::class)->registrar('AUDITORIA_RESERVA', 'Asientos bloqueados temporalmente', [
+            'usuario_id' => $usuario->id,
+            'evento_id' => $eventoId,
             'asiento_ids' => $asientoIds,
-            'expira_en'   => $expiraEn->toIso8601String(),
-        ]);
+            'expira_en' => $expiraEn->toIso8601String(),
+        ], 'INFO');
 
         return [
-            'message'           => 'Asientos reservados temporalmente por ' . self::MINUTOS_RESERVA . ' minutos.',
-            'expira_en'         => $expiraEn->toIso8601String(),
+            'message' => 'Asientos reservados temporalmente por '.self::MINUTOS_RESERVA.' minutos.',
+            'expira_en' => $expiraEn->toIso8601String(),
             'tiempo_limite_seg' => self::MINUTOS_RESERVA * 60,
         ];
     }
@@ -119,17 +124,19 @@ class CompraService
             ->where('estado', 'reservado')
             ->where('reservado_hasta', '<', $ahora)
             ->update([
-                'estado'                   => 'disponible',
+                'estado' => 'disponible',
                 'reservado_por_usuario_id' => null,
-                'reservado_hasta'          => null,
-                'lock_version'             => DB::raw('lock_version + 1'),
+                'reservado_hasta' => null,
+                'lock_version' => DB::raw('lock_version + 1'),
+                // Contador de reservas que vencieron sin concretarse (KPI de mermas del dashboard).
+                'reservas_expiradas' => DB::raw('reservas_expiradas + 1'),
             ]);
 
-        Log::channel('auditoria')->info('AUDITORIA_RESERVA_EXPIRADA: Liberación de asientos', [
-            'evento_id'   => $eventoId,
+        app(AuditoriaService::class)->registrar('AUDITORIA_RESERVA_EXPIRADA', 'Liberación de asientos', [
+            'evento_id' => $eventoId,
             'asiento_ids' => $idsLiberados->all(),
-            'cantidad'    => $idsLiberados->count(),
-        ]);
+            'cantidad' => $idsLiberados->count(),
+        ], 'INFO');
     }
 
     // ───────────────────────── Orden online ─────────────────────────
@@ -142,15 +149,19 @@ class CompraService
      *
      * @throws CompraException
      */
-    public function procesarCompra(User $usuario, int $eventoId, array $asientoIds, string $metodoPago = 'tarjeta'): Venta
+    public function procesarCompra(User $usuario, int $eventoId, array $asientoIds, string $metodoPago = 'tarjeta', bool $requiereFactura = false): Venta
     {
         $asientoIds = $this->normalizarIds($asientoIds);
 
-        return DB::transaction(function () use ($usuario, $eventoId, $asientoIds, $metodoPago) {
+        return DB::transaction(function () use ($usuario, $eventoId, $asientoIds, $metodoPago, $requiereFactura) {
             $evento = $this->eventoActivoOFalla($eventoId, 'Este evento no está disponible para procesar compras en este momento.');
+            $this->exigirLimiteDeOrden($evento, count($asientoIds));
             $ahora = Carbon::now();
 
             if ($existente = $this->ordenPendienteEquivalente($usuario, $eventoId, $asientoIds, $ahora)) {
+                if ((bool) $existente->requiere_factura !== $requiereFactura) {
+                    $existente->update(['requiere_factura' => $requiereFactura]);
+                }
                 if ($existente->metodo_pago !== $metodoPago) {
                     $existente->update(['metodo_pago' => $metodoPago]);
                     if ($metodoPago === 'oxxo') {
@@ -167,14 +178,15 @@ class CompraService
 
             // RN-11: estado inicial 'pendiente'; el Módulo 5 lo confirma a 'pagado' solo tras la pasarela.
             $venta = Venta::create([
-                'usuario_id'       => $usuario->id,
-                'evento_id'        => $eventoId,
-                'monto_neto'       => $montoNeto,
+                'usuario_id' => $usuario->id,
+                'evento_id' => $eventoId,
+                'monto_neto' => $montoNeto,
                 'total_comisiones' => $totalComisiones,
-                'monto_total'      => $montoTotal,
-                'estatus_pago'     => 'pendiente',
-                'metodo_pago'      => $metodoPago,
-                'fecha_venta'      => $ahora,
+                'monto_total' => $montoTotal,
+                'estatus_pago' => 'pendiente',
+                'metodo_pago' => $metodoPago,
+                'requiere_factura' => $requiereFactura,
+                'fecha_venta' => $ahora,
             ]);
 
             // Liga atómicamente SUS butacas reservadas (vigentes y sin otra orden) a esta venta.
@@ -201,6 +213,15 @@ class CompraService
             // RN-11/RN-16: las butacas siguen 'reservado'; pasan a 'vendido' solo al confirmarse el pago.
             return $venta;
         }, attempts: 3);
+    }
+
+    /** El evento puede fijar un máximo por orden menor al tope de la plataforma. */
+    private function exigirLimiteDeOrden(Evento $evento, int $cantidad): void
+    {
+        $max = min(self::MAX_BOLETOS_POR_ORDEN, (int) ($evento->max_boletos_por_orden ?: self::MAX_BOLETOS_POR_ORDEN));
+        if ($cantidad > $max) {
+            throw new CompraException("Este evento permite máximo {$max} boleto(s) por orden.");
+        }
     }
 
     /** Orden pendiente del mismo usuario cuyas butacas son exactamente estas y siguen vigentes. */
@@ -241,7 +262,7 @@ class CompraService
         return DB::transaction(function () use ($venta) {
             $ventaBloqueada = Venta::where('id', $venta->id)->lockForUpdate()->first();
 
-            if (!$ventaBloqueada || $ventaBloqueada->estatus_pago === 'pagado') {
+            if (! $ventaBloqueada || $ventaBloqueada->estatus_pago === 'pagado') {
                 return false;
             }
 
@@ -251,9 +272,9 @@ class CompraService
             AsientoEvento::where('venta_id', $ventaBloqueada->id)
                 ->whereIn('estado', ['reservado', 'disponible'])
                 ->update([
-                    'estado'          => 'vendido',
+                    'estado' => 'vendido',
                     'reservado_hasta' => null,
-                    'lock_version'    => DB::raw('lock_version + 1'),
+                    'lock_version' => DB::raw('lock_version + 1'),
                 ]);
 
             $propias = AsientoEvento::where('venta_id', $ventaBloqueada->id)->where('estado', 'vendido')->pluck('id');
@@ -264,27 +285,27 @@ class CompraService
 
                 Acceso::whereIn('id', $perdidos->pluck('id'))->update(['estatus' => 'revocado']);
 
-                Log::channel('auditoria')->warning('AUDITORIA_VENTA_CONFLICTO: Pago confirmado con butacas ya tomadas por otro comprador', [
-                    'venta_id'         => $ventaBloqueada->id,
-                    'usuario_id'       => $ventaBloqueada->usuario_id,
-                    'evento_id'        => $ventaBloqueada->evento_id,
-                    'monto_total'      => (float) $ventaBloqueada->monto_total,
+                app(AuditoriaService::class)->registrar('AUDITORIA_VENTA_CONFLICTO', 'Pago confirmado con butacas ya tomadas por otro comprador', [
+                    'venta_id' => $ventaBloqueada->id,
+                    'usuario_id' => $ventaBloqueada->usuario_id,
+                    'evento_id' => $ventaBloqueada->evento_id,
+                    'monto_total' => (float) $ventaBloqueada->monto_total,
                     'butacas_perdidas' => $perdidos->pluck('asiento_evento_id')->all(),
-                    'accion'           => 'Boletos revocados; requiere reembolso manual.',
-                ]);
+                    'accion' => 'Boletos revocados; requiere reembolso manual.',
+                ], 'WARN');
             }
 
             // metodo_pago ya quedó fijado al crear la orden (intención real del comprador).
             $ventaBloqueada->update(['estatus_pago' => 'pagado']);
 
             // Único lugar donde una Venta online pasa a 'pagado': este log corre exactamente una vez.
-            Log::channel('auditoria')->info('AUDITORIA_VENTA_WEB: Venta exitosa', [
-                'venta_id'          => $ventaBloqueada->id,
-                'usuario_id'        => $ventaBloqueada->usuario_id,
-                'evento_id'         => $ventaBloqueada->evento_id,
-                'monto_total'       => (float) $ventaBloqueada->monto_total,
+            app(AuditoriaService::class)->registrar('AUDITORIA_VENTA_WEB', 'Venta exitosa', [
+                'venta_id' => $ventaBloqueada->id,
+                'usuario_id' => $ventaBloqueada->usuario_id,
+                'evento_id' => $ventaBloqueada->evento_id,
+                'monto_total' => (float) $ventaBloqueada->monto_total,
                 'cantidad_asientos' => $esperadas,
-            ]);
+            ], 'INFO');
 
             return true;
         }, attempts: 3);
@@ -302,7 +323,7 @@ class CompraService
         return DB::transaction(function () use ($venta) {
             $ventaBloqueada = Venta::where('id', $venta->id)->lockForUpdate()->first();
 
-            if (!$ventaBloqueada || $ventaBloqueada->estatus_pago !== 'pendiente') {
+            if (! $ventaBloqueada || $ventaBloqueada->estatus_pago !== 'pendiente') {
                 return false;
             }
 
@@ -314,11 +335,11 @@ class CompraService
             AsientoEvento::where('venta_id', $ventaBloqueada->id)
                 ->where('estado', 'reservado')
                 ->update([
-                    'estado'                   => 'disponible',
+                    'estado' => 'disponible',
                     'reservado_por_usuario_id' => null,
-                    'reservado_hasta'          => null,
-                    'venta_id'                 => null,
-                    'lock_version'             => DB::raw('lock_version + 1'),
+                    'reservado_hasta' => null,
+                    'venta_id' => null,
+                    'lock_version' => DB::raw('lock_version + 1'),
                 ]);
 
             // Residuo: butacas liberadas por expiración que conservaban la etiqueta de esta venta.
@@ -342,26 +363,30 @@ class CompraService
 
         return DB::transaction(function () use ($vendedor, $eventoId, $asientoIds, $metodoPago) {
             $evento = Evento::find($eventoId);
-            if (!$evento || $evento->estatus !== 'activo' || !$evento->layout_id) {
+            if (! $evento || $evento->estatus !== 'activo' || ! $evento->layout_id) {
                 throw new CompraException('Este evento no está disponible para venta en taquilla.');
             }
 
             $this->liberarReservasExpiradas($eventoId);
 
             $lineas = $this->cargarLineas($eventoId, $asientoIds);
-            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, (float) $evento->comision_fija_empresa);
+            // R-01 / RN-09: la venta en taquilla física no cobra comisión de plataforma (ni la del evento ni la de la zona).
+            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, 0.0, exento: true);
             $ahora = Carbon::now();
 
             $venta = Venta::create([
-                'usuario_id'             => $vendedor->id,
-                'evento_id'              => $eventoId,
+                'usuario_id' => $vendedor->id,
+                'evento_id' => $eventoId,
                 'vendido_por_usuario_id' => $vendedor->id,
-                'monto_neto'             => $montoNeto,
-                'total_comisiones'       => $totalComisiones,
-                'monto_total'            => $montoTotal,
-                'estatus_pago'           => 'pagado',
-                'metodo_pago'            => $metodoPago,
-                'fecha_venta'            => $ahora,
+                // Atribución para el dashboard de personal: quién vendió y desde qué caja.
+                'vendedor_id' => $vendedor->id,
+                'taquilla_id' => $vendedor->taquilla_id,
+                'monto_neto' => $montoNeto,
+                'total_comisiones' => $totalComisiones,
+                'monto_total' => $montoTotal,
+                'estatus_pago' => 'pagado',
+                'metodo_pago' => $metodoPago,
+                'fecha_venta' => $ahora,
             ]);
 
             // Vende de inmediato las butacas libres (o con hold vencido); cualquier otra → conflicto.
@@ -372,18 +397,18 @@ class CompraService
                         ->orWhere(fn ($s) => $s->where('estado', 'reservado')->where('reservado_hasta', '<', $ahora));
                 })
                 ->update([
-                    'estado'                   => 'vendido',
+                    'estado' => 'vendido',
                     'reservado_por_usuario_id' => $vendedor->id,
-                    'reservado_hasta'          => null,
-                    'venta_id'                 => $venta->id,
-                    'lock_version'             => DB::raw('lock_version + 1'),
+                    'reservado_hasta' => null,
+                    'venta_id' => $venta->id,
+                    'lock_version' => DB::raw('lock_version + 1'),
                 ]);
 
             if ($vendidas !== count($asientoIds)) {
                 throw new CompraException('Uno o más asientos seleccionados ya están ocupados o reservados.');
             }
 
-            $this->registrarLineasYAccesos($venta, $evento, $lineas);
+            $this->registrarLineasYAccesos($venta, $evento, $lineas, exento: true);
 
             return $venta;
         }, attempts: 3);
@@ -408,7 +433,7 @@ class CompraService
     {
         $evento = Evento::find($eventoId);
 
-        if (!$evento || $evento->estatus !== 'activo' || !$evento->layout_id) {
+        if (! $evento || $evento->estatus !== 'activo' || ! $evento->layout_id) {
             throw new CompraException($mensaje);
         }
 
@@ -420,6 +445,7 @@ class CompraService
      * tarifa mayor a 0, no existe para la venta: jamás se puede vender gratis.
      *
      * @return Collection<int,object>
+     *
      * @throws CompraException
      */
     private function cargarLineas(int $eventoId, array $asientoIds): Collection
@@ -444,47 +470,47 @@ class CompraService
     }
 
     /** @return array{0:float,1:float,2:float} [neto, comisiones, total] */
-    private function totales(Collection $lineas, float $comisionPorBoleto): array
+    private function totales(Collection $lineas, float $comisionPorBoleto, bool $exento = false): array
     {
         $neto = round((float) $lineas->sum(fn ($l) => (float) $l->precio_base), 2);
-        $comisiones = round($lineas->sum(fn ($l) => $comisionPorBoleto + (float) $l->comision_zona), 2);
+        $comisiones = $exento ? 0.0 : round($lineas->sum(fn ($l) => $comisionPorBoleto + (float) $l->comision_zona), 2);
 
         return [$neto, $comisiones, round($neto + $comisiones, 2)];
     }
 
     /** Una línea por butaca (precio/comisión/zona congelados) + un boleto (acceso) firmado por butaca. */
-    private function registrarLineasYAccesos(Venta $venta, Evento $evento, Collection $lineas): void
+    private function registrarLineasYAccesos(Venta $venta, Evento $evento, Collection $lineas, bool $exento = false): void
     {
         $comision = (float) $evento->comision_fija_empresa;
 
         foreach ($lineas as $l) {
             $detalle = DetalleVenta::create([
-                'venta_id'          => $venta->id,
-                'evento_id'         => $evento->id,
+                'venta_id' => $venta->id,
+                'evento_id' => $evento->id,
                 'asiento_evento_id' => $l->asiento_evento_id,
-                'zona_evento_id'    => $l->zona_id,
-                'zona_nombre'       => $l->zona_nombre,
-                'precio_unitario'   => $l->precio_base,
+                'zona_evento_id' => $l->zona_id,
+                'zona_nombre' => $l->zona_nombre,
+                'precio_unitario' => $l->precio_base,
                 // Comisión efectiva de ESTE boleto: fija del evento + la de su zona (congelada).
-                'comision_unitaria' => round($comision + (float) $l->comision_zona, 2),
-                'cantidad'          => 1,
-                'subtotal'          => $l->precio_base,
+                'comision_unitaria' => $exento ? 0.0 : round($comision + (float) $l->comision_zona, 2),
+                'cantidad' => 1,
+                'subtotal' => $l->precio_base,
             ]);
 
             $token = (string) Str::uuid();
 
             Acceso::create([
-                'venta_id'          => $venta->id,
-                'detalle_venta_id'  => $detalle->id,
+                'venta_id' => $venta->id,
+                'detalle_venta_id' => $detalle->id,
                 'asiento_evento_id' => $l->asiento_evento_id,
-                'clave_evento'      => (string) $evento->id,
-                'numero_control'    => strtoupper(Str::random(10)),
-                'hash_seguridad'    => AccesoSeguridad::firmar($venta->id, $evento->id, (int) $l->asiento_evento_id, $token),
-                'token_qr'          => $token,
-                'seccion_pasillo'   => $l->zona_nombre,
-                'fila_palco'        => $l->fila,
-                'numero_asiento'    => (string) $l->numero,
-                'estatus'           => 'pendiente',
+                'clave_evento' => (string) $evento->id,
+                'numero_control' => strtoupper(Str::random(10)),
+                'hash_seguridad' => AccesoSeguridad::firmar($venta->id, $evento->id, (int) $l->asiento_evento_id, $token),
+                'token_qr' => $token,
+                'seccion_pasillo' => $l->zona_nombre,
+                'fila_palco' => $l->fila,
+                'numero_asiento' => (string) $l->numero,
+                'estatus' => 'pendiente',
             ]);
         }
     }

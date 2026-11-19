@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ActualizarSuscripciones;
 use App\Console\Commands\CancelarVentasPendientesExpiradas;
 use App\Console\Commands\ReconciliarPagosPendientes;
 use Illuminate\Foundation\Inspiring;
@@ -24,4 +25,9 @@ Schedule::command(ReconciliarPagosPendientes::class)
 // margen frente al umbral de 15 min de tarjeta, la ventana más corta de las dos.
 Schedule::command(CancelarVentasPendientesExpiradas::class)
     ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+// 📅 Vigencia de las suscripciones anuales (SaaS): una vez al día basta, la granularidad es de días.
+Schedule::command(ActualizarSuscripciones::class)
+    ->dailyAt('00:10')
     ->withoutOverlapping();

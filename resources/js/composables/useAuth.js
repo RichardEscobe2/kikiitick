@@ -13,6 +13,7 @@ export function useAuth() {
     const isAdmin = computed(() => userRole.value === 'admin');
     const isOrganizador = computed(() => userRole.value === 'organizador');
     const isVendedor = computed(() => userRole.value === 'vendedor');
+    const isAcceso = computed(() => userRole.value === 'acceso');
 
     // 1. Obtener usuario actual
     const fetchUser = async () => {
@@ -48,6 +49,12 @@ export function useAuth() {
         }
     };
 
+    /** Olvida al usuario en el cliente sin llamar al servidor ni redirigir (la sesión ya expiró). */
+    const limpiarSesion = () => {
+        user.value = null;
+        loading.value = false;
+    };
+
     return {
         user,
         loading,
@@ -56,6 +63,8 @@ export function useAuth() {
         isAdmin,
         isOrganizador,
         isVendedor,
+        isAcceso,
+        limpiarSesion,
         fetchUser,
         logout
     };

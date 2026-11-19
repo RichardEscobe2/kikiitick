@@ -26,11 +26,10 @@ use InvalidArgumentException;
 class LayoutRecintoService
 {
     public const MAX_FILAS_GRID = 40;
+
     public const MAX_COLUMNAS = LayoutGeneratorService::MAX_COLUMNAS;
 
-    public function __construct(private readonly LayoutGeneratorService $generador)
-    {
-    }
+    public function __construct(private readonly LayoutGeneratorService $generador) {}
 
     // ── Creación ─────────────────────────────────────────────────────────────────
 
@@ -39,8 +38,9 @@ class LayoutRecintoService
      * activo. $params = ['tipo' => 'frontal'|'centro', 'filas' => int, 'asientos_por_fila' => int,
      * 'pasillos' => int[]]. Si el resultado superara el aforo se reduce lo mínimo para que quepa.
      *
-     * @param bool $degradarSiNoCabe flujos automáticos (registro/aprobación): una arena que no cabe en
-     *             el aforo se degrada a escenario frontal en vez de fallar.
+     * @param  bool  $degradarSiNoCabe  flujos automáticos (registro/aprobación): una arena que no cabe en
+     *                                  el aforo se degrada a escenario frontal en vez de fallar.
+     *
      * @throws InvalidArgumentException
      */
     public function crearInicial(Teatro $teatro, array $params, bool $degradarSiNoCabe = false): LayoutRecinto
@@ -62,6 +62,29 @@ class LayoutRecintoService
 
         return DB::transaction(function () use ($teatro, $generado) {
             $layout = $this->persistirNuevo($teatro, $generado, 'publicado');
+            $layout->update(['publicado_at' => now()]);
+            $teatro->update(['layout_activo_id' => $layout->id]);
+
+            return $layout;
+        });
+    }
+
+    /**
+     * Primer layout de un recinto a partir de un plano ya dibujado (celdas explícitas): lo valida contra el
+     * aforo del recinto, nace publicado y queda como plano activo.
+     *
+     * @param  array<int,array{fila:int,columna:int,tipo:string}>  $celdas
+     *
+     * @throws LayoutInvalidoException
+     */
+    public function crearInicialDesdeCeldas(Teatro $teatro, int $filas, int $columnas, string $tipoEscenario, array $celdas): LayoutRecinto
+    {
+        $this->lanzarSiInvalido($teatro, $filas, $columnas, $tipoEscenario, $celdas);
+
+        return DB::transaction(function () use ($teatro, $filas, $columnas, $tipoEscenario, $celdas) {
+            $layout = $this->persistirNuevo($teatro, [
+                'filas' => $filas, 'columnas' => $columnas, 'tipo_escenario' => $tipoEscenario, 'celdas' => $celdas,
+            ], 'publicado');
             $layout->update(['publicado_at' => now()]);
             $teatro->update(['layout_activo_id' => $layout->id]);
 
@@ -93,7 +116,8 @@ class LayoutRecintoService
     // ── Edición / publicación ────────────────────────────────────────────────────
 
     /**
-     * @param array<int,array{fila:int,columna:int,tipo:string}> $celdas
+     * @param  array<int,array{fila:int,columna:int,tipo:string}>  $celdas
+     *
      * @throws LayoutInmutableException|LayoutInvalidoException
      */
     public function actualizar(LayoutRecinto $layout, int $filas, int $columnas, string $tipoEscenario, array $celdas): LayoutRecinto
@@ -170,7 +194,7 @@ class LayoutRecintoService
             return ['El tipo de escenario no es válido.'];
         }
         if ($filas < 1 || $filas > self::MAX_FILAS_GRID || $columnas < 1 || $columnas > self::MAX_COLUMNAS) {
-            return ['Las dimensiones del plano están fuera de rango (máx. ' . self::MAX_FILAS_GRID . ' filas × ' . self::MAX_COLUMNAS . ' columnas).'];
+            return ['Las dimensiones del plano están fuera de rango (máx. '.self::MAX_FILAS_GRID.' filas × '.self::MAX_COLUMNAS.' columnas).'];
         }
 
         $vistas = [];
@@ -181,7 +205,7 @@ class LayoutRecintoService
             if ($c['fila'] < 0 || $c['fila'] >= $filas || $c['columna'] < 0 || $c['columna'] >= $columnas) {
                 return ['Hay celdas fuera de las dimensiones del plano.'];
             }
-            $vistas[$c['fila'] . ':' . $c['columna']] = true;
+            $vistas[$c['fila'].':'.$c['columna']] = true;
         }
         if (count($celdas) !== $filas * $columnas || count($vistas) !== count($celdas)) {
             return ['El plano debe traer exactamente una celda por posición (sin faltantes ni duplicadas).'];
@@ -202,7 +226,7 @@ class LayoutRecintoService
 
         $filasConAsientos = count(array_unique(array_column(array_filter($celdas, fn ($c) => $c['tipo'] === 'asiento'), 'fila')));
         if ($filasConAsientos > LayoutGeneratorService::MAX_FILAS_ASIENTOS) {
-            $errores[] = 'Solo se pueden rotular hasta ' . LayoutGeneratorService::MAX_FILAS_ASIENTOS . ' filas con asientos (A–Z).';
+            $errores[] = 'Solo se pueden rotular hasta '.LayoutGeneratorService::MAX_FILAS_ASIENTOS.' filas con asientos (A–Z).';
         }
 
         return $errores;
@@ -221,12 +245,12 @@ class LayoutRecintoService
     private function persistirNuevo(Teatro $teatro, array $generado, string $estado): LayoutRecinto
     {
         $layout = LayoutRecinto::create([
-            'teatro_id'      => $teatro->id,
-            'version'        => (int) LayoutRecinto::where('teatro_id', $teatro->id)->max('version') + 1,
-            'filas'          => $generado['filas'],
-            'columnas'       => $generado['columnas'],
+            'teatro_id' => $teatro->id,
+            'version' => (int) LayoutRecinto::where('teatro_id', $teatro->id)->max('version') + 1,
+            'filas' => $generado['filas'],
+            'columnas' => $generado['columnas'],
             'tipo_escenario' => $generado['tipo_escenario'],
-            'estado'         => $estado,
+            'estado' => $estado,
         ]);
         $this->insertarCeldas($layout, $generado['celdas']);
 
@@ -254,22 +278,22 @@ class LayoutRecintoService
         foreach ($porFila as $f => $columnas) {
             ksort($columnas);
             $tieneAsientos = in_array('asiento', $columnas, true);
-            $rotulo = $tieneAsientos ? $letras[$siguiente++] : '~' . ($f + 1);
+            $rotulo = $tieneAsientos ? $letras[$siguiente++] : '~'.($f + 1);
             $numero = 1;
 
             foreach ($columnas as $c => $tipo) {
                 $esAsiento = $tipo === 'asiento';
                 $insert[] = [
-                    'layout_id'      => $layout->id,
-                    'fila'           => $rotulo,
-                    'numero'         => $esAsiento ? $numero : -($c + 1),
-                    'codigo'         => $esAsiento ? $rotulo . $numero : strtoupper($tipo),
-                    'slot_index'     => $c + 1,
-                    'fila_idx'       => $f,
-                    'col_idx'        => $c,
-                    'tipo'           => $tipo,
-                    'created_at'     => $now,
-                    'updated_at'     => $now,
+                    'layout_id' => $layout->id,
+                    'fila' => $rotulo,
+                    'numero' => $esAsiento ? $numero : -($c + 1),
+                    'codigo' => $esAsiento ? $rotulo.$numero : strtoupper($tipo),
+                    'slot_index' => $c + 1,
+                    'fila_idx' => $f,
+                    'col_idx' => $c,
+                    'tipo' => $tipo,
+                    'created_at' => $now,
+                    'updated_at' => $now,
                 ];
                 if ($esAsiento) {
                     $numero++;
