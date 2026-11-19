@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditoriaService;
+use App\Enums\Rol;
 use App\Models\Acceso;
 use App\Models\Evento;
 use App\Models\Teatro;
@@ -26,7 +27,7 @@ class AccesoController extends Controller
             'evento_id' => 'nullable|integer',
         ]);
 
-        if (! in_array($user->rol, ['admin', 'organizador', 'vendedor'], true)) {
+        if (Rol::tryFrom($user->rol)?->puedeValidarAccesos() !== true) {
             return $this->respuesta(403, 'no_autorizado', 'No tienes permiso para validar accesos.');
         }
 
@@ -97,10 +98,11 @@ class AccesoController extends Controller
         $dueno = Teatro::whereKey($evento->teatro_id)->value('usuario_id');
 
         return match ($user->rol) {
-            'admin'       => true,
-            'organizador' => $user->id === $dueno,
-            'vendedor'    => $user->organizador_padre_id !== null && (int) $user->organizador_padre_id === (int) $dueno,
-            default       => false,
+            Rol::Admin->value       => true,
+            Rol::Organizador->value => $user->id === $dueno,
+            // R-02: la puerta la atiende el personal de acceso del organizador dueño; el cajero (`vendedor`) ya no valida.
+            Rol::Acceso->value      => $user->organizador_padre_id !== null && (int) $user->organizador_padre_id === (int) $dueno,
+            default                 => false,
         };
     }
 

@@ -252,6 +252,14 @@ class KpiOrganizadorService
                 'validaciones' => (int) ($validacionesT[$t->id] ?? 0),
             ])->values();
 
-        return ['vendedores' => $vendedores, 'taquillas' => $taquillas];
+        // — personal de acceso (puerta): quién validó cuántos boletos —
+        $acceso = DB::table('usuarios')->where('rol', 'acceso')->whereIn('organizador_padre_id', $duenos)->orderBy('usuarios.id')
+            ->get(['id', 'nombre', 'correo', 'deleted_at'])
+            ->map(fn ($u) => [
+                'usuario_id' => $u->id, 'nombre' => $u->nombre, 'correo' => $u->correo, 'activo' => $u->deleted_at === null,
+                'validaciones' => (int) ($validacionesV[$u->id] ?? 0),
+            ])->values();
+
+        return ['vendedores' => $vendedores, 'taquillas' => $taquillas, 'acceso' => $acceso];
     }
 }

@@ -370,7 +370,8 @@ class CompraService
             $this->liberarReservasExpiradas($eventoId);
 
             $lineas = $this->cargarLineas($eventoId, $asientoIds);
-            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, (float) $evento->comision_fija_empresa);
+            // R-01 / RN-09: la venta en taquilla física no cobra comisión de plataforma (ni la del evento ni la de la zona).
+            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, 0.0, exento: true);
             $ahora = Carbon::now();
 
             $venta = Venta::create([
@@ -407,7 +408,7 @@ class CompraService
                 throw new CompraException('Uno o más asientos seleccionados ya están ocupados o reservados.');
             }
 
-            $this->registrarLineasYAccesos($venta, $evento, $lineas);
+            $this->registrarLineasYAccesos($venta, $evento, $lineas, exento: true);
 
             return $venta;
         }, attempts: 3);
@@ -468,16 +469,16 @@ class CompraService
     }
 
     /** @return array{0:float,1:float,2:float} [neto, comisiones, total] */
-    private function totales(Collection $lineas, float $comisionPorBoleto): array
+    private function totales(Collection $lineas, float $comisionPorBoleto, bool $exento = false): array
     {
         $neto = round((float) $lineas->sum(fn ($l) => (float) $l->precio_base), 2);
-        $comisiones = round($lineas->sum(fn ($l) => $comisionPorBoleto + (float) $l->comision_zona), 2);
+        $comisiones = $exento ? 0.0 : round($lineas->sum(fn ($l) => $comisionPorBoleto + (float) $l->comision_zona), 2);
 
         return [$neto, $comisiones, round($neto + $comisiones, 2)];
     }
 
     /** Una línea por butaca (precio/comisión/zona congelados) + un boleto (acceso) firmado por butaca. */
-    private function registrarLineasYAccesos(Venta $venta, Evento $evento, Collection $lineas): void
+    private function registrarLineasYAccesos(Venta $venta, Evento $evento, Collection $lineas, bool $exento = false): void
     {
         $comision = (float) $evento->comision_fija_empresa;
 
@@ -490,7 +491,7 @@ class CompraService
                 'zona_nombre'       => $l->zona_nombre,
                 'precio_unitario'   => $l->precio_base,
                 // Comisión efectiva de ESTE boleto: fija del evento + la de su zona (congelada).
-                'comision_unitaria' => round($comision + (float) $l->comision_zona, 2),
+                'comision_unitaria' => $exento ? 0.0 : round($comision + (float) $l->comision_zona, 2),
                 'cantidad'          => 1,
                 'subtotal'          => $l->precio_base,
             ]);

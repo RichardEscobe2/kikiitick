@@ -116,8 +116,11 @@ class AuditoriaTransaccionalTest extends TestCase
 
     public function test_venta_pos_registra_auditoria(): void
     {
-        ['evento' => $evento, 'asientoIds' => $asientoIds] = $this->crearEventoConAsientos();
-        $vendedor = User::factory()->create(['rol' => 'vendedor']);
+        ['evento' => $evento, 'asientoIds' => $asientoIds, 'organizador' => $organizador, 'teatro' => $teatro] = $this->crearEventoConAsientos();
+        $vendedor = User::factory()->create([
+            'rol' => 'vendedor', 'organizador_padre_id' => $organizador->id,
+            'taquilla_id' => \App\Models\Taquilla::create(['teatro_id' => $teatro->id, 'nombre' => 'Caja 1'])->id,
+        ]);
 
         $nuevo = $this->contenidoNuevoDeAuditoria(function () use ($vendedor, $evento, $asientoIds) {
             $this->actingAs($vendedor)->postJson('/api/boletos/comprar-pos', [

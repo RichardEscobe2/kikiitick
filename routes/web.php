@@ -153,6 +153,7 @@ Route::prefix('api')->group(function () {
         // organizador, admin) se valida DENTRO del controlador, no vía route middleware,
         // porque ningún middleware de rol existente cubre esta combinación de 3 roles.
         Route::post('/boletos/comprar-pos', [CompraController::class, 'comprarPos']);
+        Route::get('/pos/contexto', [\App\Http\Controllers\PosController::class, 'contexto']);
 
         // 🧾 Detalle de orden para ConfirmacionCompra.vue / FichaOxxo.vue (autorización
         // por propiedad dentro del controlador)

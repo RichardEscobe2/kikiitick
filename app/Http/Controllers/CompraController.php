@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PosService;
 use App\Services\AuditoriaService;
 use App\Exceptions\CompraException;
 use App\Mail\ConfirmacionCompraMail;
@@ -449,12 +450,6 @@ class CompraController extends Controller
     {
         $user = $request->user();
 
-        if (!in_array($user->rol, ['vendedor', 'organizador', 'admin'], true)) {
-            return response()->json([
-                'message' => 'Acceso denegado. Se requiere una cuenta de taquilla, organizador o administrador.'
-            ], 403);
-        }
-
         $validated = $request->validate([
             'evento_id'      => 'required|exists:eventos,id',
             'asiento_ids'    => 'required|array|min:1',
@@ -467,6 +462,10 @@ class CompraController extends Controller
             // opcional.
             'cliente_email'  => 'required|email',
         ]);
+
+        // 🛡️ Alcance (R-02): el cajero vende desde su taquilla activa y solo eventos de su organizador. Va ANTES del
+        // try: la excepción de autorización debe responder 403, no caer en el 500 genérico de abajo.
+        app(PosService::class)->exigirAlcance($user, Evento::findOrFail($validated['evento_id']));
 
         try {
             $venta = $this->compraService->comprarEnTaquilla(

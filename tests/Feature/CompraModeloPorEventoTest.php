@@ -351,7 +351,7 @@ class CompraModeloPorEventoTest extends TestCase
         $this->getJson("/api/eventos/{$e->id}/mapa")->assertJsonPath('zonas.0.comision_unitaria', 99);
     }
 
-    public function test_la_taquilla_cobra_la_misma_comision_efectiva(): void
+    public function test_la_taquilla_no_cobra_ninguna_comision_ni_la_del_evento_ni_la_de_la_zona(): void
     {
         ['evento' => $e, 'zona' => $z, 'asientoIds' => $ids] = $this->crearEventoVendible(2, 3, 300, 10);
         app(EventoComercialService::class)->actualizarZona($z, ['comision_unitaria' => 5]);
@@ -359,7 +359,8 @@ class CompraModeloPorEventoTest extends TestCase
 
         $venta = $this->compra->comprarEnTaquilla($vendedor, $e->id, [$ids[0]], 'efectivo');
 
-        $this->assertEquals([300, 15, 315], [(float) $venta->monto_neto, (float) $venta->total_comisiones, (float) $venta->monto_total]);
+        $this->assertEquals([300, 0, 300], [(float) $venta->monto_neto, (float) $venta->total_comisiones, (float) $venta->monto_total]);
+        $this->assertEquals(0, (float) DetalleVenta::where('venta_id', $venta->id)->value('comision_unitaria'));
     }
 
     // ───────────────────────── Confirmación y cancelación ─────────────────────────
@@ -448,7 +449,7 @@ class CompraModeloPorEventoTest extends TestCase
         $venta = $this->compra->comprarEnTaquilla($vendedor, $e->id, [$ids[0], $ids[1], $ids[2]], 'efectivo');
 
         $this->assertSame([$e->id, 'pagado', 'efectivo', $vendedor->id], [$venta->evento_id, $venta->estatus_pago, $venta->metodo_pago, $venta->vendido_por_usuario_id]);
-        $this->assertEquals([900, 30, 930], [(float) $venta->monto_neto, (float) $venta->total_comisiones, (float) $venta->monto_total]);
+        $this->assertEquals([900, 0, 900], [(float) $venta->monto_neto, (float) $venta->total_comisiones, (float) $venta->monto_total]);
         $this->assertSame(3, DetalleVenta::where('venta_id', $venta->id)->where('zona_nombre', 'General')->count());
         $this->assertSame(3, AsientoEvento::where('venta_id', $venta->id)->where('estado', 'vendido')->count());
         foreach (Acceso::where('venta_id', $venta->id)->get() as $a) {

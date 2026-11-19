@@ -81,11 +81,11 @@ class AccesoYDashboardTest extends TestCase
     public function test_la_validacion_registra_quien_escaneo_el_boleto(): void
     {
         [, [$a]] = $this->venta();
-        $cajero = User::factory()->create(['rol' => 'vendedor', 'organizador_padre_id' => $this->org->id]);
+        $puerta = User::factory()->acceso()->create(['organizador_padre_id' => $this->org->id]);
 
-        $this->actingAs($cajero)->postJson('/api/accesos/validar', ['codigo' => $a->token_qr])->assertOk();
+        $this->actingAs($puerta)->postJson('/api/accesos/validar', ['codigo' => $a->token_qr])->assertOk();
 
-        $this->assertSame($cajero->id, $a->fresh()->validado_por_usuario_id);
+        $this->assertSame($puerta->id, $a->fresh()->validado_por_usuario_id);
     }
 
     public function test_segundo_escaneo_del_mismo_boleto_es_rechazado(): void
@@ -131,11 +131,14 @@ class AccesoYDashboardTest extends TestCase
         $this->actingAs(User::factory()->organizador()->create())->postJson($url, ['codigo' => $a->token_qr])->assertForbidden(); // organizador ajeno
 
         $cajero = User::factory()->create(['rol' => 'vendedor', 'organizador_padre_id' => $this->org->id]);
-        $this->actingAs($cajero)->postJson($url, ['codigo' => $a->token_qr])->assertOk(); // cajero del dueño
+        $this->actingAs($cajero)->postJson($url, ['codigo' => $a->token_qr])->assertForbidden(); // el cajero vende, no valida (R-02)
+
+        $puerta = User::factory()->acceso()->create(['organizador_padre_id' => $this->org->id]);
+        $this->actingAs($puerta)->postJson($url, ['codigo' => $a->token_qr])->assertOk(); // personal de acceso del dueño
 
         [, [$b]] = $this->venta('pagado', 1);
-        $cajeroAjeno = User::factory()->create(['rol' => 'vendedor', 'organizador_padre_id' => User::factory()->organizador()->create()->id]);
-        $this->actingAs($cajeroAjeno)->postJson($url, ['codigo' => $b->token_qr])->assertForbidden();
+        $puertaAjena = User::factory()->acceso()->create(['organizador_padre_id' => User::factory()->organizador()->create()->id]);
+        $this->actingAs($puertaAjena)->postJson($url, ['codigo' => $b->token_qr])->assertForbidden();
 
         $this->actingAs(User::factory()->admin()->create())->postJson($url, ['codigo' => $b->token_qr])->assertOk();
     }
@@ -192,8 +195,8 @@ class AccesoYDashboardTest extends TestCase
 
         $res = $this->actingAs($this->org)->getJson("/api/organizador/eventos/{$this->evento->id}/dashboard")->assertOk();
 
-        $res->assertJsonPath('ingresos.brutos', 330)        // 220 + 110
-            ->assertJsonPath('ingresos.comisiones', 30)
+        $res->assertJsonPath('ingresos.brutos', 320)        // 220 + 100 (la taquilla no cobra comisión, R-01)
+            ->assertJsonPath('ingresos.comisiones', 20)
             ->assertJsonPath('ingresos.neto', 300)
             ->assertJsonPath('canales.online.boletos', 2)
             ->assertJsonPath('canales.taquilla.boletos', 1)
