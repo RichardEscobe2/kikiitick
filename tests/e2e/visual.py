@@ -132,6 +132,12 @@ with sync_playwright() as p:
                     esta_oscuro = page.evaluate("document.documentElement.classList.contains('dark')")
                     solo_chrome = False  # las pantallas heredadas se ven siempre en claro (meta.claroForzado), así que se auditan completas
                     contraste = page.evaluate(SCAN, solo_chrome)
+                    # Foco visible: al tabular, el elemento enfocado debe dibujar un contorno o un anillo (WCAG 2.4.7).
+                    page.keyboard.press("Tab"); page.keyboard.press("Tab")
+                    foco = page.evaluate("""() => { const e = document.activeElement; if (!e || e === document.body) return {ok: true, sin: true};
+                      const c = getComputedStyle(e); const contorno = c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0; const anillo = c.boxShadow && c.boxShadow !== 'none';
+                      return {ok: contorno || anillo, el: e.tagName + '.' + String(e.className).slice(0, 50)}; }""")
+                    if not foco["ok"]: fallos.append(f"{ruta} [{tema}/{ancho}]: el foco no es visible en {foco.get('el')}")
                     archivo = f"{layout}_{ruta.strip('/').replace('/', '-') or 'home'}_{tema}_{ancho}.png"
                     page.screenshot(path=f"{OUT}/{archivo}", full_page=False)
                     err = [e for e in errores if not any(x in e for x in ruido)]

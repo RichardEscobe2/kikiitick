@@ -1,0 +1,17 @@
+#!/bin/bash
+# Corre guiones E2E contra una base SQLite DESECHABLE servida con php -S (database/database.sqlite no se toca).
+#   tests/e2e/run.sh comprador saas organizador acceso recorridos consolas
+# Requiere `npm run build` previo: se sirven los assets compilados.
+set -u
+cd "$(dirname "$0")/../.."
+pkill -f "php -S 127.0.0.1:8011" 2>/dev/null; sleep 0.5
+export DB_DATABASE=/tmp/kikitick-e2e.sqlite MAIL_MAILER=log CACHE_STORE=file SESSION_DRIVER=file
+rm -f "$DB_DATABASE"; touch "$DB_DATABASE"
+php artisan migrate:fresh --seed --force >/dev/null 2>&1
+(cd public && PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8011 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php >/tmp/e2e-server.log 2>&1 & echo $! > /tmp/e2e-server.pid)
+sleep 2
+export E2E_BASE_URL=http://127.0.0.1:8011 PYTHONPATH=tests/e2e
+codigo=0
+for s in "$@"; do echo "== $s"; python3 tests/e2e/$s.py 2>&1 | tail -${TAILN:-40} | cut -c1-500; [ "${PIPESTATUS[0]}" -eq 0 ] || codigo=1; done
+kill "$(cat /tmp/e2e-server.pid)" 2>/dev/null
+exit $codigo
