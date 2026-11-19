@@ -48,8 +48,10 @@ return new class extends Migration
             $table->dropColumn('reservas_expiradas');
         });
         Schema::table('accesos', function (Blueprint $table) {
+            // MySQL/MariaDB: el índice compuesto sostiene la FK (error 1553 si se borra antes). Orden: FK → índice → columna.
+            $table->dropForeign(['validado_por_usuario_id']);
             $table->dropIndex('accesos_validador_escaneo_index');
-            $table->dropConstrainedForeignId('validado_por_usuario_id');
+            $table->dropColumn('validado_por_usuario_id');
         });
     }
 };
