@@ -338,6 +338,8 @@ class EventoController extends Controller
                 'id' => $evento->id, 'titulo' => $evento->titulo, 'descripcion' => $evento->descripcion,
                 'categoria' => $evento->categoria, 'imagen_url' => $evento->imagen_url, 'fecha_hora' => $evento->fecha_hora,
                 'comision_fija_empresa' => (float) $evento->comision_fija_empresa,
+                'max_boletos_por_orden' => (int) ($evento->max_boletos_por_orden ?: 7),
+                'apertura_puertas_minutos' => $evento->apertura_puertas_minutos,
             ],
             'teatro' => [
                 'id' => $teatro->id, 'nombre' => $teatro->nombre, 'ubicacion' => $teatro->ubicacion,

@@ -1,42 +1,42 @@
 <template>
   <div class="min-h-[75vh] flex items-center justify-center py-10 px-4">
-    <div class="max-w-md w-full bg-white rounded-3xl border border-slate-100/80 shadow-xl shadow-slate-200/60 p-8">
+    <div class="card w-full max-w-md p-8">
 
-      <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/80 ring-1 ring-indigo-100 flex items-center justify-center mx-auto mb-5">
-        <svg class="w-7 h-7 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div class="w-16 h-16 rounded-2xl bg-brand-soft flex items-center justify-center mx-auto mb-5">
+        <svg class="w-7 h-7 text-brand-text" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
         </svg>
       </div>
 
-      <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight text-center">Restablecer contraseña</h1>
-      <p class="text-sm text-slate-500 text-center mt-2 leading-relaxed">
+      <h1 class="text-2xl font-extrabold text-ink tracking-tight text-center">Restablecer contraseña</h1>
+      <p class="text-sm text-ink-muted text-center mt-2 leading-relaxed">
         Ingresa el código enviado a
-        <span class="font-semibold text-slate-900">{{ correo }}</span>
+        <span class="font-semibold text-ink">{{ correo }}</span>
         y escribe tu nueva contraseña.
       </p>
 
       <form @submit.prevent="handleResetPassword" class="mt-7 space-y-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 text-center">Código de 6 dígitos</label>
+          <label class="block text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2 text-center">Código de 6 dígitos</label>
           <OTPCodeInput v-model="codigo" :disabled="loading || !!success" />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Nueva contraseña</label>
+          <label class="block text-xs font-semibold text-ink-muted uppercase tracking-wide mb-1.5">Nueva contraseña</label>
           <div class="relative">
             <input
               v-model="contrasena"
               :type="mostrarContrasena ? 'text' : 'password'"
               autocomplete="new-password"
               placeholder="••••••••"
-              class="w-full px-4 py-3 pr-10 bg-slate-50 border-2 border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/20 focus:outline-none transition-all"
+              class="w-full px-4 py-3 pr-10 bg-surface-low border-2 border-line rounded-xl text-sm text-ink placeholder:text-ink-muted focus:bg-surface focus:border-brand focus:ring-4 focus:ring-brand/20 focus:outline-none transition-all"
               :disabled="loading || !!success"
               required
             />
             <button
               type="button"
               @click="mostrarContrasena = !mostrarContrasena"
-              class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-indigo-600 transition-colors cursor-pointer"
+              class="absolute inset-y-0 right-0 pr-3 flex items-center text-ink-muted hover:text-brand-text transition-colors cursor-pointer"
               tabindex="-1"
             >
               <svg v-if="!mostrarContrasena" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -51,21 +51,21 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Confirmar contraseña</label>
+          <label class="block text-xs font-semibold text-ink-muted uppercase tracking-wide mb-1.5">Confirmar contraseña</label>
           <div class="relative">
             <input
               v-model="contrasenaConfirmation"
               :type="mostrarConfirmacion ? 'text' : 'password'"
               autocomplete="new-password"
               placeholder="••••••••"
-              class="w-full px-4 py-3 pr-10 bg-slate-50 border-2 border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/20 focus:outline-none transition-all"
+              class="w-full px-4 py-3 pr-10 bg-surface-low border-2 border-line rounded-xl text-sm text-ink placeholder:text-ink-muted focus:bg-surface focus:border-brand focus:ring-4 focus:ring-brand/20 focus:outline-none transition-all"
               :disabled="loading || !!success"
               required
             />
             <button
               type="button"
               @click="mostrarConfirmacion = !mostrarConfirmacion"
-              class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-indigo-600 transition-colors cursor-pointer"
+              class="absolute inset-y-0 right-0 pr-3 flex items-center text-ink-muted hover:text-brand-text transition-colors cursor-pointer"
               tabindex="-1"
             >
               <svg v-if="!mostrarConfirmacion" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -80,13 +80,13 @@
         </div>
 
         <!-- Checklist de requisitos con íconos SVG y transición de color -->
-        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-2">
-          <p class="text-xs font-bold text-slate-700 mb-1">Requisitos de la contraseña</p>
+        <div class="bg-surface-low p-4 rounded-2xl border border-line/50 space-y-2">
+          <p class="text-xs font-bold text-ink mb-1">Requisitos de la contraseña</p>
           <div
             v-for="req in requisitos"
             :key="req.label"
             class="flex items-center gap-2 text-xs transition-colors duration-200"
-            :class="req.cumplido ? 'text-emerald-600 font-medium' : 'text-slate-400'"
+            :class="req.cumplido ? 'text-cta dark:text-emerald-300 font-medium' : 'text-ink-muted'"
           >
             <svg v-if="req.cumplido" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
@@ -98,17 +98,17 @@
           </div>
         </div>
 
-        <div v-if="error" class="p-3 bg-rose-50 border-l-4 border-rose-500 text-rose-700 text-xs rounded-r-xl">
+        <div v-if="error" class="p-3 bg-danger-soft border-l-4 border-rose-500 text-danger dark:text-rose-300 text-xs rounded-r-xl">
           {{ error }}
         </div>
 
-        <div v-if="success" class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl text-center space-y-2">
-          <p class="font-bold text-sm">🎉 {{ success }}</p>
-          <p class="text-emerald-600">Redirigiendo al inicio de sesión en unos segundos...</p>
+        <div v-if="success" class="p-4 bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 text-cta dark:text-emerald-300 text-xs rounded-xl text-center space-y-2">
+          <p class="font-bold text-sm">{{ success }}</p>
+          <p class="text-cta dark:text-emerald-300">Redirigiendo al inicio de sesión en unos segundos...</p>
           <button
             type="button"
             @click="irAlLogin"
-            class="inline-block mt-1 font-bold text-indigo-600 hover:underline cursor-pointer"
+            class="inline-block mt-1 font-bold text-brand-text hover:underline cursor-pointer"
           >
             Ir al inicio de sesión ahora →
           </button>
@@ -118,19 +118,19 @@
           v-if="!success"
           type="submit"
           :disabled="loading || !isFormValid"
-          class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-600/20 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all cursor-pointer"
+          class="w-full py-3.5 bg-brand hover:bg-brand-strong text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-600/20 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all cursor-pointer"
         >
           {{ loading ? 'Actualizando contraseña...' : 'Actualizar Contraseña' }}
         </button>
       </form>
 
-      <div v-if="!success" class="mt-6 text-center border-t border-slate-100 pt-4">
+      <div v-if="!success" class="mt-6 text-center border-t border-line/50 pt-4">
         <button
           @click="reenviarCodigo"
           :disabled="loading || segundosRestantes > 0"
           type="button"
           class="text-xs font-bold transition-colors"
-          :class="segundosRestantes > 0 ? 'text-slate-300 cursor-not-allowed' : 'text-indigo-600 hover:text-indigo-800 cursor-pointer'"
+          :class="segundosRestantes > 0 ? 'text-ink-muted cursor-not-allowed' : 'text-brand-text hover:underline cursor-pointer'"
         >
           {{ segundosRestantes > 0 ? `Reenviar código en ${segundosRestantes}s` : '¿No recibiste el código? Reenviar' }}
         </button>

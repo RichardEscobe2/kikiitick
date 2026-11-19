@@ -1,0 +1,129 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
+
+const api = { get: vi.fn(), post: vi.fn() };
+const push = vi.fn();
+const openAuthModal = vi.fn();
+const autenticado = ref(true);
+
+vi.mock('../../composables/useApi', () => ({ useApi: () => api }));
+vi.mock('../../composables/useAuth', () => ({ useAuth: () => ({ isAuthenticated: autenticado }) }));
+vi.mock('../../composables/useAuthModal', () => ({ useAuthModal: () => ({ openAuthModal }) }));
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '7' }, query: {} }), useRouter: () => ({ push }) }));
+
+import { useReserva } from '../../composables/useReserva';
+import EventoLanding from '../EventoLanding.vue';
+
+const MAPA = (extra = {}) => ({
+    evento: { id: 7, titulo: 'Torneo Estelar', descripcion: 'Lucha', categoria: 'Deportes', imagen_url: 'x.jpg', fecha_hora: '2030-12-12T20:00:00', comision_fija_empresa: 12, max_boletos_por_orden: 3, apertura_puertas_minutos: 90, ...extra },
+    teatro: { id: 1, nombre: 'Arena Neza', ubicacion: 'Neza', tipo_escenario: 'centro' },
+    zonas: [{ id: 1, nombre_zona: 'Ring', precio_base: 300, comision_unitaria: 5 }],
+    asientos: [1, 2, 3, 4].map((n) => ({ id: n, fila: 'A', numero: n, estatus: 'disponible', zona_evento_id: 1, precio_base: 300, tipo: 'asiento' })),
+});
+
+// SeatMap simplificado: un botón por butaca que emite toggle (el mapa real tiene sus propias pruebas).
+const SeatMapStub = { props: ['asientos', 'seleccionados', 'bloqueado'], emits: ['toggle'], template: '<div><button v-for="a in asientos" :key="a.id" type="button" :data-asiento="a.id" @click="$emit(\'toggle\', a)">{{ a.numero }}</button></div>' };
+const stubs = { SeatMap: SeatMapStub, RouterLink: { props: ['to'], template: '<a><slot /></a>' } };
+
+async function montar() {
+    const w = mount(EventoLanding, { global: { stubs } });
+    await flushPromises();
+
+    return w;
+}
+const elegir = async (w, ...ids) => { for (const id of ids) await w.find(`[data-asiento="${id}"]`).trigger('click'); };
+
+describe('EventoLanding', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        sessionStorage.clear();
+        useReserva().limpiar();
+        autenticado.value = true;
+        api.get.mockResolvedValue(MAPA());
+    });
+
+    it('muestra el evento con su precio desde y la apertura de puertas real', async () => {
+        const w = await montar();
+        expect(w.find('h1').text()).toBe('Torneo Estelar');
+        expect(w.text()).toContain('$300.00');
+        expect(w.text()).toContain('Puertas 90 min antes');
+        expect(api.get).toHaveBeenCalledWith('/api/eventos/7/mapa', { silencioso: true });
+    });
+
+    it('el desglose suma precio y cargo por servicio (fijo del evento + el de la zona)', async () => {
+        const w = await montar();
+        await elegir(w, 1, 2);
+        expect(w.text()).toContain('$600.00');           // subtotal
+        expect(w.text()).toContain('$34.00');            // 2 × (12 + 5)
+        expect(w.text()).toContain('$634.00 MXN');       // total
+    });
+
+    it('respeta el tope por orden que fija el evento (no un 7 fijo)', async () => {
+        const w = await montar();
+        await elegir(w, 1, 2, 3, 4);
+        expect(w.text()).toMatch(/hasta 3 boletos por orden/i);
+        expect(w.text()).toContain('0 / 3'.replace('0', '3'));
+    });
+
+    it('quitar una butaca la saca de la selección', async () => {
+        const w = await montar();
+        await elegir(w, 1, 2);
+        await w.find('[aria-label^="Quitar asiento"]').trigger('click');
+        expect(w.text()).toContain('1 / 3');
+    });
+
+    it('un invitado que reserva ve el acceso rápido y NO se llama a la API todavía', async () => {
+        autenticado.value = false;
+        const w = await montar();
+        await elegir(w, 1);
+        await w.findAll('button').find((b) => b.text().includes('Reservar')).trigger('click');
+        expect(openAuthModal).toHaveBeenCalledTimes(1);
+        expect(api.post).not.toHaveBeenCalled();
+    });
+
+    it('con sesión reserva, inicia la reserva de 5 minutos y va al checkout', async () => {
+        api.post.mockResolvedValue({ expira_en: 'x', tiempo_limite_seg: 300 });
+        const w = await montar();
+        await elegir(w, 1, 2);
+        await w.findAll('button').find((b) => b.text().includes('Reservar')).trigger('click');
+        await flushPromises();
+        expect(api.post).toHaveBeenCalledWith('/api/boletos/reservar', { evento_id: 7, asiento_ids: [1, 2] }, { silencioso: true, sesion: false });
+        expect(useReserva().reserva.asientos).toHaveLength(2);
+        expect(push).toHaveBeenCalledWith({ name: 'EventoCheckout', params: { id: '7' } });
+    });
+
+    it('si otro comprador se llevó la butaca: avisa y recarga la disponibilidad', async () => {
+        api.post.mockRejectedValue(Object.assign(new Error('Uno o más asientos seleccionados ya fueron apartados o vendidos.'), { status: 422 }));
+        const w = await montar();
+        await elegir(w, 1);
+        await w.findAll('button').find((b) => b.text().includes('Reservar')).trigger('click');
+        await flushPromises();
+        expect(w.find('[role="alert"]').text()).toContain('ya fueron apartados');
+        expect(api.get).toHaveBeenCalledTimes(2);
+        expect(push).not.toHaveBeenCalled();
+    });
+
+    it('una sesión caducada al reservar vuelve a pedir acceso sin perder la selección', async () => {
+        api.post.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
+        const w = await montar();
+        await elegir(w, 1);
+        await w.findAll('button').find((b) => b.text().includes('Reservar')).trigger('click');
+        await flushPromises();
+        expect(openAuthModal).toHaveBeenCalled();
+        expect(w.text()).toContain('1 / 3');
+    });
+
+    it('si no carga el evento lo explica como alerta y ofrece volver', async () => {
+        api.get.mockRejectedValue(Object.assign(new Error('Evento no encontrado.'), { status: 404 }));
+        const w = await montar();
+        expect(w.find('[role="alert"]').text()).toBe('Evento no encontrado.');
+        expect(w.text()).toContain('Volver al Inicio');
+    });
+
+    it('no usa emojis como iconos ni promete algo que no existe', async () => {
+        const texto = (await montar()).text();
+        expect(texto).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+        expect(texto).not.toMatch(/wallet|nfc|24\/7/i);
+    });
+});

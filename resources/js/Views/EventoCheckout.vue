@@ -14,72 +14,72 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-5">
       <!-- Pasos de compra -->
       <ol class="flex items-center gap-2 text-xs font-bold" aria-label="Progreso de compra">
-        <li class="flex items-center gap-2 text-emerald-700"><span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center" aria-hidden="true">✓</span> Asientos</li>
+        <li class="flex items-center gap-2 text-cta dark:text-emerald-300"><span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center" aria-hidden="true">✓</span> Asientos</li>
         <li class="h-px flex-1 bg-emerald-300" aria-hidden="true"></li>
-        <li class="flex items-center gap-2 text-indigo-700" aria-current="step"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center" aria-hidden="true">2</span> Pago</li>
+        <li class="flex items-center gap-2 text-brand-text" aria-current="step"><span class="w-6 h-6 rounded-full bg-brand text-white flex items-center justify-center" aria-hidden="true">2</span> Pago</li>
         <li class="h-px flex-1 bg-gray-300" aria-hidden="true"></li>
-        <li class="flex items-center gap-2 text-gray-500"><span class="w-6 h-6 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center" aria-hidden="true">3</span> Boletos</li>
+        <li class="flex items-center gap-2 text-ink-muted"><span class="w-6 h-6 rounded-full bg-gray-200 text-ink-muted flex items-center justify-center" aria-hidden="true">3</span> Boletos</li>
       </ol>
 
       <div class="flex items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl font-black text-gray-900">Confirma y paga tu orden</h1>
-          <p v-if="evento" class="text-xs text-gray-500">{{ evento.titulo }} · {{ formatearFecha(evento.fecha_hora) }}</p>
+          <h1 class="text-xl font-black text-ink">Confirma y paga tu orden</h1>
+          <p v-if="evento" class="text-xs text-ink-muted">{{ evento.titulo }} · {{ formatearFecha(evento.fecha_hora) }}</p>
         </div>
-        <router-link :to="{ name: 'EventoLanding', params: { id: route.params.id } }" class="text-xs text-indigo-600 font-bold hover:underline shrink-0">
+        <router-link :to="{ name: 'EventoLanding', params: { id: route.params.id } }" class="text-xs text-brand-text font-bold hover:underline shrink-0">
           ← Volver al evento
         </router-link>
       </div>
 
-      <div v-if="errorMsg" role="alert" class="p-3 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r-xl">{{ errorMsg }}</div>
+      <div v-if="errorMsg" role="alert" class="p-3 bg-danger-soft border-l-4 border-red-500 text-danger dark:text-rose-300 text-sm rounded-r-xl">{{ errorMsg }}</div>
 
-      <div v-if="cargando" class="text-center py-16 bg-white rounded-2xl border border-gray-100">
+      <div v-if="cargando" class="text-center py-16 bg-surface rounded-2xl border border-line/50">
         <div class="inline-block animate-spin text-4xl mb-3">🎟️</div>
-        <p class="text-sm text-gray-500">Preparando tu orden…</p>
+        <p class="text-sm text-ink-muted">Preparando tu orden…</p>
       </div>
 
       <div v-else class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
         <!-- Resumen de la orden -->
         <section class="lg:col-span-3 card p-6" aria-label="Resumen de la orden">
-          <h2 class="text-sm font-bold text-gray-900 pb-3 border-b border-gray-100">🛒 Resumen de tu orden</h2>
+          <h2 class="text-sm font-bold text-ink pb-3 border-b border-line/50">🛒 Resumen de tu orden</h2>
 
-          <ul class="divide-y divide-gray-100">
+          <ul class="divide-y divide-line/50">
             <li v-for="s in reserva.asientos" :key="s.id" class="py-3 flex items-center justify-between gap-3 text-sm">
               <div class="min-w-0">
-                <p class="font-semibold text-gray-900 truncate">{{ s.nombre_zona }} · Asiento <span class="font-mono">{{ s.etiqueta }}</span></p>
-                <p class="text-[11px] text-gray-500">{{ teatro?.nombre }}</p>
+                <p class="font-semibold text-ink truncate">{{ s.nombre_zona }} · Asiento <span class="font-mono">{{ s.etiqueta }}</span></p>
+                <p class="text-[11px] text-ink-muted">{{ teatro?.nombre }}</p>
               </div>
-              <span class="font-bold text-gray-800 tabular-nums">${{ formatearPrecio(s.precio_base) }}</span>
+              <span class="font-bold text-ink tabular-nums">${{ formatearPrecio(s.precio_base) }}</span>
             </li>
           </ul>
 
-          <dl class="pt-4 border-t border-gray-100 space-y-2 text-sm">
-            <div class="flex justify-between text-gray-600"><dt>Cantidad de boletos</dt><dd>{{ reserva.asientos.length }}</dd></div>
-            <div class="flex justify-between text-gray-600"><dt>Subtotal boletos</dt><dd class="tabular-nums">${{ formatearPrecio(subtotal) }}</dd></div>
-            <div class="flex justify-between text-gray-600"><dt>Cargos por servicio</dt><dd class="tabular-nums">${{ formatearPrecio(comisionTotal) }}</dd></div>
-            <div class="flex justify-between text-lg font-black text-gray-900 pt-2 border-t border-gray-100">
-              <dt>Total a pagar</dt><dd class="text-indigo-600 tabular-nums">${{ formatearPrecio(total) }} MXN</dd>
+          <dl class="pt-4 border-t border-line/50 space-y-2 text-sm">
+            <div class="flex justify-between text-ink-muted"><dt>Cantidad de boletos</dt><dd>{{ reserva.asientos.length }}</dd></div>
+            <div class="flex justify-between text-ink-muted"><dt>Subtotal boletos</dt><dd class="tabular-nums">${{ formatearPrecio(subtotal) }}</dd></div>
+            <div class="flex justify-between text-ink-muted"><dt>Cargos por servicio</dt><dd class="tabular-nums">${{ formatearPrecio(comisionTotal) }}</dd></div>
+            <div class="flex justify-between text-lg font-black text-ink pt-2 border-t border-line/50">
+              <dt>Total a pagar</dt><dd class="text-brand-text tabular-nums">${{ formatearPrecio(total) }} MXN</dd>
             </div>
           </dl>
         </section>
 
         <!-- Método de pago -->
-        <section class="lg:col-span-2 card p-6 lg:sticky lg:top-20 ring-1 ring-indigo-100" aria-label="Pago">
-          <h2 class="text-sm font-bold text-gray-900 pb-3 border-b border-gray-100">Método de pago</h2>
+        <section class="lg:col-span-2 card p-6 lg:sticky lg:top-20 ring-1 ring-brand" aria-label="Pago">
+          <h2 class="text-sm font-bold text-ink pb-3 border-b border-line/50">Método de pago</h2>
 
           <div class="grid grid-cols-2 gap-2 mt-4 mb-4" role="radiogroup" aria-label="Método de pago">
             <button v-for="m in metodos" :key="m.id" type="button" role="radio" :aria-checked="metodoPago === m.id" @click="metodoPago = m.id"
               :class="['py-2.5 text-xs font-bold rounded-xl border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5',
-                metodoPago === m.id ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-200 text-gray-500 hover:border-gray-300']">
+                metodoPago === m.id ? 'border-brand bg-brand-soft text-brand-text' : 'border-line text-ink-muted hover:border-line']">
               {{ m.icono }} {{ m.etiqueta }}
             </button>
           </div>
 
-          <div v-if="metodoPago === 'tarjeta'" class="bg-gray-50 rounded-xl p-3.5 text-[11px] text-gray-600 leading-relaxed mb-4">
+          <div v-if="metodoPago === 'tarjeta'" class="bg-surface-low rounded-xl p-3.5 text-[11px] text-ink-muted leading-relaxed mb-4">
             Ingresarás los datos de tu tarjeta de forma segura en la página de pago de <strong>Mercado Pago</strong>
             (nunca los recibimos ni almacenamos en KikiiTick).
           </div>
-          <div v-else class="bg-gray-50 rounded-xl p-3.5 text-[11px] text-gray-600 leading-relaxed mb-4">
+          <div v-else class="bg-surface-low rounded-xl p-3.5 text-[11px] text-ink-muted leading-relaxed mb-4">
             Generarás una ficha con código de barras para pagar en efectivo en cualquier tienda <strong>OXXO</strong> o
             <strong>7-Eleven</strong>. Válida por 24 horas — tus asientos permanecen apartados mientras tanto.
           </div>
@@ -88,7 +88,7 @@
             class="btn-cta w-full py-4 text-base">
             {{ procesandoPago ? '⏳ Procesando…' : (metodoPago === 'tarjeta' ? `💳 Pagar $${formatearPrecio(total)} MXN` : '🏪 Generar ficha de pago OXXO') }}
           </button>
-          <p class="text-[11px] text-gray-500 text-center mt-3">🔒 Pago cifrado procesado por Mercado Pago · No almacenamos datos de tu tarjeta</p>
+          <p class="text-[11px] text-ink-muted text-center mt-3">🔒 Pago cifrado procesado por Mercado Pago · No almacenamos datos de tu tarjeta</p>
         </section>
       </div>
     </div>

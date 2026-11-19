@@ -78,7 +78,7 @@ export function crearApi({ http, toast, alExpirarSesion, haySesion = () => true 
     let expirando = false;
 
     const ejecutar = async (metodo, url, cuerpoOParams, opciones = {}) => {
-        const { silencioso = false, ...resto } = opciones;
+        const { silencioso = false, sesion = true, ...resto } = opciones;
         const config = { method: metodo, url, ...resto };
         if (cuerpoOParams !== undefined) config[metodo === 'get' || metodo === 'delete' ? 'params' : 'data'] = cuerpoOParams;
 
@@ -89,7 +89,7 @@ export function crearApi({ http, toast, alExpirarSesion, haySesion = () => true 
             const error = normalizarError(e);
 
             // Un 401 sin sesión (login fallido) es un error normal del formulario; con sesión significa que expiró.
-            if (error.status === 401 && haySesion()) {
+            if (error.status === 401 && sesion && haySesion()) {
                 if (!expirando) {
                     expirando = true;
                     toast.aviso(error.message);

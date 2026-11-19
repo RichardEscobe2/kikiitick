@@ -1,36 +1,36 @@
 <template>
-  <div class="min-h-screen bg-gray-50 py-10 px-4">
+  <div class="min-h-screen bg-surface-low py-10 px-4">
     <div class="max-w-2xl mx-auto">
 
       <!-- Cargando -->
       <div v-if="cargando" class="text-center py-20">
         <div class="inline-block animate-spin text-4xl mb-3">🎟️</div>
-        <p class="text-sm font-medium text-gray-500">Buscando tu orden...</p>
+        <p class="text-sm font-medium text-ink-muted">Buscando tu orden...</p>
       </div>
 
       <!-- Error -->
-      <div v-else-if="error" class="text-center py-16 bg-white rounded-3xl shadow-sm border border-rose-100 p-8">
+      <div v-else-if="error" class="text-center py-16 bg-surface rounded-3xl shadow-sm border border-rose-100 p-8">
         <div class="text-4xl mb-3">⚠️</div>
-        <h3 class="text-lg font-bold text-gray-900 mb-1">No pudimos encontrar esta orden</h3>
-        <p class="text-xs text-gray-500 mb-4">{{ error }}</p>
-        <router-link to="/" class="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl">Volver al Inicio</router-link>
+        <h3 class="text-lg font-bold text-ink mb-1">No pudimos encontrar esta orden</h3>
+        <p class="text-xs text-ink-muted mb-4">{{ error }}</p>
+        <router-link to="/" class="px-4 py-2 bg-brand text-white text-xs font-semibold rounded-xl">Volver al Inicio</router-link>
       </div>
 
       <template v-else>
         <!-- BANNER: PAGADO -->
         <div v-if="orden.estatus_pago === 'pagado'" class="text-center mb-6 print:hidden">
           <div class="text-5xl mb-2">🎉</div>
-          <h1 class="text-2xl font-black text-gray-900">¡Compra Confirmada!</h1>
-          <p class="text-sm text-gray-500 mt-1">
+          <h1 class="text-2xl font-black text-ink">¡Compra Confirmada!</h1>
+          <p class="text-sm text-ink-muted mt-1">
             Hemos enviado el comprobante a tu correo electrónico. Orden #{{ orden.folio }}
           </p>
         </div>
 
         <!-- BANNER: PENDIENTE -->
-        <div v-else-if="orden.estatus_pago === 'pendiente'" class="text-center mb-6 bg-amber-50 border border-amber-200 rounded-2xl p-6">
+        <div v-else-if="orden.estatus_pago === 'pendiente'" class="text-center mb-6 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-2xl p-6">
           <div class="text-4xl mb-2">⏳</div>
-          <h1 class="text-xl font-black text-gray-900">Estamos confirmando tu pago</h1>
-          <p class="text-sm text-gray-500 mt-1">
+          <h1 class="text-xl font-black text-ink">Estamos confirmando tu pago</h1>
+          <p class="text-sm text-ink-muted mt-1">
             Orden #{{ orden.folio }} ·
             <span v-if="orden.metodo_pago === 'oxxo'">Pagando en OXXO/7-Eleven, la confirmación puede tardar hasta 24 horas.</span>
             <span v-else>La confirmación de tu pago está en proceso.</span>
@@ -39,14 +39,14 @@
         </div>
 
         <!-- BANNER: FALLIDO -->
-        <div v-else class="text-center mb-6 bg-rose-50 border border-rose-200 rounded-2xl p-6">
+        <div v-else class="text-center mb-6 bg-danger-soft border border-danger/30 rounded-2xl p-6">
           <div class="text-4xl mb-2">❌</div>
-          <h1 class="text-xl font-black text-gray-900">El pago no se pudo procesar</h1>
-          <p class="text-sm text-gray-500 mt-1 mb-4">Orden #{{ orden.folio }} · No se realizó ningún cargo.</p>
+          <h1 class="text-xl font-black text-ink">El pago no se pudo procesar</h1>
+          <p class="text-sm text-ink-muted mt-1 mb-4">Orden #{{ orden.folio }} · No se realizó ningún cargo.</p>
           <router-link
             v-if="orden.evento"
             :to="`/evento/${orden.evento.id}`"
-            class="inline-block px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl"
+            class="inline-block px-4 py-2 bg-brand text-white text-xs font-bold rounded-xl"
           >
             Intentar de nuevo
           </router-link>
@@ -57,7 +57,7 @@
              confirmar el pago de verdad (RN-11). -->
         <div
           v-if="orden.estatus_pago === 'pendiente' && orden.metodo_pago === 'oxxo'"
-          class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden mb-6"
+          class="bg-surface rounded-3xl shadow-sm border border-line/50 overflow-hidden mb-6"
         >
           <div class="bg-gray-900 text-white text-center py-4">
             <p class="text-xs uppercase tracking-widest text-gray-300">Ficha de Pago OXXO</p>
@@ -66,17 +66,17 @@
 
           <div class="p-6 space-y-5">
             <div class="text-center">
-              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Referencia de pago</p>
+              <p class="text-[10px] font-bold text-ink-muted uppercase tracking-wider mb-2">Referencia de pago</p>
               <svg ref="barcodeRef" class="mx-auto max-w-full"></svg>
-              <p class="font-mono text-sm font-bold text-gray-700 mt-1 tracking-widest">{{ orden.folio }}</p>
+              <p class="font-mono text-sm font-bold text-ink mt-1 tracking-widest">{{ orden.folio }}</p>
             </div>
 
-            <div class="bg-gray-50 rounded-xl p-4 text-center">
-              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Monto a Pagar</p>
-              <p class="text-3xl font-black text-indigo-600">${{ formatearPrecio(orden.monto_total) }} MXN</p>
+            <div class="bg-surface-low rounded-xl p-4 text-center">
+              <p class="text-[10px] font-bold text-ink-muted uppercase tracking-wider">Monto a Pagar</p>
+              <p class="text-3xl font-black text-brand-text">${{ formatearPrecio(orden.monto_total) }} MXN</p>
             </div>
 
-            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-800 flex items-start gap-2">
+            <div class="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl p-3.5 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
               <span class="text-base">⏰</span>
               <span>
                 Esta ficha vence el <strong>{{ formatearFecha(vencimientoOxxo) }}</strong>.
@@ -84,7 +84,7 @@
               </span>
             </div>
 
-            <ol class="text-[11px] text-gray-600 leading-relaxed space-y-1.5 list-decimal list-inside">
+            <ol class="text-[11px] text-ink-muted leading-relaxed space-y-1.5 list-decimal list-inside">
               <li>Acude a cualquier tienda OXXO o 7-Eleven.</li>
               <li>Indica en caja que harás un pago de servicios/entretenimiento.</li>
               <li>Muestra o dicta la referencia <strong class="font-mono">{{ orden.folio }}</strong> anterior.</li>
@@ -103,8 +103,8 @@
                  (orden.entorno_pruebas) — el endpoint vuelve a verificar esto por su
                  cuenta antes de hacer nada, este flag solo controla si se muestra el
                  botón. Evita depender del sandbox real de Mercado Pago en QA/demo. -->
-            <div v-if="orden.entorno_pruebas" class="pt-4 border-t border-dashed border-gray-200">
-              <p class="text-[10px] text-gray-400 text-center mb-2 uppercase tracking-wider">Solo entorno de pruebas</p>
+            <div v-if="orden.entorno_pruebas" class="pt-4 border-t border-dashed border-line">
+              <p class="text-[10px] text-ink-muted text-center mb-2 uppercase tracking-wider">Solo entorno de pruebas</p>
               <button
                 type="button"
                 @click="simularPago"
@@ -113,14 +113,14 @@
               >
                 {{ simulando ? '⏳ Simulando...' : '✅ Simular Pago Acreditado (Sandbox)' }}
               </button>
-              <p v-if="errorSimulacion" class="text-[11px] text-rose-600 mt-2">{{ errorSimulacion }}</p>
+              <p v-if="errorSimulacion" class="text-[11px] text-danger dark:text-rose-300 mt-2">{{ errorSimulacion }}</p>
             </div>
           </div>
         </div>
 
         <!-- TARJETA DEL BOLETO: solo con pago confirmado (RN-11) — antes de eso el QR
              de entrada no debe estar disponible. -->
-        <div v-if="orden.estatus_pago === 'pagado'" id="ticket-card" class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden mb-6">
+        <div v-if="orden.estatus_pago === 'pagado'" id="ticket-card" class="bg-surface rounded-3xl shadow-sm border border-line/50 overflow-hidden mb-6">
           <div class="h-32 bg-gray-900 relative">
             <img v-if="orden.evento?.imagen_url" :src="orden.evento.imagen_url" class="w-full h-full object-cover opacity-60" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
@@ -132,47 +132,47 @@
             </div>
           </div>
 
-          <div class="p-5 divide-y divide-gray-100">
+          <div class="p-5 divide-y divide-line/50">
             <div v-for="boleto in orden.boletos" :key="boleto.numero_control" class="py-4 flex items-center gap-4 first:pt-0 last:pb-0">
               <img
                 v-if="qrDataUrls[boleto.numero_control]"
                 :src="qrDataUrls[boleto.numero_control]"
                 :alt="`Código QR ${boleto.numero_control}`"
-                class="w-20 h-20 rounded-lg border border-gray-100 shrink-0"
+                class="w-20 h-20 rounded-lg border border-line/50 shrink-0"
               />
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-bold text-gray-900">{{ boleto.seccion_pasillo }}</p>
-                <p class="text-xs text-gray-500">Fila {{ boleto.fila_palco }} · Asiento #{{ boleto.numero_asiento }}</p>
-                <p class="text-[10px] font-mono text-gray-400 mt-0.5">Folio: {{ boleto.numero_control }}</p>
+                <p class="text-xs font-bold text-ink">{{ boleto.seccion_pasillo }}</p>
+                <p class="text-xs text-ink-muted">Fila {{ boleto.fila_palco }} · Asiento #{{ boleto.numero_asiento }}</p>
+                <p class="text-[10px] font-mono text-ink-muted mt-0.5">Folio: {{ boleto.numero_control }}</p>
               </div>
               <span
                 class="text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap"
-                :class="boleto.estatus === 'validado' ? 'bg-gray-100 text-gray-500' : 'bg-emerald-50 text-emerald-700'"
+                :class="boleto.estatus === 'validado' ? 'bg-surface-low text-ink-muted' : 'bg-emerald-50 dark:bg-emerald-950 text-cta dark:text-emerald-300'"
               >
                 {{ boleto.estatus === 'validado' ? 'Ya usado' : 'Vigente' }}
               </span>
             </div>
           </div>
 
-          <div class="bg-gray-50 p-5 text-xs space-y-1.5">
-            <div class="flex justify-between text-gray-600">
+          <div class="bg-surface-low p-5 text-xs space-y-1.5">
+            <div class="flex justify-between text-ink-muted">
               <span>Subtotal boletos</span>
               <span class="font-semibold">${{ formatearPrecio(orden.monto_neto) }} MXN</span>
             </div>
-            <div class="flex justify-between text-gray-600">
+            <div class="flex justify-between text-ink-muted">
               <span>Cargo por servicio</span>
               <span class="font-semibold">${{ formatearPrecio(orden.total_comisiones) }} MXN</span>
             </div>
-            <div class="flex justify-between text-sm font-black text-gray-900 pt-1.5 border-t border-gray-200">
+            <div class="flex justify-between text-sm font-black text-ink pt-1.5 border-t border-line">
               <span>Total pagado</span>
-              <span class="text-indigo-600">${{ formatearPrecio(orden.monto_total) }} MXN</span>
+              <span class="text-brand-text">${{ formatearPrecio(orden.monto_total) }} MXN</span>
             </div>
           </div>
         </div>
 
         <!-- RESUMEN SIN BOLETOS: mientras el pago no esté confirmado, mostramos el
              evento/monto pero sin QRs de entrada. -->
-        <div v-else-if="orden.evento" class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden mb-6 opacity-80">
+        <div v-else-if="orden.evento" class="bg-surface rounded-3xl shadow-sm border border-line/50 overflow-hidden mb-6 opacity-80">
           <div class="h-24 bg-gray-900 relative">
             <img v-if="orden.evento?.imagen_url" :src="orden.evento.imagen_url" class="w-full h-full object-cover opacity-40" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
@@ -183,7 +183,7 @@
               </p>
             </div>
           </div>
-          <div class="p-4 text-xs text-gray-500">
+          <div class="p-4 text-xs text-ink-muted">
             {{ orden.boletos?.length || 0 }} boleto(s) · Total ${{ formatearPrecio(orden.monto_total) }} MXN — se mostrarán con su código QR aquí una vez confirmado el pago.
           </div>
         </div>
@@ -194,13 +194,13 @@
             <button
               type="button"
               @click="descargarPdf"
-              class="flex-1 py-3 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold text-sm rounded-xl shadow-sm transition-all cursor-pointer"
+              class="flex-1 py-3 bg-surface border border-line hover:bg-surface-low text-ink font-bold text-sm rounded-xl shadow-sm transition-all cursor-pointer"
             >
               ⬇️ Descargar Boleto (PDF)
             </button>
             <router-link
               :to="{ name: 'MisBoletos' }"
-              class="flex-1 text-center py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-md transition-all"
+              class="flex-1 text-center py-3 bg-brand hover:bg-brand-strong text-white font-bold text-sm rounded-xl shadow-md transition-all"
             >
               🎫 Ver Mis Boletos
             </router-link>
@@ -208,7 +208,7 @@
           <router-link
             v-else
             to="/"
-            class="flex-1 text-center py-3 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold text-sm rounded-xl shadow-sm transition-all"
+            class="flex-1 text-center py-3 bg-surface border border-line hover:bg-surface-low text-ink font-bold text-sm rounded-xl shadow-sm transition-all"
           >
             Volver al Inicio
           </router-link>

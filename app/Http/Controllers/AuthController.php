@@ -150,7 +150,7 @@ class AuthController extends Controller
             ], 'WARN');
 
             return response()->json([
-                'message' => 'Account not verified. Please check your email for the verification code.',
+                'message' => 'Tu cuenta aún no está verificada. Revisa el código que enviamos a tu correo.',
             ], 403);
         }
 

@@ -96,6 +96,13 @@ describe('crearApi', () => {
         expect(toast.error).not.toHaveBeenCalled();
     });
 
+    it('con sesion:false un 401 no expira la sesión (la vista ofrece volver a iniciar sin perder su estado)', async () => {
+        const { api, alExpirarSesion, toast } = montar({ request: vi.fn().mockRejectedValue(respuesta(401)) });
+        await expect(api.post('/api/boletos/reservar', {}, { sesion: false, silencioso: true })).rejects.toMatchObject({ status: 401 });
+        expect(alExpirarSesion).not.toHaveBeenCalled();
+        expect(toast.aviso).not.toHaveBeenCalled();
+    });
+
     it('403, 429, 5xx y red muestran toast; 404, 409 y 422 los maneja el formulario', async () => {
         for (const [status, avisa] of [[403, true], [429, true], [500, true], [0, true], [404, false], [409, false], [422, false]]) {
             const rechazo = status === 0 ? Object.assign(new Error('Network Error'), { isAxiosError: true, request: {} }) : respuesta(status);

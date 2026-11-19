@@ -114,6 +114,11 @@
 @utility btn-ghost { @apply btn bg-surface text-ink border border-line hover:bg-surface-low; }
 @utility btn-danger { @apply btn bg-danger text-white shadow-sm hover:brightness-90; }
 
+/* Campo de formulario: mismo aspecto en claro y oscuro; el error se marca con aria-invalid */
+@utility field { @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted
+        focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-60
+        aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20; }
+
 /* Tarjeta base y variantes */
 @utility card { @apply bg-surface rounded-2xl border border-line/60 shadow-card; }
 @utility card-hover { @apply card transition-all duration-300 hover:shadow-lift hover:-translate-y-0.5; }

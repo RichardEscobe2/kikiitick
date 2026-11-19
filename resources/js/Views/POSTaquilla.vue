@@ -105,7 +105,7 @@
               <p class="text-xs font-medium text-gray-500">Cargando mapa del recinto...</p>
             </div>
 
-            <MapaAsientos
+            <SeatMap
               v-else-if="asientosMaster.length"
               :asientos="asientosMaster"
               :zonas="zonas"
@@ -293,7 +293,7 @@
 </template>
 
 <script setup>
-import MapaAsientos from '../Components/MapaAsientos.vue';
+import SeatMap from '../Components/SeatMap.vue';
 import { ref, computed, onMounted } from 'vue';
 import { axios, useAuth } from '../composables/useAuth';
 

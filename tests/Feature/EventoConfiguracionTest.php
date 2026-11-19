@@ -110,6 +110,15 @@ class EventoConfiguracionTest extends TestCase
         $this->actingAs($cliente)->postJson('/api/boletos/reservar', ['evento_id' => $r['evento']->id, 'asiento_ids' => array_slice($ids, 0, 2)])->assertOk();
     }
 
+    public function test_el_mapa_publico_expone_limite_por_orden_y_apertura_de_puertas(): void
+    {
+        $r = $this->crearEventoVendible(1, 3);
+        $r['evento']->update(['max_boletos_por_orden' => 4, 'apertura_puertas_minutos' => 90]);
+
+        $this->getJson("/api/eventos/{$r['evento']->id}/mapa")->assertOk()
+            ->assertJsonPath('evento.max_boletos_por_orden', 4)->assertJsonPath('evento.apertura_puertas_minutos', 90);
+    }
+
     // ───────── Checklist de publicación ─────────
 
     public function test_checklist_marca_cada_requisito_con_su_detalle(): void

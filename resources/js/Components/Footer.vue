@@ -1,5 +1,5 @@
 <template>
-  <footer id="footer" class="bg-ink-950 text-gray-400 mt-auto">
+  <footer id="footer" class="bg-ink-950 text-ink-muted mt-auto">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
       <div class="flex items-center gap-2">
         <span class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center text-sm" aria-hidden="true">🎟</span>

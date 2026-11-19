@@ -16,9 +16,9 @@
     >
       <!-- Estado de éxito: reemplaza el alert() nativo por un panel en línea,
            consistente con el patrón que ya usa ResetPasswordView.vue. -->
-      <div v-if="exito" class="mt-5 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl text-center space-y-1">
-        <p class="font-bold text-sm">🎉 ¡Cuenta activada con éxito!</p>
-        <p class="text-emerald-600">Redirigiendo al inicio de sesión...</p>
+      <div v-if="exito" class="mt-5 p-4 bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 text-cta dark:text-emerald-300 text-xs rounded-xl text-center space-y-1">
+        <p class="font-bold text-sm">¡Cuenta activada con éxito!</p>
+        <p class="text-cta dark:text-emerald-300">Redirigiendo al inicio de sesión...</p>
       </div>
     </VerificationCard>
   </div>

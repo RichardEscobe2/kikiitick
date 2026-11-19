@@ -1,23 +1,23 @@
 <template>
   <div class="card overflow-hidden">
     <!-- Barra de herramientas -->
-    <div class="px-5 py-3.5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3 bg-gray-50/70">
+    <div class="px-5 py-3.5 border-b border-line/50 flex flex-wrap items-center justify-between gap-3 bg-surface-low/70">
       <div>
-        <h2 class="text-sm font-bold text-gray-900">{{ titulo }}</h2>
-        <p class="text-[11px] text-gray-500">{{ subtitulo }}</p>
+        <h2 class="text-sm font-bold text-ink">{{ titulo }}</h2>
+        <p class="text-[11px] text-ink-muted">{{ subtitulo }}</p>
       </div>
-      <div class="flex items-center gap-1.5 bg-white rounded-xl p-1 border border-gray-200" role="group" aria-label="Zoom del plano">
-        <button type="button" @click="zoomOut" aria-label="Alejar" class="w-8 h-8 rounded-lg text-gray-600 font-black hover:bg-gray-100 cursor-pointer">−</button>
-        <span class="text-[11px] font-bold text-gray-600 w-11 text-center tabular-nums">{{ Math.round(zoomLevel * 100) }}%</span>
-        <button type="button" @click="zoomIn" aria-label="Acercar" class="w-8 h-8 rounded-lg text-gray-600 font-black hover:bg-gray-100 cursor-pointer">+</button>
-        <button type="button" @click="resetZoom" class="ml-1 px-2.5 h-8 rounded-lg text-gray-500 text-[11px] font-bold hover:bg-gray-100 cursor-pointer">Centrar</button>
+      <div class="flex items-center gap-1.5 bg-surface rounded-xl p-1 border border-line" role="group" aria-label="Zoom del plano">
+        <button type="button" @click="zoomOut" aria-label="Alejar" class="w-8 h-8 rounded-lg text-ink-muted font-black hover:bg-surface-low cursor-pointer">−</button>
+        <span class="text-[11px] font-bold text-ink-muted w-11 text-center tabular-nums">{{ Math.round(zoomLevel * 100) }}%</span>
+        <button type="button" @click="zoomIn" aria-label="Acercar" class="w-8 h-8 rounded-lg text-ink-muted font-black hover:bg-surface-low cursor-pointer">+</button>
+        <button type="button" @click="resetZoom" class="ml-1 px-2.5 h-8 rounded-lg text-ink-muted text-[11px] font-bold hover:bg-surface-low cursor-pointer">Centrar</button>
       </div>
     </div>
 
     <!-- Lienzo con zoom / pan -->
     <div
       ref="viewport"
-      class="relative overflow-hidden bg-gray-50/60 select-none touch-none h-[400px] sm:h-[500px]"
+      class="relative overflow-hidden bg-surface-low/60 select-none touch-none h-[400px] sm:h-[500px]"
       :class="arrastrando ? 'cursor-grabbing' : 'cursor-grab'"
       @wheel.prevent="alRueda"
       @pointerdown="iniciarPan"
@@ -35,15 +35,15 @@
       >
         <div class="p-4">
           <!-- Cuadrícula del plano: el escenario, los pasillos y los espacios vacíos vienen dibujados en el propio plano -->
-          <div v-if="!hayEscenarioEnGrid" class="mb-5 mx-auto w-2/3 max-w-xs py-1.5 text-center text-[10px] font-black tracking-[0.3em] text-amber-900 bg-gradient-to-b from-amber-300 to-amber-200 rounded-b-[2rem] shadow-card">ESCENARIO</div>
+          <div v-if="!hayEscenarioEnGrid" class="mb-5 mx-auto w-2/3 max-w-xs py-1.5 text-center text-[10px] font-black tracking-[0.3em] text-amber-800 dark:text-amber-200 bg-gradient-to-b from-amber-300 to-amber-200 rounded-b-[2rem] shadow-card">ESCENARIO</div>
           <div class="space-y-2 flex flex-col items-center">
             <div v-for="(asientosFila, filaNombre) in filas" :key="filaNombre" class="flex items-center gap-2">
-              <span class="w-6 text-xs font-bold text-gray-400 text-center uppercase shrink-0 font-mono">{{ rotulo(filaNombre) }}</span>
+              <span class="w-6 text-xs font-bold text-ink-muted text-center uppercase shrink-0 font-mono">{{ rotulo(filaNombre) }}</span>
               <div class="flex items-center gap-1.5">
                 <template v-for="asiento in asientosFila" :key="asiento.id">
                   <div
                     v-if="asiento.tipo === 'escenario'"
-                    class="w-8 h-8 shrink-0 rounded-md bg-amber-500 text-gray-950 text-[8px] font-black flex items-center justify-center"
+                    class="w-8 h-8 shrink-0 rounded-md bg-seat-stage text-gray-950 text-[8px] font-black flex items-center justify-center"
                     title="Escenario"
                   >ESC</div>
                   <div v-else-if="asiento.es_pasillo" class="w-8 h-8 shrink-0" :title="asiento.tipo === 'pasillo' ? 'Pasillo' : ''"></div>
@@ -59,17 +59,17 @@
                     :class="[
                       'w-8 h-8 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 transition-all',
                       estaSeleccionado(asiento.id)
-                        ? 'bg-indigo-600 text-white shadow-lg ring-2 ring-white outline outline-2 outline-indigo-600 z-10 scale-110 cursor-pointer'
+                        ? 'bg-seat-selected text-white shadow-lg ring-2 ring-surface outline outline-2 outline-brand z-10 scale-110 cursor-pointer'
                         : asiento.estatus === 'reservado'
-                          ? 'bg-amber-100 text-amber-700 border border-amber-300 cursor-not-allowed'
+                          ? 'bg-seat-held text-amber-900 border border-seat-held-border cursor-not-allowed'
                           : asiento.estatus !== 'disponible'
-                            ? 'bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed'
-                            : 'text-white hover:brightness-110 hover:scale-110 hover:shadow-md cursor-pointer',
+                            ? 'bg-seat-sold text-ink-muted border border-line cursor-not-allowed'
+                            : 'hover:brightness-110 hover:scale-110 hover:shadow-md cursor-pointer',
                     ]"
                   >{{ asiento.estatus === 'vendido' ? '✕' : asiento.numero }}</button>
                 </template>
               </div>
-              <span class="w-6 text-xs font-bold text-gray-400 text-center uppercase shrink-0 font-mono">{{ rotulo(filaNombre) }}</span>
+              <span class="w-6 text-xs font-bold text-ink-muted text-center uppercase shrink-0 font-mono">{{ rotulo(filaNombre) }}</span>
             </div>
           </div>
         </div>
@@ -77,17 +77,17 @@
     </div>
 
     <!-- Leyenda de estados y tarifas -->
-    <div class="px-5 py-4 border-t border-gray-100 bg-white flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-xs">
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-gray-600">
-        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-indigo-600"></span> Seleccionado</span>
-        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-100 border border-amber-300"></span> En reserva</span>
-        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-gray-200 border border-gray-300 text-[9px] text-gray-400 flex items-center justify-center">✕</span> Ocupado</span>
-        <span v-if="hayEscenarioEnGrid" class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-500"></span> Escenario</span>
+    <div class="px-5 py-4 border-t border-line/50 bg-surface flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-xs">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-ink-muted">
+        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-selected"></span> Seleccionado</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-held border border-seat-held-border"></span> En reserva</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-sold border border-line text-[9px] text-ink-muted flex items-center justify-center">✕</span> Ocupado</span>
+        <span v-if="hayEscenarioEnGrid" class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-stage"></span> Escenario</span>
       </div>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span v-for="z in zonas" :key="z.id" class="inline-flex items-center gap-2 font-medium text-gray-800 bg-gray-50 border border-gray-100 rounded-full pl-2 pr-3 py-1">
+        <span v-for="z in zonas" :key="z.id" class="inline-flex items-center gap-2 font-medium text-ink bg-surface-low border border-line/50 rounded-full pl-2 pr-3 py-1">
           <span class="w-3 h-3 rounded-full ring-2 ring-white shadow" :style="{ backgroundColor: z.color_bg }"></span>
-          {{ z.nombre_zona }} <span class="font-bold tabular-nums text-gray-900">${{ precio(z.precio_base) }}</span>
+          {{ z.nombre_zona }} <span class="font-bold tabular-nums text-ink">${{ precio(z.precio_base) }}</span>
         </span>
       </div>
     </div>
@@ -96,13 +96,14 @@
 
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue';
+import { colorTexto } from '../utils/color';
 
 const props = defineProps({
   asientos: { type: Array, required: true },
   zonas: { type: Array, required: true },       // cada zona trae color_bg
   seleccionados: { type: Array, default: () => [] }, // ids
   bloqueado: { type: Boolean, default: false },
-  titulo: { type: String, default: '🪑 Elige tus asientos' },
+  titulo: { type: String, default: 'Elige tus asientos' },
   subtitulo: { type: String, default: 'Toca los asientos disponibles. Arrastra para mover el plano.' },
 });
 const emit = defineEmits(['toggle']);
@@ -128,8 +129,13 @@ const zonaDe = (a) => props.zonas.find((z) => String(z.id) === String(a.zona_eve
 const tituloAsiento = (a) =>
   `Fila ${a.fila} · Asiento ${a.numero} · ${zonaDe(a)?.nombre_zona || 'General'} · $${precio(a.precio_base)} MXN` +
   (a.estatus === 'disponible' ? '' : ` (${a.estatus})`);
-const colorDisponible = (a) =>
-  a.estatus === 'disponible' && !estaSeleccionado(a.id) ? { backgroundColor: zonaDe(a)?.color_bg || '#059669' } : {};
+// El color de la zona lo elige el organizador: el texto se calcula para que siempre se lea (≥ 4.5:1).
+const colorDisponible = (a) => {
+  if (a.estatus !== 'disponible' || estaSeleccionado(a.id)) return {};
+  const fondo = zonaDe(a)?.color_bg || '#059669';
+
+  return { backgroundColor: fondo, color: colorTexto(fondo) };
+};
 const alClicAsiento = (a) => { if (puedeSeleccionar(a)) emit('toggle', a); };
 
 // ---- Zoom / pan (mouse y táctil) ----
