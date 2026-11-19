@@ -147,13 +147,13 @@ with sync_playwright() as p:
             page.goto(f"{BASE}/", wait_until="networkidle")
             ok("inolvidable" in page.inner_text("main"), "cliente: la home debe pintar su contenido dentro del layout (regresión del padre '/' que la dejaba en blanco)")
         if rol == "admin":
-            # Adaptadores temporales de la Fase 3: usuarios paginados y bitácora estructurada.
+            # Consolas de administración (Fase 4): usuarios paginados y bandeja de solicitudes.
             page.goto(f"{BASE}/admin/usuarios", wait_until="networkidle")
             page.wait_for_timeout(500)
             ok("admin@kikiitick.com" in page.inner_text("main"), "admin: /admin/usuarios debe listar usuarios con la API paginada")
-            ok(page.locator("main").locator("text=Todos los Usuarios").count() > 0, "admin: /admin/usuarios debe mostrar su pestaña de usuarios")
+            ok(page.locator("main h1", has_text="Usuarios").count() > 0, "admin: /admin/usuarios debe mostrar su título")
             page.goto(f"{BASE}/admin/solicitudes", wait_until="networkidle")
-            ok("en construcción" in page.inner_text("main"), "admin: /admin/solicitudes muestra el marcador de la Fase 4")
+            ok(page.locator("main h1", has_text="Solicitudes de organizador").count() > 0, "admin: /admin/solicitudes debe mostrar la bandeja")
 
         for path, destino in PROHIBIDO[rol].items():
             page.goto(f"{BASE}{path}", wait_until="networkidle")

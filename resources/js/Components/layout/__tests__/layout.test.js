@@ -126,17 +126,6 @@ describe('AppTopbar', () => {
         expect(boton.attributes('aria-label')).toBe('Cambiar a modo claro');
     });
 
-    it('en una pantalla heredada el interruptor se deshabilita y lo explica', async () => {
-        const { useTheme } = await import('../../../composables/useTheme');
-        const tema = useTheme();
-        tema.forzarClaro(true);
-        const w = await montar(AppTopbar, { usuario });
-        const boton = w.find('[data-testid="tema"]');
-        expect(boton.attributes('disabled')).toBeDefined();
-        expect(boton.attributes('title')).toMatch(/pantalla/i);
-        tema.forzarClaro(false);
-    });
-
     it('renderiza las migas recibidas por slot', async () => {
         const w = await montar(AppTopbar, { usuario }, '/admin/solicitudes', { slots: { default: '<span id="migas">Migas</span>' } });
         expect(w.find('#migas').exists()).toBe(true);

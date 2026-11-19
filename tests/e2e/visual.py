@@ -30,11 +30,17 @@ RUTAS = [
     ("cliente", "/confirmacion/999999", "checkout", True),
     ("cliente", "/mis-solicitudes", "onboarding", True),
     ("admin", "/admin/solicitudes", "backoffice", True),
-    ("admin", "/admin/usuarios", "backoffice", False),
-    ("organizador", "/organizador/dashboard", "backoffice", False),
+    ("admin", "/admin/usuarios", "backoffice", True),
+    ("admin", "/admin/auditoria", "backoffice", True),
+    ("organizador", "/organizador/dashboard", "backoffice", True),
+    ("organizador", "/organizador/recintos", "backoffice", True),
+    ("organizador", "/organizador/eventos", "backoffice", True),
+    ("organizador", "/organizador/eventos/nuevo", "backoffice", True),
+    ("organizador", "/organizador/taquillas", "backoffice", True),
     ("organizador", "/organizador/personal-acceso", "backoffice", True),
-    ("vendedor", "/pos", "sitio", False),
-    ("acceso", "/puerta", "sitio", False),
+    ("vendedor", "/pos", "sitio", True),
+    ("vendedor", "/pos/evento/1", "sitio", True),
+    ("acceso", "/puerta", "sitio", True),
 ]
 ANCHOS = {"movil": (375, 812), "escritorio": (1440, 900)}
 

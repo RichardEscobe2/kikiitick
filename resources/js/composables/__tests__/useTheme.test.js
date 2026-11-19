@@ -78,29 +78,6 @@ describe('useTheme', () => {
         Storage.prototype.setItem = original;
     });
 
-    it('las pantallas heredadas fuerzan el modo claro sin perder la preferencia', async () => {
-        const t = await cargar();
-        t.fijar('oscuro');
-        t.forzarClaro(true);
-        expect(t.esOscuro.value).toBe(false);
-        expect(t.modo.value).toBe('oscuro');
-        expect(t.forzadoClaro.value).toBe(true);
-        expect(document.documentElement.classList.contains('dark')).toBe(false);
-        expect(localStorage.getItem('kikiitick_tema')).toBe('oscuro');
-
-        t.forzarClaro(false);
-        expect(t.esOscuro.value).toBe(true);
-        expect(document.documentElement.classList.contains('dark')).toBe(true);
-    });
-
-    it('alternar mientras está forzado en claro no cambia nada visible ni la preferencia guardada', async () => {
-        const t = await cargar();
-        t.forzarClaro(true);
-        t.alternar();
-        expect(document.documentElement.classList.contains('dark')).toBe(false);
-        expect(t.modo.value).toBe('claro');
-    });
-
     it('rechaza modos desconocidos', async () => {
         const t = await cargar();
         t.fijar('neon');

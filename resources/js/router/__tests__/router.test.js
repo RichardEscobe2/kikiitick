@@ -70,13 +70,8 @@ describe('mapa de rutas', () => {
         expect(router.getRoutes().find((r) => r.path === '/organizador').redirect).toBe('/organizador/dashboard');
     });
 
-    it('las pantallas heredadas (backoffice y sitio) fuerzan modo claro; las migradas y nuevas aceptan claro y oscuro', () => {
-        for (const path of ['/organizador/dashboard', '/organizador/recintos', '/pos', '/puerta']) {
-            expect(ruta(path).meta.claroForzado, path).toBe(true);
-        }
-        for (const path of ['/', '/evento/1', '/login', '/registro', '/perfil', '/mis-boletos', '/checkout/1', '/confirmacion/1', '/ficha-oxxo/1', '/solicitud/nueva', '/mis-solicitudes/1', '/admin/usuarios', '/admin/solicitudes', '/admin/auditoria', '/organizador/personal-acceso', '/ruta/que/no/existe']) {
-            expect(ruta(path).meta.claroForzado, path).toBeFalsy();
-        }
+    it('ninguna ruta fuerza modo claro: todas aceptan claro y oscuro', () => {
+        for (const r of router.getRoutes()) expect(r.meta.claroForzado, String(r.name ?? r.path)).toBeUndefined();
     });
 
     it('todos los roles declarados en meta existen', () => {

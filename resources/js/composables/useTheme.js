@@ -6,10 +6,8 @@ const MODOS = ['claro', 'oscuro', 'sistema'];
 // Estado de módulo: un solo tema para toda la app (mismo patrón que useAuth).
 const modo = ref('claro');
 const sistemaPrefiereOscuro = ref(false);
-// Las pantallas heredadas (aún sin paleta oscura, Fase 4) piden modo claro: la preferencia del usuario se conserva.
-const forzadoClaro = ref(false);
 const quiereOscuro = computed(() => modo.value === 'oscuro' || (modo.value === 'sistema' && sistemaPrefiereOscuro.value));
-const esOscuro = computed(() => quiereOscuro.value && !forzadoClaro.value);
+const esOscuro = quiereOscuro;
 
 let iniciado = false;
 
@@ -32,7 +30,7 @@ function iniciar() {
     if (iniciado) return;
     iniciado = true;
 
-    // Por defecto 'claro': las vistas heredadas todavía no tienen paleta oscura (se migran en la Fase 4).
+    // Por defecto 'claro'; la preferencia guardada (o la del sistema) la aplica App.vue al arrancar.
     modo.value = leerGuardado();
 
     const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -59,12 +57,8 @@ export function useTheme() {
 
     /** Invierte lo que se está viendo ahora, incluso si el modo era "sistema". */
     const alternar = () => {
-        if (forzadoClaro.value) return; // nada que cambiar mientras la pantalla no soporta oscuro
         fijar(esOscuro.value ? 'claro' : 'oscuro');
     };
 
-    /** true = esta pantalla solo se ve en claro (el router lo activa según `meta.claroForzado`). */
-    const forzarClaro = (valor) => { forzadoClaro.value = Boolean(valor); };
-
-    return { modo, esOscuro, forzadoClaro, fijar, alternar, forzarClaro };
+    return { modo, esOscuro, fijar, alternar };
 }

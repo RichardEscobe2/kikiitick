@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
-import { useTheme } from '../composables/useTheme';
 import { homeParaRol } from '../config/navConfig';
 
 /*
@@ -14,9 +13,7 @@ import { homeParaRol } from '../config/navConfig';
  *   titulo                             → OperacionSitioLayout
  *   paso / temporizador                → CheckoutLayout
  *   pasoSolicitud                      → OnboardingB2BLayout
- * Las pantallas que aún no se migran (Fase 4) usan EnConstruccion dentro de su layout definitivo.
  */
-const Pendiente = () => import('../Views/EnConstruccion.vue');
 
 const SOLO_CLIENTES_Y_ORGANIZADORES = ['cliente', 'organizador'];
 const STAFF_ORGANIZADOR = ['organizador', 'admin'];
@@ -99,8 +96,9 @@ const routes = [
         meta: { layout: 'sitio' },
         children: [
             // RN-09/RF-10 y R-02: el cajero vende; la puerta la atiende el personal de acceso (el organizador y el admin, ambas).
-            { path: '/pos', name: 'POSTaquilla', component: () => import('../Views/POSTaquilla.vue'), meta: { claroForzado: true, requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Punto de venta' } },
-            { path: '/puerta', name: 'ControlAcceso', component: () => import('../Views/ControlAcceso.vue'), meta: { claroForzado: true, requiresAuth: true, roles: ['acceso', 'organizador', 'admin'], titulo: 'Control de acceso' } },
+            { path: '/pos', name: 'POSTaquilla', component: () => import('../Views/pos/Selector.vue'), meta: { requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Punto de venta' } },
+            { path: '/pos/evento/:id', name: 'POSVenta', component: () => import('../Views/pos/Venta.vue'), meta: { requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Venta en taquilla' } },
+            { path: '/puerta', name: 'ControlAcceso', component: () => import('../Views/puerta/Escaner.vue'), meta: { requiresAuth: true, roles: ['acceso', 'organizador', 'admin'], titulo: 'Control de acceso' } },
         ],
     },
 ];
@@ -127,11 +125,6 @@ export function resolverAcceso(to, { autenticado, rol }) {
 
     return true;
 }
-
-// Pantallas heredadas = solo modo claro hasta que se migren (Fase 4: se quita `claroForzado` de cada una).
-router.afterEach((to) => {
-    useTheme().forzarClaro(to.meta.claroForzado === true);
-});
 
 router.beforeEach(async (to) => {
     const { isAuthenticated, userRole, fetchUser, loading } = useAuth();
