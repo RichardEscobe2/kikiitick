@@ -83,7 +83,6 @@ class EventoController extends Controller
             'imagen_url'            => 'nullable|string|max:500',
             'categoria'             => 'required|string|max:50',
             'fecha_hora'            => 'required|date|after:now',
-            'comision_fija_empresa' => 'nullable|numeric|min:0',
             'estatus'               => 'nullable|in:borrador,activo,finalizado'
         ], [
             'fecha_hora.after' => 'La fecha y hora del evento debe ser posterior a la fecha actual.',
@@ -102,6 +101,13 @@ class EventoController extends Controller
 
         if (!$teatro) {
             return response()->json(['message' => 'No tienes permisos para crear un evento en este recinto.'], 403);
+        }
+
+        // 💰 La comisión por boleto es la pactada en la suscripción del dueño del recinto, congelada en el evento
+        // (snapshot). Nadie la teclea: un organizador no puede fijar su propia comisión.
+        $suscripcion = app(\App\Services\SuscripcionService::class)->vigenteParaRecinto($teatro);
+        if (! $suscripcion) {
+            return response()->json(['message' => 'No hay una suscripción anual vigente para este recinto. Renueva tu suscripción para publicar eventos.'], 422);
         }
 
         // 🧱 El evento hereda el plano ACTIVO y publicado del recinto y lo fija: editar el recinto
@@ -123,7 +129,7 @@ class EventoController extends Controller
             'imagen_url'            => $urlFinalImagen,
             'categoria'             => $validated['categoria'],
             'fecha_hora'            => $validated['fecha_hora'],
-            'comision_fija_empresa' => $validated['comision_fija_empresa'] ?? 0.00,
+            'comision_fija_empresa' => $suscripcion->comision_por_boleto,
             // Un evento nace SIEMPRE en borrador: solo se activa al publicarlo (zonas y tarifas completas).
             'estatus'               => 'borrador',
         ]);

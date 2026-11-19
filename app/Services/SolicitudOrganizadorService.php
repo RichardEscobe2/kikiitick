@@ -36,6 +36,7 @@ class SolicitudOrganizadorService
     public function __construct(
         private readonly LayoutRecintoService $layouts,
         private readonly LayoutGeneratorService $generador,
+        private readonly SuscripcionService $suscripciones,
     ) {
     }
 
@@ -240,13 +241,16 @@ class SolicitudOrganizadorService
             }
 
             $dueno = User::findOrFail($s->usuario_id);
+            $teatros = collect();
             foreach ($recintos as $recinto) {
                 if (in_array($recinto->id, $aprobados, true)) {
-                    $this->materializar($recinto, $dueno);
+                    $teatros->push($this->materializar($recinto, $dueno));
                 } else {
                     $recinto->update(['estatus_revision' => 'rechazado', 'motivo_rechazo' => $motivos[$recinto->id] ?? null]);
                 }
             }
+
+            $this->suscripciones->crearDesdeSolicitud($s, $recintos->whereIn('id', $aprobados), $teatros);
 
             $promovido = $dueno->rol === 'cliente';
             $dueno->update(['rol' => 'organizador', 'estatus_organizador' => 'aprobado']);

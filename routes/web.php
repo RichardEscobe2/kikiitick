@@ -153,6 +153,7 @@ Route::prefix('api')->group(function () {
 
     // 🏛️ RUTAS DE ORGANIZADOR (RN-02: requieren sesión Sanctum + rol 'organizador' aprobado, o admin)
     Route::middleware(['auth:sanctum', 'organizador'])->group(function () {
+        Route::get('/suscripcion', [\App\Http\Controllers\SuscripcionController::class, 'show']);
         Route::get('/organizador/teatros', [TeatroController::class, 'index']);
         Route::post('/organizador/teatros', [TeatroController::class, 'store']);
         Route::put('/organizador/teatros/{id}', [TeatroController::class, 'update']);

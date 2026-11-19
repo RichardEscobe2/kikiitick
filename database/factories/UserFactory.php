@@ -43,6 +43,17 @@ class UserFactory extends Factory
         ]);
     }
 
+    /** Organizador con suscripción anual vigente: lo necesario para crear eventos (la comisión sale de ella). */
+    public function conSuscripcion(float $comision = 10.0, float $monto = 48000.0): static
+    {
+        return $this->afterCreating(function (\App\Models\User $u) use ($comision, $monto) {
+            \App\Models\Suscripcion::create([
+                'usuario_id' => $u->id, 'monto_anual' => $monto, 'comision_por_boleto' => $comision,
+                'vigente_desde' => today(), 'vigente_hasta' => today()->addYear(), 'estatus' => 'activa',
+            ]);
+        });
+    }
+
     public function vendedor(): static
     {
         return $this->state(fn (array $attributes) => ['rol' => 'vendedor']);

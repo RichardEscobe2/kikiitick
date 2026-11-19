@@ -25,3 +25,8 @@ Schedule::command(ReconciliarPagosPendientes::class)
 Schedule::command(CancelarVentasPendientesExpiradas::class)
     ->everyFiveMinutes()
     ->withoutOverlapping();
+
+// 📅 Vigencia de las suscripciones anuales (SaaS): una vez al día basta, la granularidad es de días.
+Schedule::command(\App\Console\Commands\ActualizarSuscripciones::class)
+    ->dailyAt('00:10')
+    ->withoutOverlapping();

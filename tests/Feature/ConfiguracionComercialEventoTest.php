@@ -29,7 +29,7 @@ class ConfiguracionComercialEventoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->org = User::factory()->organizador()->create();
+        $this->org = User::factory()->organizador()->conSuscripcion(10)->create();
 
         // Recinto frontal 3 filas × 4 asientos → filas A, B, C (12 butacas) + fila de escenario.
         // Los recintos los recibe el organizador al aprobarse su solicitud: aquí se crean con el servicio real.
