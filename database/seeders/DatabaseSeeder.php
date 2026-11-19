@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use App\Models\Evento;
 use App\Models\DatosFiscales;
+use App\Models\Evento;
 use App\Models\Suscripcion;
 use App\Models\Taquilla;
 use App\Models\Teatro;
@@ -21,11 +21,11 @@ class DatabaseSeeder extends Seeder
         $metropolitan = $this->crearRecinto(
             $organizador,
             [
-                'nombre'             => 'Teatro Metropólitan',
-                'ubicacion'          => 'Av. Independencia 90, Centro, CDMX',
-                'filas_totales'      => 15,
-                'asientos_por_fila'  => 20,
-                'pasillos_slots'     => [6, 12],
+                'nombre' => 'Teatro Metropólitan',
+                'ubicacion' => 'Av. Independencia 90, Centro, CDMX',
+                'filas_totales' => 15,
+                'asientos_por_fila' => 20,
+                'pasillos_slots' => [6, 12],
                 'posicion_escenario' => 'arriba',
             ],
             [
@@ -38,11 +38,11 @@ class DatabaseSeeder extends Seeder
         $arenaNeza = $this->crearRecinto(
             $organizador,
             [
-                'nombre'             => 'Arena Neza',
-                'ubicacion'          => 'Av. Chimalhuácatl s/n, Nezahualcóyotl',
-                'filas_totales'      => 18,
-                'asientos_por_fila'  => 20,
-                'pasillos_slots'     => [],
+                'nombre' => 'Arena Neza',
+                'ubicacion' => 'Av. Chimalhuácatl s/n, Nezahualcóyotl',
+                'filas_totales' => 18,
+                'asientos_por_fila' => 20,
+                'pasillos_slots' => [],
                 'posicion_escenario' => 'centro',
             ],
             [
@@ -55,11 +55,11 @@ class DatabaseSeeder extends Seeder
         $auditorioAmtzcalli = $this->crearRecinto(
             $organizador,
             [
-                'nombre'             => 'Auditorio Amtzcalli',
-                'ubicacion'          => 'Av. Juárez s/n, Centro, Texcoco',
-                'filas_totales'      => 12,
-                'asientos_por_fila'  => 16,
-                'pasillos_slots'     => [4, 10],
+                'nombre' => 'Auditorio Amtzcalli',
+                'ubicacion' => 'Av. Juárez s/n, Centro, Texcoco',
+                'filas_totales' => 12,
+                'asientos_por_fila' => 16,
+                'pasillos_slots' => [4, 10],
                 'posicion_escenario' => 'arriba',
             ],
             [
@@ -71,80 +71,80 @@ class DatabaseSeeder extends Seeder
         // Taquilla física del Teatro Metropólitan, asignada al usuario 'vendedor'.
         $taquilla = Taquilla::create([
             'teatro_id' => $metropolitan->id,
-            'nombre'    => 'Taquilla Principal',
-            'activa'    => true,
+            'nombre' => 'Taquilla Principal',
+            'activa' => true,
         ]);
         $taquillaVendedor->update([
             'organizador_padre_id' => $organizador->id,
-            'taquilla_id'          => $taquilla->id,
+            'taquilla_id' => $taquilla->id,
         ]);
         // Personal de puerta: valida boletos de los eventos de su organizador, sin vender en taquilla.
         $personalAcceso->update(['organizador_padre_id' => $organizador->id]);
 
         // Suscripción anual vigente (SaaS): origen de la comisión (los eventos sembrados cobran $25 por boleto).
         $suscripcion = Suscripcion::create([
-            'usuario_id'          => $organizador->id,
-            'monto_anual'         => 48000.00,
+            'usuario_id' => $organizador->id,
+            'monto_anual' => 48000.00,
             'comision_por_boleto' => 25.00,
-            'vigente_desde'       => today(),
-            'vigente_hasta'       => today()->addYear(),
-            'estatus'             => 'activa',
+            'vigente_desde' => today(),
+            'vigente_hasta' => today()->addYear(),
+            'estatus' => 'activa',
         ]);
         Teatro::where('usuario_id', $organizador->id)->update(['suscripcion_id' => $suscripcion->id]);
 
         DatosFiscales::create([
-            'usuario_id'     => $cliente->id,
-            'rfc'            => 'XAXX010101000',
-            'razon_social'   => 'Cliente Demo',
+            'usuario_id' => $cliente->id,
+            'rfc' => 'XAXX010101000',
+            'razon_social' => 'Cliente Demo',
             'regimen_fiscal' => '605',
-            'codigo_postal'  => '06000',
-            'uso_cfdi'       => 'G03',
+            'codigo_postal' => '06000',
+            'uso_cfdi' => 'G03',
         ]);
 
         $this->crearEvento(
             $metropolitan,
             [
-                'titulo'      => 'Concierto Sinfónico de Otoño',
+                'titulo' => 'Concierto Sinfónico de Otoño',
                 'descripcion' => 'La Orquesta Filarmónica Metropolitana interpreta las grandes obras clásicas en una noche inolvidable.',
-                'imagen_url'  => 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&w=800&q=80',
-                'categoria'   => 'Concierto',
-                'fecha_hora'  => now()->addDays(20),
+                'imagen_url' => 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&w=800&q=80',
+                'categoria' => 'Concierto',
+                'fecha_hora' => now()->addDays(20),
             ],
             [
-                'Platea VIP'     => 950.00,
+                'Platea VIP' => 950.00,
                 'Platea General' => 650.00,
-                'Balcón Alto'    => 400.00,
+                'Balcón Alto' => 400.00,
             ]
         );
 
         $this->crearEvento(
             $metropolitan,
             [
-                'titulo'      => 'Obra de Teatro: El Fantasma de la Ópera',
+                'titulo' => 'Obra de Teatro: El Fantasma de la Ópera',
                 'descripcion' => 'Una espectacular producción en vivo llena de música, luces y drama.',
-                'imagen_url'  => 'https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=800&q=80',
-                'categoria'   => 'Teatro',
-                'fecha_hora'  => now()->addDays(35),
+                'imagen_url' => 'https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=800&q=80',
+                'categoria' => 'Teatro',
+                'fecha_hora' => now()->addDays(35),
             ],
             [
-                'Platea VIP'     => 1200.00,
+                'Platea VIP' => 1200.00,
                 'Platea General' => 800.00,
-                'Balcón Alto'    => 500.00,
+                'Balcón Alto' => 500.00,
             ]
         );
 
         $this->crearEvento(
             $arenaNeza,
             [
-                'titulo'      => 'Torneo Estelar de Lucha Libre',
+                'titulo' => 'Torneo Estelar de Lucha Libre',
                 'descripcion' => 'Las máximas estrellas del ring se enfrentan en una noche de lucha libre mexicana.',
-                'imagen_url'  => 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80',
-                'categoria'   => 'Deportes',
-                'fecha_hora'  => now()->addDays(10),
+                'imagen_url' => 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80',
+                'categoria' => 'Deportes',
+                'fecha_hora' => now()->addDays(10),
             ],
             [
-                'Pista'      => 850.00,
-                'General'    => 550.00,
+                'Pista' => 850.00,
+                'General' => 550.00,
                 'Grada Alta' => 300.00,
             ]
         );
@@ -152,15 +152,15 @@ class DatabaseSeeder extends Seeder
         $this->crearEvento(
             $auditorioAmtzcalli,
             [
-                'titulo'      => 'Conferencia Magna: Inteligencia Artificial 2026',
+                'titulo' => 'Conferencia Magna: Inteligencia Artificial 2026',
                 'descripcion' => 'Especialistas de la industria comparten las últimas tendencias en inteligencia artificial aplicada.',
-                'imagen_url'  => 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=800&q=80',
-                'categoria'   => 'Conferencia',
-                'fecha_hora'  => now()->addDays(50),
+                'imagen_url' => 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=800&q=80',
+                'categoria' => 'Conferencia',
+                'fecha_hora' => now()->addDays(50),
             ],
             [
                 'Preferente' => 1500.00,
-                'General'    => 900.00,
+                'General' => 900.00,
             ]
         );
     }
@@ -171,43 +171,43 @@ class DatabaseSeeder extends Seeder
     private function crearUsuariosDelSistema(): array
     {
         $admin = User::create([
-            'nombre'               => 'Administrador KikiiTick',
-            'correo'               => 'admin@kikiitick.com',
-            'contrasena'           => 'password123',
-            'rol'                  => 'admin',
+            'nombre' => 'Administrador KikiiTick',
+            'correo' => 'admin@kikiitick.com',
+            'contrasena' => 'password123',
+            'rol' => 'admin',
             'correo_verificado_at' => now(),
         ]);
 
         $organizador = User::create([
-            'nombre'               => 'Organizador Principal',
-            'correo'               => 'organizador@kikiitick.com',
-            'contrasena'           => 'password123',
-            'rol'                  => 'organizador',
-            'estatus_organizador'  => 'aprobado',
+            'nombre' => 'Organizador Principal',
+            'correo' => 'organizador@kikiitick.com',
+            'contrasena' => 'password123',
+            'rol' => 'organizador',
+            'estatus_organizador' => 'aprobado',
             'correo_verificado_at' => now(),
         ]);
 
         $vendedor = User::create([
-            'nombre'               => 'Cajero Taquilla',
-            'correo'               => 'taquilla@kikiitick.com',
-            'contrasena'           => 'password123',
-            'rol'                  => 'vendedor',
+            'nombre' => 'Cajero Taquilla',
+            'correo' => 'taquilla@kikiitick.com',
+            'contrasena' => 'password123',
+            'rol' => 'vendedor',
             'correo_verificado_at' => now(),
         ]);
 
         $cliente = User::create([
-            'nombre'               => 'Cliente Demo',
-            'correo'               => 'cliente@kikiitick.com',
-            'contrasena'           => 'password123',
-            'rol'                  => 'cliente',
+            'nombre' => 'Cliente Demo',
+            'correo' => 'cliente@kikiitick.com',
+            'contrasena' => 'password123',
+            'rol' => 'cliente',
             'correo_verificado_at' => now(),
         ]);
 
         $acceso = User::create([
-            'nombre'               => 'Personal de Acceso',
-            'correo'               => 'acceso@kikiitick.com',
-            'contrasena'           => 'password123',
-            'rol'                  => 'acceso',
+            'nombre' => 'Personal de Acceso',
+            'correo' => 'acceso@kikiitick.com',
+            'contrasena' => 'password123',
+            'rol' => 'acceso',
             'correo_verificado_at' => now(),
         ]);
 
@@ -225,17 +225,17 @@ class DatabaseSeeder extends Seeder
     private function crearRecinto(User $organizador, array $datosTeatro, array $zonas): Teatro
     {
         $teatro = Teatro::create([
-            'usuario_id'      => $organizador->id,
-            'nombre'          => $datosTeatro['nombre'],
-            'ubicacion'       => $datosTeatro['ubicacion'],
+            'usuario_id' => $organizador->id,
+            'nombre' => $datosTeatro['nombre'],
+            'ubicacion' => $datosTeatro['ubicacion'],
             'capacidad_total' => $datosTeatro['filas_totales'] * $datosTeatro['asientos_por_fila'],
         ]);
 
         app(LayoutRecintoService::class)->crearInicial($teatro, [
-            'tipo'              => $datosTeatro['posicion_escenario'] === 'centro' ? 'centro' : 'frontal',
-            'filas'             => $datosTeatro['filas_totales'],
+            'tipo' => $datosTeatro['posicion_escenario'] === 'centro' ? 'centro' : 'frontal',
+            'filas' => $datosTeatro['filas_totales'],
             'asientos_por_fila' => $datosTeatro['asientos_por_fila'],
-            'pasillos'          => $datosTeatro['pasillos_slots'],
+            'pasillos' => $datosTeatro['pasillos_slots'],
         ]);
         $this->zonasPorRecinto[$teatro->id] = $zonas;
 
@@ -250,15 +250,15 @@ class DatabaseSeeder extends Seeder
     private function crearEvento(Teatro $teatro, array $datosEvento, array $preciosPorZona): Evento
     {
         $evento = Evento::create([
-            'teatro_id'             => $teatro->id,
-            'layout_id'             => $teatro->layout_activo_id,
-            'titulo'                => $datosEvento['titulo'],
-            'descripcion'           => $datosEvento['descripcion'],
-            'imagen_url'            => $datosEvento['imagen_url'],
-            'categoria'             => $datosEvento['categoria'],
-            'fecha_hora'            => $datosEvento['fecha_hora'],
+            'teatro_id' => $teatro->id,
+            'layout_id' => $teatro->layout_activo_id,
+            'titulo' => $datosEvento['titulo'],
+            'descripcion' => $datosEvento['descripcion'],
+            'imagen_url' => $datosEvento['imagen_url'],
+            'categoria' => $datosEvento['categoria'],
+            'fecha_hora' => $datosEvento['fecha_hora'],
             'comision_fija_empresa' => 25.00,
-            'estatus'               => 'borrador',
+            'estatus' => 'borrador',
         ]);
 
         $comercial = app(EventoComercialService::class);
@@ -269,13 +269,13 @@ class DatabaseSeeder extends Seeder
                 continue;
             }
             $zona = $comercial->crearZona($evento, [
-                'nombre'           => $def['nombre_zona'],
+                'nombre' => $def['nombre_zona'],
                 'nivel_proximidad' => $def['nivel_proximidad'],
-                'precio_base'      => $preciosPorZona[$def['nombre_zona']],
+                'precio_base' => $preciosPorZona[$def['nombre_zona']],
             ]);
             $comercial->asignar($evento, [[
                 'zona_evento_id' => $zona->id,
-                'filas'          => range($def['fila_inicio'], $def['fila_fin']),
+                'filas' => range($def['fila_inicio'], $def['fila_fin']),
             ]]);
         }
 

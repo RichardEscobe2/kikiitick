@@ -2,17 +2,17 @@
 
 namespace App\Models;
 
-use Database\Factories\UserFactory;
+use App\Enums\Rol;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Laravel\Sanctum\HasApiTokens;
-use App\Models\Teatro;
 
 class User extends Authenticatable
 {
-    use SoftDeletes, HasFactory, Notifiable, HasApiTokens;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     /**
      * Nombre de la tabla en la base de datos.
@@ -66,7 +66,7 @@ class User extends Authenticatable
     {
         return [
             'correo_verificado_at' => 'datetime',
-            'contrasena'           => 'hashed',
+            'contrasena' => 'hashed',
         ];
     }
 
@@ -99,13 +99,13 @@ class User extends Authenticatable
 
     public function esAdmin(): bool
     {
-        return $this->rol === \App\Enums\Rol::Admin->value;
+        return $this->rol === Rol::Admin->value;
     }
 
     /** Organizador con la solicitud ya aprobada (un organizador pendiente o rechazado no gestiona nada). */
     public function esOrganizadorAprobado(): bool
     {
-        return $this->rol === \App\Enums\Rol::Organizador->value && $this->estatus_organizador === 'aprobado';
+        return $this->rol === Rol::Organizador->value && $this->estatus_organizador === 'aprobado';
     }
 
     /** Suscripciones anuales del organizador (la más reciente primero). */
@@ -136,7 +136,7 @@ class User extends Authenticatable
     /**
      * Taquilla física a la que está asignada esta cuenta de cajero/vendedor.
      */
-    public function taquilla()
+    public function taquilla(): BelongsTo
     {
         return $this->belongsTo(Taquilla::class, 'taquilla_id');
     }

@@ -17,7 +17,7 @@ use Tests\TestCase;
 /** RBAC centralizado: middleware `rol:` y Policies (admin / dueño aprobado / ajeno / cajero / cliente). */
 class PoliticasAutorizacionTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo, CreaSolicitudesSaaS;
+    use CreaEventosModeloNuevo, CreaSolicitudesSaaS, RefreshDatabase;
 
     private function puede(User $u, string $ability, mixed $arg): bool
     {
@@ -106,9 +106,9 @@ class PoliticasAutorizacionTest extends TestCase
 
         foreach ([[$r['evento'], ['view', 'update', 'delete']], [$layout, ['view', 'update', 'publicar', 'clonar']], [$taquilla, ['view', 'update', 'delete']]] as [$modelo, $abilities]) {
             foreach ($abilities as $a) {
-                $this->assertTrue($this->puede($admin, $a, $modelo), get_class($modelo) . " admin {$a}");
-                $this->assertTrue($this->puede($dueno, $a, $modelo), get_class($modelo) . " dueño {$a}");
-                $this->assertFalse($this->puede($ajeno, $a, $modelo), get_class($modelo) . " ajeno {$a}");
+                $this->assertTrue($this->puede($admin, $a, $modelo), get_class($modelo)." admin {$a}");
+                $this->assertTrue($this->puede($dueno, $a, $modelo), get_class($modelo)." dueño {$a}");
+                $this->assertFalse($this->puede($ajeno, $a, $modelo), get_class($modelo)." ajeno {$a}");
             }
         }
     }

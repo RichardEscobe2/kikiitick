@@ -6,8 +6,8 @@ use App\Models\DetalleVenta;
 use App\Models\Taquilla;
 use App\Models\User;
 use App\Models\Venta;
-use App\Models\ZonaEvento;
 use App\Services\EventoComercialService;
+use App\Services\MercadoPagoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\Concerns\CreaEventosModeloNuevo;
@@ -16,11 +16,14 @@ use Tests\TestCase;
 /** POS acotado a la taquilla activa y a su organizador (R-02), comisión 0 % en taquilla (R-01) y contexto de caja. */
 class PosAlcanceTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     private array $r;          // evento vendible del organizador A (comisión 10, zona +5)
+
     private User $orgA;
+
     private Taquilla $caja;
+
     private User $cajero;
 
     protected function setUp(): void
@@ -61,7 +64,7 @@ class PosAlcanceTest extends TestCase
     public function test_la_venta_en_linea_sigue_cobrando_la_comision_pactada(): void
     {
         $cliente = User::factory()->create();
-        $this->mock(\App\Services\MercadoPagoService::class, fn ($m) => $m->shouldReceive('crearPreferencia')->andReturn(['id' => 'p', 'init_point' => 'https://mp.test']));
+        $this->mock(MercadoPagoService::class, fn ($m) => $m->shouldReceive('crearPreferencia')->andReturn(['id' => 'p', 'init_point' => 'https://mp.test']));
         $this->actingAs($cliente)->postJson('/api/boletos/reservar', ['evento_id' => $this->r['evento']->id, 'asiento_ids' => [$this->r['asientoIds'][0]]])->assertOk();
         $this->actingAs($cliente)->postJson('/api/boletos/comprar', ['evento_id' => $this->r['evento']->id, 'asiento_ids' => [$this->r['asientoIds'][0]], 'metodo_pago' => 'tarjeta']);
 

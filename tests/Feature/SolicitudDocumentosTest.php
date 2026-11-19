@@ -13,7 +13,7 @@ use Tests\TestCase;
 /** Expediente documental privado: subida validada, reemplazo, descarga con enlace firmado y verificación del admin. */
 class SolicitudDocumentosTest extends TestCase
 {
-    use RefreshDatabase, CreaSolicitudesSaaS;
+    use CreaSolicitudesSaaS, RefreshDatabase;
 
     private User $cliente;
 
@@ -29,7 +29,7 @@ class SolicitudDocumentosTest extends TestCase
 
     private function subir(User $u, string $tipo = 'constancia_fiscal', ?UploadedFile $f = null, ?int $id = null)
     {
-        return $this->actingAs($u)->postJson('/api/solicitudes-organizador/' . ($id ?? $this->solicitud->id) . '/documentos', [
+        return $this->actingAs($u)->postJson('/api/solicitudes-organizador/'.($id ?? $this->solicitud->id).'/documentos', [
             'tipo' => $tipo, 'archivo' => $f ?? UploadedFile::fake()->create('csf.pdf', 200, 'application/pdf'),
         ]);
     }
@@ -106,8 +106,8 @@ class SolicitudDocumentosTest extends TestCase
         $descarga->assertOk();
         $this->assertStringContainsString('csf.pdf', $descarga->headers->get('Content-Disposition'));
 
-        $this->get($url . 'x')->assertForbidden();
-        $this->get(preg_replace('/descargar/', 'descargar', $url) . '&otro=1')->assertForbidden();
+        $this->get($url.'x')->assertForbidden();
+        $this->get(preg_replace('/descargar/', 'descargar', $url).'&otro=1')->assertForbidden();
 
         $this->travel(11)->minutes();
         $this->get($url)->assertForbidden();

@@ -21,9 +21,7 @@ class SolicitudDocumentoService
         TipoDocumento::ActaConstitutiva, TipoDocumento::ComprobantePago,
     ];
 
-    public function __construct(private readonly AuditoriaService $auditoria)
-    {
-    }
+    public function __construct(private readonly AuditoriaService $auditoria) {}
 
     public function guardar(SolicitudOrganizador $solicitud, TipoDocumento $tipo, UploadedFile $archivo, User $subidoPor): SolicitudDocumento
     {

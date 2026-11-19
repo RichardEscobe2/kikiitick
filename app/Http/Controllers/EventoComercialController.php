@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ConfiguracionComercialException;
 use App\Models\Evento;
-use App\Models\Teatro;
 use App\Models\ZonaEvento;
 use App\Services\EventoComercialService;
 use Illuminate\Http\JsonResponse;
@@ -16,9 +15,7 @@ use Illuminate\Http\Request;
  */
 class EventoComercialController extends Controller
 {
-    public function __construct(private readonly EventoComercialService $comercial)
-    {
-    }
+    public function __construct(private readonly EventoComercialService $comercial) {}
 
     public function configuracion(Request $request, $id): JsonResponse
     {
@@ -45,10 +42,10 @@ class EventoComercialController extends Controller
         }
 
         $data = $request->validate([
-            'nombre'           => 'required|string|max:100',
+            'nombre' => 'required|string|max:100',
             'nivel_proximidad' => 'nullable|in:0x,1x,2x,3x,4x',
-            'color'            => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'precio_base'      => 'required|numeric|gt:0|max:9999999',
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'precio_base' => 'required|numeric|gt:0|max:9999999',
             'comision_unitaria' => 'nullable|numeric|min:0|max:99999',
         ], [
             'precio_base.gt' => 'La tarifa de la zona debe ser mayor a 0.',
@@ -56,7 +53,7 @@ class EventoComercialController extends Controller
 
         return $this->conExcepciones(fn () => response()->json([
             'message' => 'Zona creada.',
-            'zona'    => $this->zona($this->comercial->crearZona($evento, $data)),
+            'zona' => $this->zona($this->comercial->crearZona($evento, $data)),
         ], 201));
     }
 
@@ -68,10 +65,10 @@ class EventoComercialController extends Controller
         }
 
         $data = $request->validate([
-            'nombre'           => 'sometimes|required|string|max:100',
+            'nombre' => 'sometimes|required|string|max:100',
             'nivel_proximidad' => 'sometimes|in:0x,1x,2x,3x,4x',
-            'color'            => ['sometimes', 'nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'precio_base'      => 'sometimes|required|numeric|gt:0|max:9999999',
+            'color' => ['sometimes', 'nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'precio_base' => 'sometimes|required|numeric|gt:0|max:9999999',
             'comision_unitaria' => 'sometimes|nullable|numeric|min:0|max:99999',
         ], [
             'precio_base.gt' => 'La tarifa de la zona debe ser mayor a 0.',
@@ -79,7 +76,7 @@ class EventoComercialController extends Controller
 
         return $this->conExcepciones(fn () => response()->json([
             'message' => 'Zona actualizada.',
-            'zona'    => $this->zona($this->comercial->actualizarZona($zona, $data)),
+            'zona' => $this->zona($this->comercial->actualizarZona($zona, $data)),
         ]));
     }
 
@@ -105,16 +102,16 @@ class EventoComercialController extends Controller
         }
 
         $data = $request->validate([
-            'asignaciones'                  => 'required|array|min:1|max:50',
+            'asignaciones' => 'required|array|min:1|max:50',
             'asignaciones.*.zona_evento_id' => 'present|nullable|integer',
-            'asignaciones.*.asiento_ids'    => 'nullable|array|max:2000',
-            'asignaciones.*.asiento_ids.*'  => 'integer',
-            'asignaciones.*.filas'          => 'nullable|array|max:26',
-            'asignaciones.*.filas.*'        => 'string|max:3',
+            'asignaciones.*.asiento_ids' => 'nullable|array|max:2000',
+            'asignaciones.*.asiento_ids.*' => 'integer',
+            'asignaciones.*.filas' => 'nullable|array|max:26',
+            'asignaciones.*.filas.*' => 'string|max:3',
         ]);
 
         return $this->conExcepciones(fn () => response()->json([
-            'message'             => 'Zonas asignadas.',
+            'message' => 'Zonas asignadas.',
             'asientos_actualizados' => $this->comercial->asignar($evento, $data['asignaciones']),
         ]));
     }
@@ -128,7 +125,7 @@ class EventoComercialController extends Controller
 
         return $this->conExcepciones(fn () => response()->json([
             'message' => 'Evento publicado: ya está a la venta.',
-            'evento'  => $this->comercial->publicar($evento),
+            'evento' => $this->comercial->publicar($evento),
         ]));
     }
 
@@ -168,7 +165,7 @@ class EventoComercialController extends Controller
         } catch (ConfiguracionComercialException $e) {
             return response()->json([
                 'message' => $e->getMessage(),
-                'errors'  => ['publicacion' => $e->errores ?: [$e->getMessage()]],
+                'errors' => ['publicacion' => $e->errores ?: [$e->getMessage()]],
                 'detalle' => $e->detalle,
             ], $e->status);
         }

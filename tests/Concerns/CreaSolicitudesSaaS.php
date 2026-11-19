@@ -26,7 +26,7 @@ trait CreaSolicitudesSaaS
         ]);
         foreach ($rentas as $i => $renta) {
             SolicitudRecinto::create([
-                'solicitud_id' => $s->id, 'nombre' => 'Recinto ' . ($i + 1), 'ubicacion' => 'CDMX', 'capacidad_declarada' => 12,
+                'solicitud_id' => $s->id, 'nombre' => 'Recinto '.($i + 1), 'ubicacion' => 'CDMX', 'capacidad_declarada' => 12,
                 'filas' => 3, 'columnas' => 4, 'tipo_escenario' => 'frontal', 'layout_json' => [],
                 'renta_anual_cotizada' => $renta, 'estatus_revision' => 'pendiente',
             ]);

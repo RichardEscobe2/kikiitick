@@ -57,14 +57,14 @@ class ReconciliarPagosPendientes extends Command
                 $pago = $this->mercadoPago->buscarPagoAprobado($venta);
             } catch (\Throwable $e) {
                 Log::warning('Reconciliación programada: no se pudo consultar el pago en Mercado Pago.', [
-                    'venta_id'  => $venta->id,
+                    'venta_id' => $venta->id,
                     'exception' => $e,
                 ]);
 
                 continue;
             }
 
-            if (!$pago) {
+            if (! $pago) {
                 continue;
             }
 

@@ -87,8 +87,8 @@ return new class extends Migration
 
         if ($problemas) {
             throw new RuntimeException(
-                'No se puede contraer el modelo heredado: ' . implode('; ', $problemas)
-                . '. Estos datos no se migraron al modelo por evento; restaura un respaldo y completa la migración de datos antes de continuar.'
+                'No se puede contraer el modelo heredado: '.implode('; ', $problemas)
+                .'. Estos datos no se migraron al modelo por evento; restaura un respaldo y completa la migración de datos antes de continuar.'
             );
         }
     }

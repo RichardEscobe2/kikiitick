@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\SolicitudOrganizador;
+use App\Models\SolicitudRecinto;
 use App\Models\Suscripcion;
 use App\Models\Teatro;
 use App\Models\User;
@@ -44,7 +45,7 @@ class SuscripcionService
      * Monto = renta de los recintos aprobados; si alguno no trae renta propia (cotización global heredada),
      * se usa el monto global de la cotización.
      *
-     * @param  Collection<int,\App\Models\SolicitudRecinto>  $recintosAprobados
+     * @param  Collection<int,SolicitudRecinto>  $recintosAprobados
      * @param  Collection<int,Teatro>  $teatros  recintos creados al aprobar
      */
     public function crearDesdeSolicitud(SolicitudOrganizador $solicitud, Collection $recintosAprobados, Collection $teatros): Suscripcion

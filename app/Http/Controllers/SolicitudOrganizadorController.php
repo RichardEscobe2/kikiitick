@@ -17,9 +17,7 @@ use Illuminate\Http\Request;
  */
 class SolicitudOrganizadorController extends Controller
 {
-    public function __construct(private readonly SolicitudOrganizadorService $solicitudes)
-    {
-    }
+    public function __construct(private readonly SolicitudOrganizadorService $solicitudes) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -49,9 +47,9 @@ class SolicitudOrganizadorController extends Controller
         }
 
         return response()->json([
-            'message'   => 'Solicitud enviada. Un administrador te enviará una cotización.',
+            'message' => 'Solicitud enviada. Un administrador te enviará una cotización.',
             'solicitud' => SolicitudResource::completa($solicitud->load('documentos')),
-            'usuario'   => $request->user()->fresh(),
+            'usuario' => $request->user()->fresh(),
         ], 201);
     }
 

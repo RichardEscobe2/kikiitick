@@ -45,7 +45,7 @@ class TeatroController extends Controller
                     'id' => $l->id, 'version' => $l->version, 'filas' => $l->filas, 'columnas' => $l->columnas,
                     'tipo_escenario' => $l->tipo_escenario, 'estado' => $l->estado,
                 ] : null,
-                'butacas'       => (int) ($butacas[$t->layout_activo_id] ?? 0),
+                'butacas' => (int) ($butacas[$t->layout_activo_id] ?? 0),
                 'eventos_count' => (int) ($eventos[$t->id] ?? 0),
             ];
         })->values(), 200);
@@ -65,23 +65,23 @@ class TeatroController extends Controller
         $this->authorize('create', Teatro::class);
 
         $validated = $request->validate([
-            'nombre'             => ['required', 'string', 'max:255', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/'],
-            'ubicacion'          => 'required|string|max:255',
-            'capacidad_total'    => 'required|integer|min:1',
-            'filas_totales'      => 'required|integer|min:1|max:26', // A - Z
-            'asientos_por_fila'  => 'required|integer|min:1|max:40',
-            'pasillos_slots'     => 'nullable|array',
-            'pasillos_slots.*'   => 'integer|min:1|max:40',
+            'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/'],
+            'ubicacion' => 'required|string|max:255',
+            'capacidad_total' => 'required|integer|min:1',
+            'filas_totales' => 'required|integer|min:1|max:26', // A - Z
+            'asientos_por_fila' => 'required|integer|min:1|max:40',
+            'pasillos_slots' => 'nullable|array',
+            'pasillos_slots.*' => 'integer|min:1|max:40',
             'posicion_escenario' => 'required|in:arriba,centro',
         ], [
-            'nombre.regex' => 'El nombre del recinto solo puede contener letras y espacios (sin números).'
+            'nombre.regex' => 'El nombre del recinto solo puede contener letras y espacios (sin números).',
         ]);
 
         // Validación de aforo máximo
         $sillasTotalesMatriz = $validated['filas_totales'] * $validated['asientos_por_fila'];
         if ($sillasTotalesMatriz > $validated['capacidad_total']) {
             return response()->json([
-                'message' => "El total de asientos calculados en la matriz ({$sillasTotalesMatriz} sillas) sobrepasa la capacidad total del aforo ({$validated['capacidad_total']}). Reduzca las filas o asientos por fila."
+                'message' => "El total de asientos calculados en la matriz ({$sillasTotalesMatriz} sillas) sobrepasa la capacidad total del aforo ({$validated['capacidad_total']}). Reduzca las filas o asientos por fila.",
             ], 422);
         }
 
@@ -89,27 +89,27 @@ class TeatroController extends Controller
             // El recinto y su primer plano se crean juntos: si el plano no es válido no queda un recinto a medias.
             $teatro = DB::transaction(function () use ($user, $validated) {
                 $teatro = Teatro::create([
-                    'usuario_id'      => $user->id,
-                    'nombre'          => trim($validated['nombre']),
-                    'ubicacion'       => trim($validated['ubicacion']),
+                    'usuario_id' => $user->id,
+                    'nombre' => trim($validated['nombre']),
+                    'ubicacion' => trim($validated['ubicacion']),
                     'capacidad_total' => $validated['capacidad_total'],
                 ]);
                 app(LayoutRecintoService::class)->crearInicial($teatro, [
-                    'tipo'              => $validated['posicion_escenario'] === 'centro' ? 'centro' : 'frontal',
-                    'filas'             => $validated['filas_totales'],
+                    'tipo' => $validated['posicion_escenario'] === 'centro' ? 'centro' : 'frontal',
+                    'filas' => $validated['filas_totales'],
                     'asientos_por_fila' => $validated['asientos_por_fila'],
-                    'pasillos'          => $validated['pasillos_slots'] ?? [],
+                    'pasillos' => $validated['pasillos_slots'] ?? [],
                 ]);
 
                 return $teatro->fresh();
             });
-        } catch (InvalidArgumentException | LayoutInvalidoException $e) {
+        } catch (InvalidArgumentException|LayoutInvalidoException $e) {
             return response()->json(['message' => $e->getMessage(), 'errors' => ['layout' => [$e->getMessage()]]], 422);
         }
 
         return response()->json([
             'message' => 'Recinto y plano creados correctamente.',
-            'teatro'  => $teatro
+            'teatro' => $teatro,
         ], 201);
     }
 
@@ -118,18 +118,18 @@ class TeatroController extends Controller
     {
         $teatro = Teatro::find($id);
 
-        if (!$teatro) {
+        if (! $teatro) {
             return response()->json(['message' => 'Recinto no encontrado.'], 404);
         }
 
         $this->authorize('update', $teatro);
 
         $validated = $request->validate([
-            'nombre'          => ['required', 'string', 'max:255', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/'],
-            'ubicacion'       => 'required|string|max:255',
+            'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/'],
+            'ubicacion' => 'required|string|max:255',
             'capacidad_total' => 'nullable|integer|min:1',
         ], [
-            'nombre.regex' => 'El nombre del recinto solo puede contener letras y espacios (sin números).'
+            'nombre.regex' => 'El nombre del recinto solo puede contener letras y espacios (sin números).',
         ]);
 
         $capacidad = $validated['capacidad_total'] ?? $teatro->capacidad_total;
@@ -140,19 +140,19 @@ class TeatroController extends Controller
             : 0;
         if ($butacas > $capacidad) {
             return response()->json([
-                'message' => "No se puede guardar: el plano activo tiene {$butacas} butacas y supera el aforo indicado ({$capacidad}). Reduce el plano o aumenta el aforo."
+                'message' => "No se puede guardar: el plano activo tiene {$butacas} butacas y supera el aforo indicado ({$capacidad}). Reduce el plano o aumenta el aforo.",
             ], 422);
         }
 
         $teatro->update([
-            'nombre'          => trim($validated['nombre']),
-            'ubicacion'       => trim($validated['ubicacion']),
+            'nombre' => trim($validated['nombre']),
+            'ubicacion' => trim($validated['ubicacion']),
             'capacidad_total' => $capacidad,
         ]);
 
         return response()->json([
             'message' => 'Recinto actualizado exitosamente.',
-            'teatro'  => $teatro->fresh()
+            'teatro' => $teatro->fresh(),
         ], 200);
     }
 
@@ -162,7 +162,7 @@ class TeatroController extends Controller
         $user = $request->user();
         $teatro = Teatro::find($id);
 
-        if (!$teatro) {
+        if (! $teatro) {
             return response()->json(['message' => 'Recinto no encontrado.'], 404);
         }
 
@@ -170,7 +170,7 @@ class TeatroController extends Controller
 
         if (Evento::where('teatro_id', $id)->exists()) {
             return response()->json([
-                'message' => 'No se puede eliminar el recinto porque tiene eventos vinculados.'
+                'message' => 'No se puede eliminar el recinto porque tiene eventos vinculados.',
             ], 409);
         }
 

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 class EventoComercialService
 {
     private const PALETA = ['#8b5cf6', '#2563eb', '#059669', '#d97706', '#db2777', '#0891b2'];
+
     private const ESTADOS_BLOQUEADOS = ['reservado', 'vendido'];
 
     // ── Inventario ───────────────────────────────────────────────────────────────
@@ -62,13 +63,13 @@ class EventoComercialService
         $orden = ZonaEvento::where('evento_id', $evento->id)->exists() ? $orden + 1 : 0;
 
         return ZonaEvento::create([
-            'evento_id'        => $evento->id,
-            'nombre'           => trim($datos['nombre']),
+            'evento_id' => $evento->id,
+            'nombre' => trim($datos['nombre']),
             'nivel_proximidad' => $datos['nivel_proximidad'] ?? '3x',
-            'color'            => $datos['color'] ?? self::PALETA[$orden % count(self::PALETA)],
-            'precio_base'      => $datos['precio_base'],
+            'color' => $datos['color'] ?? self::PALETA[$orden % count(self::PALETA)],
+            'precio_base' => $datos['precio_base'],
             'comision_unitaria' => $datos['comision_unitaria'] ?? 0,
-            'orden'            => $orden,
+            'orden' => $orden,
         ]);
     }
 
@@ -87,10 +88,10 @@ class EventoComercialService
         }
 
         $zona->update(array_filter([
-            'nombre'           => isset($datos['nombre']) ? trim($datos['nombre']) : null,
+            'nombre' => isset($datos['nombre']) ? trim($datos['nombre']) : null,
             'nivel_proximidad' => $datos['nivel_proximidad'] ?? null,
-            'color'            => $datos['color'] ?? null,
-            'precio_base'      => $datos['precio_base'] ?? null,
+            'color' => $datos['color'] ?? null,
+            'precio_base' => $datos['precio_base'] ?? null,
             'comision_unitaria' => $datos['comision_unitaria'] ?? null,
         ], fn ($v) => $v !== null));
 
@@ -115,7 +116,7 @@ class EventoComercialService
     // ── Asignación de zonas sobre las butacas ────────────────────────────────────
 
     /**
-     * @param array<int,array{zona_evento_id:?int, asiento_ids?:array<int,int>, filas?:array<int,string>}> $asignaciones
+     * @param  array<int,array{zona_evento_id:?int, asiento_ids?:array<int,int>, filas?:array<int,string>}>  $asignaciones
      * @return int butacas actualizadas
      */
     public function asignar(Evento $evento, array $asignaciones): int
@@ -218,7 +219,7 @@ class EventoComercialService
             ->orderBy('orden')->pluck('nombre')->all();
         $detalle['zonas_sin_precio'] = $sinPrecio;
         if ($sinPrecio) {
-            $errores[] = 'Estas zonas tienen butacas pero no tienen tarifa (precio mayor a 0): ' . implode(', ', $sinPrecio) . '.';
+            $errores[] = 'Estas zonas tienen butacas pero no tienen tarifa (precio mayor a 0): '.implode(', ', $sinPrecio).'.';
         }
 
         return ['errores' => $errores, 'detalle' => $detalle];
@@ -249,7 +250,7 @@ class EventoComercialService
             $item('butacas_con_zona', 'Toda butaca tiene zona', $d['butacas'] > 0 && $d['asientos_sin_zona'] === 0,
                 'Todas las butacas tienen zona asignada.', $d['butacas'] === 0 ? 'No hay butacas.' : "Faltan {$d['asientos_sin_zona']} butaca(s) por asignar a una zona."),
             $item('tarifas', 'Toda zona usada tiene precio mayor a $0', $d['zonas_sin_precio'] === [],
-                'Todas las zonas tienen tarifa.', 'Sin tarifa: ' . implode(', ', $d['zonas_sin_precio']) . '.'),
+                'Todas las zonas tienen tarifa.', 'Sin tarifa: '.implode(', ', $d['zonas_sin_precio']).'.'),
         ];
 
         return ['publicable' => $r['errores'] === [], 'items' => $items];
@@ -304,10 +305,10 @@ class EventoComercialService
         ]);
 
         return [
-            'evento'      => ['id' => $evento->id, 'titulo' => $evento->titulo, 'estatus' => $evento->estatus, 'teatro_id' => $evento->teatro_id],
-            'layout'      => $layout ? ['id' => $layout->id, 'version' => $layout->version, 'filas' => $layout->filas, 'columnas' => $layout->columnas, 'tipo_escenario' => $layout->tipo_escenario, 'estado' => $layout->estado] : null,
-            'celdas'      => $celdas,
-            'zonas'       => $zonas,
+            'evento' => ['id' => $evento->id, 'titulo' => $evento->titulo, 'estatus' => $evento->estatus, 'teatro_id' => $evento->teatro_id],
+            'layout' => $layout ? ['id' => $layout->id, 'version' => $layout->version, 'filas' => $layout->filas, 'columnas' => $layout->columnas, 'tipo_escenario' => $layout->tipo_escenario, 'estado' => $layout->estado] : null,
+            'celdas' => $celdas,
+            'zonas' => $zonas,
             'publicacion' => $this->validarPublicacion($evento),
         ];
     }

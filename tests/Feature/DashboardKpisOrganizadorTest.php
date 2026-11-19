@@ -7,8 +7,11 @@ use App\Models\AsientoEvento;
 use App\Models\Evento;
 use App\Models\Taquilla;
 use App\Models\User;
+use App\Models\Venta;
 use App\Services\CompraService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\TestCase;
 
@@ -27,15 +30,22 @@ use Tests\TestCase;
  */
 class DashboardKpisOrganizadorTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     private User $org;
+
     private User $cajero;
+
     private User $acceso;
+
     private Taquilla $taquilla;
+
     private array $r1;
+
     private array $r2;
+
     private array $rOtro;
+
     private CompraService $compra;
 
     protected function setUp(): void
@@ -98,9 +108,9 @@ class DashboardKpisOrganizadorTest extends TestCase
         $this->actingAs($this->org)->postJson('/api/accesos/validar', ['codigo' => Acceso::where('venta_id', $pos->id)->value('token_qr')])->assertOk();
     }
 
-    private function kpis(array $query = [], ?User $como = null): \Illuminate\Testing\TestResponse
+    private function kpis(array $query = [], ?User $como = null): TestResponse
     {
-        return $this->actingAs($como ?? $this->org)->getJson('/api/organizador/dashboard' . ($query ? '?' . http_build_query($query) : ''));
+        return $this->actingAs($como ?? $this->org)->getJson('/api/organizador/dashboard'.($query ? '?'.http_build_query($query) : ''));
     }
 
     // ───────────── 1. Financieros ─────────────
@@ -189,7 +199,7 @@ class DashboardKpisOrganizadorTest extends TestCase
         $libre = $this->r1['asientoIds'][3];
         $this->compra->reservarAsientos(User::factory()->create(), $this->r1['evento']->id, [$libre]);
         AsientoEvento::where('evento_id', $this->r1['evento']->id)->where('asiento_id', $libre)->update(['reservado_hasta' => now()->subMinutes(2)]);
-        \Illuminate\Support\Facades\DB::table('ventas')->where('estatus_pago', 'cancelado')->limit(1)->update(['estatus_pago' => 'fallido']);
+        DB::table('ventas')->where('estatus_pago', 'cancelado')->limit(1)->update(['estatus_pago' => 'fallido']);
 
         $this->kpis()->assertOk()
             ->assertJsonPath('perdidas.reservas_expiradas.liberadas', 1)
@@ -281,7 +291,7 @@ class DashboardKpisOrganizadorTest extends TestCase
 
     public function test_la_venta_de_taquilla_registra_vendedor_y_caja_y_la_validacion_registra_quien_escaneo(): void
     {
-        $pos = \App\Models\Venta::whereNotNull('vendido_por_usuario_id')->where('evento_id', $this->r1['evento']->id)->firstOrFail();
+        $pos = Venta::whereNotNull('vendido_por_usuario_id')->where('evento_id', $this->r1['evento']->id)->firstOrFail();
         $this->assertSame([$this->cajero->id, $this->taquilla->id], [$pos->vendedor_id, $pos->taquilla_id]);
 
         $validados = Acceso::where('estatus', 'validado')->whereHas('venta', fn ($q) => $q->where('evento_id', $this->r1['evento']->id))->get();

@@ -19,7 +19,7 @@ use Tests\TestCase;
  */
 class ComisionPactadaTest extends TestCase
 {
-    use RefreshDatabase, CreaSolicitudesSaaS;
+    use CreaSolicitudesSaaS, RefreshDatabase;
 
     private function recintoDe(User $org): Teatro
     {

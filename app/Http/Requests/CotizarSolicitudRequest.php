@@ -15,13 +15,13 @@ class CotizarSolicitudRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'rentas_por_recinto'           => ['required', 'array', 'min:1'],
-            'rentas_por_recinto.*'         => ['required', 'numeric', 'gt:0', 'max:9999999999'],
+            'rentas_por_recinto' => ['required', 'array', 'min:1'],
+            'rentas_por_recinto.*' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
             'comision_por_boleto_cotizada' => ['required', 'numeric', 'min:0', 'max:99999999'],
-            'vigencia_dias'                => ['nullable', 'integer', 'min:1', 'max:90'],
-            'notas_cotizacion'             => ['nullable', 'string', 'max:2000'],
-            'datos_bancarios_pago'         => ['nullable', 'string', 'max:2000'],
-            'contrato_url'                 => ['nullable', 'url', 'max:500'],
+            'vigencia_dias' => ['nullable', 'integer', 'min:1', 'max:90'],
+            'notas_cotizacion' => ['nullable', 'string', 'max:2000'],
+            'datos_bancarios_pago' => ['nullable', 'string', 'max:2000'],
+            'contrato_url' => ['nullable', 'url', 'max:500'],
         ];
     }
 

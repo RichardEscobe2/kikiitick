@@ -13,12 +13,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class SolicitudOrganizador extends Model
 {
     public const TIPO_ALTA = 'alta_organizador';
+
     public const TIPO_AMPLIACION = 'ampliacion_recintos';
 
     public const PENDIENTE_COTIZACION = 'pendiente_cotizacion';
+
     public const COTIZADA = 'cotizada';
+
     public const EN_ESPERA_PAGO = 'en_espera_pago';
+
     public const APROBADA = 'aprobada';
+
     public const RECHAZADA = 'rechazada';
 
     /** Estados en los que la solicitud sigue abierta (el usuario no puede abrir otra). */

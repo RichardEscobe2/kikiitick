@@ -37,16 +37,16 @@ class SolicitudOrganizadorTest extends TestCase
     private function payload(int $recintos = 1, array $overrides = []): array
     {
         return array_merge([
-            'razon_social'         => 'Producciones Escénicas SA de CV',
-            'rfc'                  => 'PES010101AB1',
-            'regimen_fiscal'       => '601 General de Ley Personas Morales',
-            'domicilio_fiscal'     => 'Av. Insurgentes Sur 1000, Col. Del Valle, CDMX',
+            'razon_social' => 'Producciones Escénicas SA de CV',
+            'rfc' => 'PES010101AB1',
+            'regimen_fiscal' => '601 General de Ley Personas Morales',
+            'domicilio_fiscal' => 'Av. Insurgentes Sur 1000, Col. Del Valle, CDMX',
             'codigo_postal_fiscal' => '03100',
-            'representante_legal'  => 'María Fernanda López',
-            'telefono_contacto'    => '5512345678',
-            'correo_facturacion'   => 'facturacion@producciones.mx',
-            'descripcion'          => 'Conciertos y obras de teatro.',
-            'recintos'             => array_map(fn ($i) => $this->recinto($i), range(0, $recintos - 1)),
+            'representante_legal' => 'María Fernanda López',
+            'telefono_contacto' => '5512345678',
+            'correo_facturacion' => 'facturacion@producciones.mx',
+            'descripcion' => 'Conciertos y obras de teatro.',
+            'recintos' => array_map(fn ($i) => $this->recinto($i), range(0, $recintos - 1)),
         ], $overrides);
     }
 
@@ -113,7 +113,7 @@ class SolicitudOrganizadorTest extends TestCase
         $cliente = User::factory()->create();
 
         $res = $this->actingAs($cliente)->post('/api/solicitud-organizador', array_merge($this->payload(), [
-            'constancia_fiscal'      => UploadedFile::fake()->create('constancia.pdf', 100, 'application/pdf'),
+            'constancia_fiscal' => UploadedFile::fake()->create('constancia.pdf', 100, 'application/pdf'),
             'identificacion_oficial' => UploadedFile::fake()->create('ine.png', 100, 'image/png'),
         ]), ['Accept' => 'application/json'])->assertCreated();
 
@@ -182,7 +182,7 @@ class SolicitudOrganizadorTest extends TestCase
     public function test_solo_clientes_y_organizadores_aprobados_pueden_solicitar(): void
     {
         foreach ([User::factory()->admin()->create(), User::factory()->create(['rol' => 'vendedor']),
-                  User::factory()->organizador()->estatusOrganizador('pendiente')->create()] as $u) {
+            User::factory()->organizador()->estatusOrganizador('pendiente')->create()] as $u) {
             $this->actingAs($u)->postJson('/api/solicitud-organizador', $this->payload())->assertStatus(403);
         }
     }
@@ -299,7 +299,7 @@ class SolicitudOrganizadorTest extends TestCase
 
         // La cotización exige montos válidos.
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/cotizar", ['rentas_por_recinto' => [$rid => 0], 'comision_por_boleto_cotizada' => -1])
-            ->assertStatus(422)->assertJsonValidationErrors(['rentas_por_recinto.' . $rid, 'comision_por_boleto_cotizada']);
+            ->assertStatus(422)->assertJsonValidationErrors(['rentas_por_recinto.'.$rid, 'comision_por_boleto_cotizada']);
 
         $this->cotizar($s, $admin);
         $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id}/aceptar-cotizacion")->assertOk();

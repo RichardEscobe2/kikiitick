@@ -7,6 +7,7 @@ use App\Models\DatosFiscales;
 use App\Models\Evento;
 use App\Models\Suscripcion;
 use App\Models\User;
+use App\Models\Venta;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -20,9 +21,10 @@ use Tests\TestCase;
  */
 class EsquemaRefactorizacionTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     private const M_SUSCRIPCIONES = 'database/migrations/2026_11_19_000000_crear_suscripciones.php';
+
     private const M_DOCUMENTOS = 'database/migrations/2026_11_19_000001_crear_solicitud_documentos.php';
 
     private function retroceder(string $ruta): void
@@ -162,7 +164,7 @@ class EsquemaRefactorizacionTest extends TestCase
     {
         $this->assertTrue(Schema::hasTable('auditoria_eventos'));
         foreach ([['ocurrido_en'], ['categoria', 'ocurrido_en'], ['usuario_id', 'ocurrido_en'], ['entidad_tipo', 'entidad_id']] as $cols) {
-            $this->assertTrue(Schema::hasIndex('auditoria_eventos', $cols), 'índice ' . implode(',', $cols));
+            $this->assertTrue(Schema::hasIndex('auditoria_eventos', $cols), 'índice '.implode(',', $cols));
         }
 
         $e = AuditoriaEvento::create([
@@ -205,7 +207,7 @@ class EsquemaRefactorizacionTest extends TestCase
     {
         $this->assertTrue(Schema::hasColumn('ventas', 'requiere_factura'));
         $r = $this->crearEventoVendible();
-        $venta = \App\Models\Venta::create([
+        $venta = Venta::create([
             'usuario_id' => User::factory()->create()->id, 'evento_id' => $r['evento']->id,
             'monto_neto' => 300, 'total_comisiones' => 10, 'monto_total' => 310, 'estatus_pago' => 'pendiente', 'fecha_venta' => now(),
         ]);

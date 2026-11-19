@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Evento extends Model
@@ -34,7 +35,7 @@ class Evento extends Model
     /**
      * Relación: Un evento pertenece a un Teatro/Recinto
      */
-    public function teatro()
+    public function teatro(): BelongsTo
     {
         return $this->belongsTo(Teatro::class, 'teatro_id');
     }

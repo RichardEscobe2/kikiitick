@@ -26,7 +26,7 @@ class AdminProteccionTest extends TestCase
 
         $accion();
 
-        if (!file_exists($archivo)) {
+        if (! file_exists($archivo)) {
             return '';
         }
 
@@ -47,8 +47,8 @@ class AdminProteccionTest extends TestCase
         $this->assertDatabaseHas('usuarios', ['id' => $admin->id, 'deleted_at' => null]);
 
         $this->assertStringContainsString('AUDITORIA_SEGURIDAD: Intento no autorizado de eliminación de cuenta admin', $nuevo);
-        $this->assertStringContainsString('"attempted_by":' . $admin->id, $nuevo);
-        $this->assertStringContainsString('"target_user":' . $admin->id, $nuevo);
+        $this->assertStringContainsString('"attempted_by":'.$admin->id, $nuevo);
+        $this->assertStringContainsString('"target_user":'.$admin->id, $nuevo);
         $this->assertStringContainsString('"motivo":"auto_eliminacion"', $nuevo);
     }
 
@@ -67,8 +67,8 @@ class AdminProteccionTest extends TestCase
         $this->assertDatabaseHas('usuarios', ['id' => $adminObjetivo->id, 'deleted_at' => null]);
 
         $this->assertStringContainsString('AUDITORIA_SEGURIDAD: Intento no autorizado de eliminación de cuenta admin', $nuevo);
-        $this->assertStringContainsString('"attempted_by":' . $adminSolicitante->id, $nuevo);
-        $this->assertStringContainsString('"target_user":' . $adminObjetivo->id, $nuevo);
+        $this->assertStringContainsString('"attempted_by":'.$adminSolicitante->id, $nuevo);
+        $this->assertStringContainsString('"target_user":'.$adminObjetivo->id, $nuevo);
         $this->assertStringContainsString('"motivo":"cuenta_admin_protegida"', $nuevo);
     }
 

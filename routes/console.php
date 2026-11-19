@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ActualizarSuscripciones;
 use App\Console\Commands\CancelarVentasPendientesExpiradas;
 use App\Console\Commands\ReconciliarPagosPendientes;
 use Illuminate\Foundation\Inspiring;
@@ -27,6 +28,6 @@ Schedule::command(CancelarVentasPendientesExpiradas::class)
     ->withoutOverlapping();
 
 // 📅 Vigencia de las suscripciones anuales (SaaS): una vez al día basta, la granularidad es de días.
-Schedule::command(\App\Console\Commands\ActualizarSuscripciones::class)
+Schedule::command(ActualizarSuscripciones::class)
     ->dailyAt('00:10')
     ->withoutOverlapping();

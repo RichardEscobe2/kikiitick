@@ -36,9 +36,9 @@ class PerfilYAuditoriaTest extends TestCase
         $usuario = User::factory()->create(['nombre' => 'Nombre Viejo', 'telefono' => null, 'rfc' => null]);
 
         $response = $this->actingAs($usuario)->patchJson('/api/user/perfil', [
-            'nombre'   => 'Nombre Nuevo',
+            'nombre' => 'Nombre Nuevo',
             'telefono' => '5512345678',
-            'rfc'      => 'XAXX010101000',
+            'rfc' => 'XAXX010101000',
         ]);
 
         $response->assertStatus(200)
@@ -47,8 +47,8 @@ class PerfilYAuditoriaTest extends TestCase
             ->assertJsonPath('user.rfc', 'XAXX010101000');
 
         $this->assertDatabaseHas('usuarios', [
-            'id'       => $usuario->id,
-            'nombre'   => 'Nombre Nuevo',
+            'id' => $usuario->id,
+            'nombre' => 'Nombre Nuevo',
             'telefono' => '5512345678',
         ]);
     }
@@ -58,9 +58,9 @@ class PerfilYAuditoriaTest extends TestCase
         $usuario = User::factory()->create();
 
         $response = $this->actingAs($usuario)->patchJson('/api/user/perfil', [
-            'nombre'   => 'Solo Nombre',
+            'nombre' => 'Solo Nombre',
             'telefono' => '',
-            'rfc'      => '',
+            'rfc' => '',
         ]);
 
         $response->assertStatus(200);
@@ -72,7 +72,7 @@ class PerfilYAuditoriaTest extends TestCase
         $usuario = User::factory()->create();
 
         $response = $this->actingAs($usuario)->patchJson('/api/user/perfil', [
-            'nombre'   => 'Alguien',
+            'nombre' => 'Alguien',
             'telefono' => '12345', // no son 10 dígitos
         ]);
 
@@ -85,7 +85,7 @@ class PerfilYAuditoriaTest extends TestCase
 
         $response = $this->actingAs($usuario)->patchJson('/api/user/perfil', [
             'nombre' => 'Alguien',
-            'rfc'    => 'minusculas12', // no cumple ^[A-Z0-9]{12,13}$
+            'rfc' => 'minusculas12', // no cumple ^[A-Z0-9]{12,13}$
         ]);
 
         $response->assertStatus(422)->assertJsonValidationErrors(['rfc']);
@@ -108,14 +108,14 @@ class PerfilYAuditoriaTest extends TestCase
         $response = $this->actingAs($usuario)->patchJson('/api/user/perfil', [
             'nombre' => 'Alguien',
             'correo' => 'hackeado@ejemplo.com',
-            'rol'    => 'admin',
+            'rol' => 'admin',
         ]);
 
         $response->assertStatus(200);
         $this->assertDatabaseHas('usuarios', [
-            'id'     => $usuario->id,
+            'id' => $usuario->id,
             'correo' => $correoOriginal, // sin cambios
-            'rol'    => 'cliente',       // sin cambios
+            'rol' => 'cliente',       // sin cambios
         ]);
     }
 }

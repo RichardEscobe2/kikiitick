@@ -14,7 +14,7 @@ use Tests\TestCase;
 /** AuditoriaService escribe en `auditoria_eventos` (y espeja al canal de archivo); GET /api/admin/auditoria la consulta. */
 class AuditoriaEstructuradaTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     private function evento(string $cat, string $nivel = 'INFO', ?User $u = null, string $cuando = 'now', array $extra = []): AuditoriaEvento
     {

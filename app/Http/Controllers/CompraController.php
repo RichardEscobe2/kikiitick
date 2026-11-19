@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\PosService;
-use App\Services\AuditoriaService;
 use App\Exceptions\CompraException;
 use App\Mail\ConfirmacionCompraMail;
 use App\Models\DetalleVenta;
 use App\Models\Evento;
 use App\Models\Venta;
+use App\Services\AuditoriaService;
 use App\Services\CompraService;
 use App\Services\MercadoPagoService;
+use App\Services\PosService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -23,8 +23,7 @@ class CompraController extends Controller
     public function __construct(
         private CompraService $compraService,
         private MercadoPagoService $mercadoPago,
-    ) {
-    }
+    ) {}
 
     /**
      * GET /api/ventas/{id}
@@ -36,7 +35,7 @@ class CompraController extends Controller
     {
         $venta = Venta::with(['accesos', 'evento.teatro'])->find($id);
 
-        if (!$venta) {
+        if (! $venta) {
             return response()->json(['message' => 'Orden no encontrada.'], 404);
         }
 
@@ -65,36 +64,36 @@ class CompraController extends Controller
         $evento = $venta->evento;
 
         return response()->json([
-            'id'               => $venta->id,
-            'folio'            => 'KT-' . str_pad((string) $venta->id, 6, '0', STR_PAD_LEFT),
-            'estatus_pago'     => $venta->estatus_pago,
-            'metodo_pago'      => $venta->metodo_pago,
-            'monto_neto'       => (float) $venta->monto_neto,
+            'id' => $venta->id,
+            'folio' => 'KT-'.str_pad((string) $venta->id, 6, '0', STR_PAD_LEFT),
+            'estatus_pago' => $venta->estatus_pago,
+            'metodo_pago' => $venta->metodo_pago,
+            'monto_neto' => (float) $venta->monto_neto,
             'total_comisiones' => (float) $venta->total_comisiones,
-            'monto_total'      => (float) $venta->monto_total,
-            'fecha_venta'      => $venta->fecha_venta,
+            'monto_total' => (float) $venta->monto_total,
+            'fecha_venta' => $venta->fecha_venta,
             // 🛡️ Autoritativo desde el backend (no un flag de build del frontend): le
             // dice a ConfirmacionCompra.vue si puede ofrecer el botón de simulación de
             // pago (POST /api/ventas/{id}/simular-pago), que el propio endpoint también
             // vuelve a verificar server-side antes de hacer nada.
-            'entorno_pruebas'  => !app()->environment('production'),
-            'evento'           => $evento ? [
-                'id'         => $evento->id,
-                'titulo'     => $evento->titulo,
+            'entorno_pruebas' => ! app()->environment('production'),
+            'evento' => $evento ? [
+                'id' => $evento->id,
+                'titulo' => $evento->titulo,
                 'imagen_url' => $evento->imagen_url,
                 'fecha_hora' => $evento->fecha_hora,
-                'teatro'     => [
-                    'nombre'    => $evento->teatro->nombre ?? '',
+                'teatro' => [
+                    'nombre' => $evento->teatro->nombre ?? '',
                     'ubicacion' => $evento->teatro->ubicacion ?? '',
                 ],
             ] : null,
             'boletos' => $venta->accesos->map(fn ($acceso) => [
-                'numero_control'  => $acceso->numero_control,
-                'token_qr'        => $acceso->token_qr,
+                'numero_control' => $acceso->numero_control,
+                'token_qr' => $acceso->token_qr,
                 'seccion_pasillo' => $acceso->seccion_pasillo,
-                'fila_palco'      => $acceso->fila_palco,
-                'numero_asiento'  => $acceso->numero_asiento,
-                'estatus'         => $acceso->estatus,
+                'fila_palco' => $acceso->fila_palco,
+                'numero_asiento' => $acceso->numero_asiento,
+                'estatus' => $acceso->estatus,
             ]),
         ], 200);
     }
@@ -117,7 +116,7 @@ class CompraController extends Controller
 
         $venta = Venta::find($id);
 
-        if (!$venta) {
+        if (! $venta) {
             return response()->json(['message' => 'Orden no encontrada.'], 404);
         }
 
@@ -144,7 +143,7 @@ class CompraController extends Controller
         }
 
         return response()->json([
-            'message'      => 'Pago simulado y confirmado (solo entorno de pruebas).',
+            'message' => 'Pago simulado y confirmado (solo entorno de pruebas).',
             'estatus_pago' => $venta->fresh()->estatus_pago,
         ], 200);
     }
@@ -163,9 +162,9 @@ class CompraController extends Controller
             $pago = $this->mercadoPago->obtenerPago($paymentId);
         } catch (\Throwable $e) {
             Log::warning('No se pudo reconciliar el pago pendiente al consultar la orden.', [
-                'venta_id'   => $venta->id,
+                'venta_id' => $venta->id,
                 'payment_id' => $paymentId,
-                'exception'  => $e,
+                'exception' => $e,
             ]);
 
             return;
@@ -211,28 +210,28 @@ class CompraController extends Controller
             $evento = $venta->evento;
 
             return [
-                'id'          => $venta->id,
-                'folio'       => 'KT-' . str_pad((string) $venta->id, 6, '0', STR_PAD_LEFT),
+                'id' => $venta->id,
+                'folio' => 'KT-'.str_pad((string) $venta->id, 6, '0', STR_PAD_LEFT),
                 'metodo_pago' => $venta->metodo_pago,
                 'monto_total' => (float) $venta->monto_total,
                 'fecha_venta' => $venta->fecha_venta,
-                'evento'      => $evento ? [
-                    'id'         => $evento->id,
-                    'titulo'     => $evento->titulo,
+                'evento' => $evento ? [
+                    'id' => $evento->id,
+                    'titulo' => $evento->titulo,
                     'imagen_url' => $evento->imagen_url,
                     'fecha_hora' => $evento->fecha_hora,
-                    'teatro'     => [
-                        'nombre'    => $evento->teatro->nombre ?? '',
+                    'teatro' => [
+                        'nombre' => $evento->teatro->nombre ?? '',
                         'ubicacion' => $evento->teatro->ubicacion ?? '',
                     ],
                 ] : null,
                 'boletos' => $venta->accesos->map(fn ($acceso) => [
-                    'numero_control'  => $acceso->numero_control,
-                    'token_qr'        => $acceso->token_qr,
+                    'numero_control' => $acceso->numero_control,
+                    'token_qr' => $acceso->token_qr,
                     'seccion_pasillo' => $acceso->seccion_pasillo,
-                    'fila_palco'      => $acceso->fila_palco,
-                    'numero_asiento'  => $acceso->numero_asiento,
-                    'estatus'         => $acceso->estatus,
+                    'fila_palco' => $acceso->fila_palco,
+                    'numero_asiento' => $acceso->numero_asiento,
+                    'estatus' => $acceso->estatus,
                 ]),
             ];
         }), 200);
@@ -245,9 +244,9 @@ class CompraController extends Controller
     public function reservarAsientos(Request $request)
     {
         $validated = $request->validate([
-            'evento_id'      => 'required|exists:eventos,id',
-            'asiento_ids'    => 'required|array|min:1|max:7', // máximo 7 boletos por orden en línea
-            'asiento_ids.*'  => 'exists:asientos,id',
+            'evento_id' => 'required|exists:eventos,id',
+            'asiento_ids' => 'required|array|min:1|max:7', // máximo 7 boletos por orden en línea
+            'asiento_ids.*' => 'exists:asientos,id',
         ]);
 
         try {
@@ -261,10 +260,10 @@ class CompraController extends Controller
         } catch (CompraException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
-            Log::error('Error inesperado al reservar asientos: ' . $e->getMessage(), ['exception' => $e]);
+            Log::error('Error inesperado al reservar asientos: '.$e->getMessage(), ['exception' => $e]);
 
             return response()->json([
-                'message' => 'Ocurrió un error inesperado al procesar tu solicitud. Intenta nuevamente.'
+                'message' => 'Ocurrió un error inesperado al procesar tu solicitud. Intenta nuevamente.',
             ], 500);
         }
     }
@@ -278,10 +277,10 @@ class CompraController extends Controller
     public function procesarCompra(Request $request)
     {
         $validated = $request->validate([
-            'evento_id'      => 'required|exists:eventos,id',
-            'asiento_ids'    => 'required|array|min:1|max:7',
-            'asiento_ids.*'  => 'exists:asientos,id',
-            'metodo_pago'    => 'nullable|in:tarjeta,oxxo',
+            'evento_id' => 'required|exists:eventos,id',
+            'asiento_ids' => 'required|array|min:1|max:7',
+            'asiento_ids.*' => 'exists:asientos,id',
+            'metodo_pago' => 'nullable|in:tarjeta,oxxo',
             'requiere_factura' => 'nullable|boolean',
         ]);
 
@@ -301,27 +300,27 @@ class CompraController extends Controller
         } catch (CompraException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
-            Log::error('Error inesperado al procesar la compra: ' . $e->getMessage(), ['exception' => $e]);
+            Log::error('Error inesperado al procesar la compra: '.$e->getMessage(), ['exception' => $e]);
 
             return response()->json([
-                'message' => 'Ocurrió un error inesperado al procesar tu compra. Intenta nuevamente.'
+                'message' => 'Ocurrió un error inesperado al procesar tu compra. Intenta nuevamente.',
             ], 500);
         }
 
         $respuestaBase = [
-            'venta_id'     => $venta->id,
+            'venta_id' => $venta->id,
             'estatus_pago' => $venta->estatus_pago,
-            'total'        => (float) $venta->monto_total,
+            'total' => (float) $venta->monto_total,
         ];
 
         try {
             // Una partida por zona (misma zona y precio congelado en cada línea por asiento).
             $tituloEvento = Evento::withTrashed()->whereKey($venta->evento_id)->value('titulo') ?? 'Boleto';
             $boletos = DetalleVenta::where('venta_id', $venta->id)->get()
-                ->groupBy(fn ($d) => $d->zona_nombre . '|' . (float) $d->precio_unitario)
+                ->groupBy(fn ($d) => $d->zona_nombre.'|'.(float) $d->precio_unitario)
                 ->map(fn ($grupo) => [
-                    'titulo'          => trim($tituloEvento . ' - ' . ($grupo->first()->zona_nombre ?: 'General')),
-                    'cantidad'        => (int) $grupo->sum('cantidad'),
+                    'titulo' => trim($tituloEvento.' - '.($grupo->first()->zona_nombre ?: 'General')),
+                    'cantidad' => (int) $grupo->sum('cantidad'),
                     'precio_unitario' => (float) $grupo->first()->precio_unitario,
                 ])->values()->all();
 
@@ -332,9 +331,9 @@ class CompraController extends Controller
             // Se registra el status code y el cuerpo real de la respuesta de Mercado
             // Pago (getMessage() por sí solo es un genérico "Api error. Check response
             // for details" que no sirve para diagnosticar nada sin esto).
-            Log::error('Error al crear preferencia de Mercado Pago: ' . $e->getMessage(), [
-                'venta_id'         => $venta->id,
-                'mp_status_code'   => $e->getStatusCode(),
+            Log::error('Error al crear preferencia de Mercado Pago: '.$e->getMessage(), [
+                'venta_id' => $venta->id,
+                'mp_status_code' => $e->getStatusCode(),
                 'mp_response_body' => $e->getApiResponse()->getContent(),
             ]);
 
@@ -342,7 +341,7 @@ class CompraController extends Controller
                 'message' => 'Tu orden fue creada, pero no se pudo iniciar el pago en línea. Intenta de nuevo en unos segundos.',
             ]), 502);
         } catch (\Throwable $e) {
-            Log::error('Error al crear preferencia de Mercado Pago: ' . $e->getMessage(), ['exception' => $e, 'venta_id' => $venta->id]);
+            Log::error('Error al crear preferencia de Mercado Pago: '.$e->getMessage(), ['exception' => $e, 'venta_id' => $venta->id]);
 
             return response()->json(array_merge($respuestaBase, [
                 'message' => 'Tu orden fue creada, pero no se pudo iniciar el pago en línea. Intenta de nuevo en unos segundos.',
@@ -350,9 +349,9 @@ class CompraController extends Controller
         }
 
         return response()->json(array_merge($respuestaBase, [
-            'message'       => 'Orden creada, redirigiendo a Mercado Pago.',
+            'message' => 'Orden creada, redirigiendo a Mercado Pago.',
             'preference_id' => $preferencia['id'],
-            'init_point'    => $preferencia['init_point'],
+            'init_point' => $preferencia['init_point'],
         ]), 201);
     }
 
@@ -385,7 +384,7 @@ class CompraController extends Controller
             );
         } catch (InvalidWebhookSignatureException $e) {
             Log::warning('Firma de webhook de Mercado Pago inválida — notificación descartada.', [
-                'reason'     => $e->getMessage(),
+                'reason' => $e->getMessage(),
                 'request_id' => $request->header('x-request-id'),
             ]);
 
@@ -393,7 +392,7 @@ class CompraController extends Controller
         } catch (\Throwable $e) {
             // Secreto no configurado u otro error de validación: no procesar, pero no
             // filtrar detalles internos en la respuesta.
-            Log::error('Error validando la firma del webhook de Mercado Pago: ' . $e->getMessage(), ['exception' => $e]);
+            Log::error('Error validando la firma del webhook de Mercado Pago: '.$e->getMessage(), ['exception' => $e]);
 
             return response()->json(['message' => 'No se pudo validar la notificación.'], 401);
         }
@@ -401,7 +400,7 @@ class CompraController extends Controller
         // Ignorar notificaciones que no sean de pagos (ej. merchant_order) o sin id de pago.
         $tipoNotificacion = $request->input('type') ?? $request->query('topic');
 
-        if (!$dataId || ($tipoNotificacion && $tipoNotificacion !== 'payment')) {
+        if (! $dataId || ($tipoNotificacion && $tipoNotificacion !== 'payment')) {
             return response()->json(['received' => true], 200);
         }
 
@@ -410,7 +409,7 @@ class CompraController extends Controller
         } catch (\Throwable $e) {
             Log::error('No se pudo consultar el pago en la API de Mercado Pago.', [
                 'payment_id' => $dataId,
-                'exception'  => $e,
+                'exception' => $e,
             ]);
 
             // 200 para que Mercado Pago no reintente indefinidamente por un fallo
@@ -451,16 +450,16 @@ class CompraController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'evento_id'      => 'required|exists:eventos,id',
-            'asiento_ids'    => 'required|array|min:1',
-            'asiento_ids.*'  => 'exists:asientos,id',
-            'metodo_pago'    => 'required|in:efectivo,tarjeta_fisica',
+            'evento_id' => 'required|exists:eventos,id',
+            'asiento_ids' => 'required|array|min:1',
+            'asiento_ids.*' => 'exists:asientos,id',
+            'metodo_pago' => 'required|in:efectivo,tarjeta_fisica',
             // 🛡️ El comprador de mostrador no tiene cuenta ni perfil en KikiiTick (la
             // Venta se crea con usuario_id = $vendedor->id, no el cliente) — el correo
             // de confirmación es su ÚNICA forma de recibir el folio/detalle de sus
             // boletos fuera del recibo físico impreso en el momento, así que ya no es
             // opcional.
-            'cliente_email'  => 'required|email',
+            'cliente_email' => 'required|email',
         ]);
 
         // 🛡️ Alcance (R-02): el cajero vende desde su taquilla activa y solo eventos de su organizador. Va ANTES del
@@ -478,12 +477,12 @@ class CompraController extends Controller
             $venta->load(['accesos', 'evento.teatro']);
 
             app(AuditoriaService::class)->registrar('AUDITORIA_VENTA_POS', 'Venta en taquilla realizada', [
-                'venta_id'           => $venta->id,
+                'venta_id' => $venta->id,
                 'vendedor_usuario_id' => $user->id,
-                'cliente_email'      => $validated['cliente_email'],
-                'metodo_pago'        => $venta->metodo_pago,
-                'monto_total'        => (float) $venta->monto_total,
-                'asiento_ids'        => $validated['asiento_ids'],
+                'cliente_email' => $validated['cliente_email'],
+                'metodo_pago' => $venta->metodo_pago,
+                'monto_total' => (float) $venta->monto_total,
+                'asiento_ids' => $validated['asiento_ids'],
             ], 'INFO');
 
             // 📧 Envío SÍNCRONO (no encolado): la venta de taquilla ya nace 'pagado'
@@ -495,36 +494,36 @@ class CompraController extends Controller
             try {
                 Mail::to($validated['cliente_email'])->send(new ConfirmacionCompraMail($venta));
             } catch (\Throwable $e) {
-                Log::error('Error al enviar el recibo de venta de taquilla: ' . $e->getMessage(), [
-                    'venta_id'  => $venta->id,
+                Log::error('Error al enviar el recibo de venta de taquilla: '.$e->getMessage(), [
+                    'venta_id' => $venta->id,
                     'exception' => $e,
                 ]);
             }
 
             return response()->json([
-                'message'      => 'Venta de taquilla registrada exitosamente.',
-                'venta_id'     => $venta->id,
-                'folio'        => 'KT-' . str_pad((string) $venta->id, 6, '0', STR_PAD_LEFT),
+                'message' => 'Venta de taquilla registrada exitosamente.',
+                'venta_id' => $venta->id,
+                'folio' => 'KT-'.str_pad((string) $venta->id, 6, '0', STR_PAD_LEFT),
                 'estatus_pago' => $venta->estatus_pago,
-                'metodo_pago'  => $venta->metodo_pago,
-                'total'        => (float) $venta->monto_total,
-                'monto_neto'       => (float) $venta->monto_neto,
+                'metodo_pago' => $venta->metodo_pago,
+                'total' => (float) $venta->monto_total,
+                'monto_neto' => (float) $venta->monto_neto,
                 'total_comisiones' => (float) $venta->total_comisiones,
-                'fecha_venta'  => $venta->fecha_venta,
-                'boletos'      => $venta->accesos->map(fn ($acceso) => [
-                    'numero_control'  => $acceso->numero_control,
+                'fecha_venta' => $venta->fecha_venta,
+                'boletos' => $venta->accesos->map(fn ($acceso) => [
+                    'numero_control' => $acceso->numero_control,
                     'seccion_pasillo' => $acceso->seccion_pasillo,
-                    'fila_palco'      => $acceso->fila_palco,
-                    'numero_asiento'  => $acceso->numero_asiento,
+                    'fila_palco' => $acceso->fila_palco,
+                    'numero_asiento' => $acceso->numero_asiento,
                 ]),
             ], 201);
         } catch (CompraException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
-            Log::error('Error inesperado en venta de taquilla: ' . $e->getMessage(), ['exception' => $e]);
+            Log::error('Error inesperado en venta de taquilla: '.$e->getMessage(), ['exception' => $e]);
 
             return response()->json([
-                'message' => 'Ocurrió un error inesperado al procesar la venta.'
+                'message' => 'Ocurrió un error inesperado al procesar la venta.',
             ], 500);
         }
     }

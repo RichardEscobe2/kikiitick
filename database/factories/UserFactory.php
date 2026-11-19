@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Suscripcion;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -21,11 +22,11 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'nombre'               => fake()->name(),
-            'correo'               => fake()->unique()->safeEmail(),
-            'contrasena'           => static::$password ??= Hash::make('password'),
-            'rol'                  => 'cliente',
-            'estatus_organizador'  => 'ninguno',
+            'nombre' => fake()->name(),
+            'correo' => fake()->unique()->safeEmail(),
+            'contrasena' => static::$password ??= Hash::make('password'),
+            'rol' => 'cliente',
+            'estatus_organizador' => 'ninguno',
             'correo_verificado_at' => now(),
         ];
     }
@@ -38,7 +39,7 @@ class UserFactory extends Factory
     public function organizador(): static
     {
         return $this->state(fn (array $attributes) => [
-            'rol'                 => 'organizador',
+            'rol' => 'organizador',
             'estatus_organizador' => 'aprobado',
         ]);
     }
@@ -46,8 +47,8 @@ class UserFactory extends Factory
     /** Organizador con suscripción anual vigente: lo necesario para crear eventos (la comisión sale de ella). */
     public function conSuscripcion(float $comision = 10.0, float $monto = 48000.0): static
     {
-        return $this->afterCreating(function (\App\Models\User $u) use ($comision, $monto) {
-            \App\Models\Suscripcion::create([
+        return $this->afterCreating(function (User $u) use ($comision, $monto) {
+            Suscripcion::create([
                 'usuario_id' => $u->id, 'monto_anual' => $monto, 'comision_por_boleto' => $comision,
                 'vigente_desde' => today(), 'vigente_hasta' => today()->addYear(), 'estatus' => 'activa',
             ]);

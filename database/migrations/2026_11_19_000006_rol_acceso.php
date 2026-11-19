@@ -28,7 +28,7 @@ return new class extends Migration
                 $table->enum('rol', $roles)->default('cliente')->change();
             });
         } else {
-            $lista = "'" . implode("','", $roles) . "'";
+            $lista = "'".implode("','", $roles)."'";
             DB::statement("ALTER TABLE usuarios MODIFY rol ENUM({$lista}) NOT NULL DEFAULT 'cliente'");
         }
     }

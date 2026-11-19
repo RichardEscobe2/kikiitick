@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Venta extends Model
 {
@@ -28,7 +29,7 @@ class Venta extends Model
 
     protected $casts = ['requiere_factura' => 'boolean'];
 
-    public function evento(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function evento(): BelongsTo
     {
         // withTrashed: un evento archivado (soft delete) sigue siendo el evento de sus ventas históricas.
         return $this->belongsTo(Evento::class, 'evento_id')->withTrashed();

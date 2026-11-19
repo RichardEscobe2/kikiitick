@@ -16,6 +16,7 @@ class Teatro extends Model
     use HasFactory, SoftDeletes;
 
     protected $table = 'teatros';
+
     public $timestamps = false;
 
     protected $fillable = [

@@ -19,6 +19,6 @@ abstract class TestCase extends BaseTestCase
     /** Archivo diario de auditoría que usan los tests (ver setUp). */
     protected function archivoAuditoriaDeHoy(): string
     {
-        return storage_path('logs/testing/auditoria-' . now()->format('Y-m-d') . '.log');
+        return storage_path('logs/testing/auditoria-'.now()->format('Y-m-d').'.log');
     }
 }

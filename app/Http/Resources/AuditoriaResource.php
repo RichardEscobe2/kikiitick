@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\AuditoriaEvento;
 use App\Services\AuditoriaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\AuditoriaEvento */
+/** @mixin AuditoriaEvento */
 final class AuditoriaResource extends JsonResource
 {
     public function toArray(Request $request): array

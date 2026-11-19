@@ -10,6 +10,7 @@ use App\Models\Teatro;
 use App\Models\User;
 use App\Models\Venta;
 use App\Models\ZonaEvento;
+use App\Services\LayoutRecintoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,7 +24,9 @@ class ConfiguracionComercialEventoTest extends TestCase
     use RefreshDatabase;
 
     private User $org;
+
     private Teatro $teatro;
+
     private Evento $evento;
 
     protected function setUp(): void
@@ -46,14 +49,14 @@ class ConfiguracionComercialEventoTest extends TestCase
     private function recintoDe(User $org, string $nombre, int $filas, int $porFila): Teatro
     {
         $teatro = Teatro::create(['usuario_id' => $org->id, 'nombre' => $nombre, 'ubicacion' => 'CDMX', 'capacidad_total' => 100]);
-        app(\App\Services\LayoutRecintoService::class)->crearInicial($teatro, ['tipo' => 'frontal', 'filas' => $filas, 'asientos_por_fila' => $porFila]);
+        app(LayoutRecintoService::class)->crearInicial($teatro, ['tipo' => 'frontal', 'filas' => $filas, 'asientos_por_fila' => $porFila]);
 
         return $teatro->fresh();
     }
 
     private function zona(string $nombre, float $precio, string $nivel = '2x', ?int $eventoId = null)
     {
-        return $this->actingAs($this->org)->postJson('/api/organizador/eventos/' . ($eventoId ?? $this->evento->id) . '/zonas', [
+        return $this->actingAs($this->org)->postJson('/api/organizador/eventos/'.($eventoId ?? $this->evento->id).'/zonas', [
             'nombre' => $nombre, 'nivel_proximidad' => $nivel, 'precio_base' => $precio,
         ]);
     }
@@ -168,7 +171,7 @@ class ConfiguracionComercialEventoTest extends TestCase
     public function test_la_api_rechaza_tarifas_menores_o_iguales_a_cero_al_crear_y_al_editar(): void
     {
         foreach ([0, -1, '0.00', -0.01] as $precio) {
-            $this->zona('Z' . md5((string) $precio), $precio)->assertStatus(422)->assertJsonValidationErrors('precio_base');
+            $this->zona('Z'.md5((string) $precio), $precio)->assertStatus(422)->assertJsonValidationErrors('precio_base');
         }
         $this->assertSame(0, ZonaEvento::where('evento_id', $this->evento->id)->count()); // no quedó nada a medias
 

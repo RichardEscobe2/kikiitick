@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\AuditoriaService;
 use App\Http\Requests\UpdatePerfilRequest;
+use App\Services\AuditoriaService;
 
 class UserController extends Controller
 {
@@ -26,7 +26,7 @@ class UserController extends Controller
 
         return response()->json([
             'message' => 'Perfil actualizado correctamente.',
-            'user'    => $usuario->fresh(),
+            'user' => $usuario->fresh(),
         ], 200);
     }
 }

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\SolicitudRecinto;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\SolicitudRecinto */
+/** @mixin SolicitudRecinto */
 final class SolicitudRecintoResource extends JsonResource
 {
     private bool $conPlano = false;

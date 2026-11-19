@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\DatosFiscales;
 use App\Models\User;
 use App\Models\Venta;
+use App\Services\MercadoPagoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\TestCase;
@@ -12,7 +13,7 @@ use Tests\TestCase;
 /** Datos fiscales del comprador (solicitud de factura) y la bandera `requiere_factura` en la compra en línea. */
 class DatosFiscalesCompradorTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     private array $payload = [
         'rfc' => 'xaxx010101000', 'razon_social' => 'Rodrigo Sánchez Gómez', 'regimen_fiscal' => '605',
@@ -74,7 +75,7 @@ class DatosFiscalesCompradorTest extends TestCase
     private function comprar(User $u, array $extra = [])
     {
         // Mercado Pago no se llama de verdad: solo importa lo que se guarda en la venta.
-        $this->mock(\App\Services\MercadoPagoService::class, fn ($m) => $m->shouldReceive('crearPreferencia')->andReturn(['id' => 'pref-1', 'init_point' => 'https://mp.test/pagar']));
+        $this->mock(MercadoPagoService::class, fn ($m) => $m->shouldReceive('crearPreferencia')->andReturn(['id' => 'pref-1', 'init_point' => 'https://mp.test/pagar']));
         $r = $this->crearEventoVendible(1, 3);
         $this->actingAs($u)->postJson('/api/boletos/reservar', ['evento_id' => $r['evento']->id, 'asiento_ids' => [$r['asientoIds'][0]]])->assertOk();
 

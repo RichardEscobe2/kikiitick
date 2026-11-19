@@ -35,9 +35,9 @@ class MercadoPagoService
     public function crearPreferencia(Venta $venta, array $boletos): array
     {
         $items = array_map(fn (array $boleto) => [
-            'title'       => $boleto['titulo'],
-            'quantity'    => (int) $boleto['cantidad'],
-            'unit_price'  => (float) $boleto['precio_unitario'],
+            'title' => $boleto['titulo'],
+            'quantity' => (int) $boleto['cantidad'],
+            'unit_price' => (float) $boleto['precio_unitario'],
             'currency_id' => 'MXN',
         ], $boletos);
 
@@ -45,9 +45,9 @@ class MercadoPagoService
         // checkout de Mercado Pago coincida con el que ve el usuario en KikiiTick.
         if ((float) $venta->total_comisiones > 0) {
             $items[] = [
-                'title'       => 'Cargo por servicio KikiiTick',
-                'quantity'    => 1,
-                'unit_price'  => (float) $venta->total_comisiones,
+                'title' => 'Cargo por servicio KikiiTick',
+                'quantity' => 1,
+                'unit_price' => (float) $venta->total_comisiones,
                 'currency_id' => 'MXN',
             ];
         }
@@ -60,8 +60,8 @@ class MercadoPagoService
         // el enlace del correo. El valor real de .env ya se corrigió, esta
         // normalización queda como defensa ante una futura mala configuración.
         $frontendUrl = trim((string) config('app.frontend_url'));
-        if ($frontendUrl !== '' && !preg_match('#^https?://#i', $frontendUrl)) {
-            $frontendUrl = 'https://' . $frontendUrl;
+        if ($frontendUrl !== '' && ! preg_match('#^https?://#i', $frontendUrl)) {
+            $frontendUrl = 'https://'.$frontendUrl;
         }
         $frontendUrl = rtrim($frontendUrl, '/');
 
@@ -72,9 +72,9 @@ class MercadoPagoService
         $urlConfirmacion = "{$frontendUrl}/confirmacion/{$venta->id}";
 
         $request = [
-            'items'              => $items,
+            'items' => $items,
             'external_reference' => (string) $venta->id,
-            'back_urls'          => [
+            'back_urls' => [
                 'success' => $urlConfirmacion,
                 'pending' => $urlConfirmacion,
                 'failure' => $urlConfirmacion,
@@ -92,7 +92,7 @@ class MercadoPagoService
         // redirigido solo automáticamente al pagar (debe hacer clic para volver); no
         // afecta la confirmación real del pago, que siempre se verifica vía webhook +
         // GET /api/ventas/{id}, nunca por a qué back_url redirigió Mercado Pago.
-        $esUrlPublica = !str_contains($frontendUrl, 'localhost') && !str_contains($frontendUrl, '127.0.0.1');
+        $esUrlPublica = ! str_contains($frontendUrl, 'localhost') && ! str_contains($frontendUrl, '127.0.0.1');
         if ($esUrlPublica) {
             $request['auto_return'] = 'approved';
         }
@@ -106,7 +106,7 @@ class MercadoPagoService
         // en producción, con una APP_URL pública, sí se envía y el webhook confirma el
         // pago automáticamente (RN-11).
         $backendUrl = url('/api/pagos/webhook');
-        $backendEsPublica = !str_contains($backendUrl, 'localhost') && !str_contains($backendUrl, '127.0.0.1');
+        $backendEsPublica = ! str_contains($backendUrl, 'localhost') && ! str_contains($backendUrl, '127.0.0.1');
         if ($backendEsPublica) {
             $request['notification_url'] = $backendUrl;
         }
@@ -120,17 +120,17 @@ class MercadoPagoService
         if (in_array($venta->metodo_pago, ['oxxo', 'efectivo'], true)) {
             $request['payment_methods'] = [
                 'default_payment_method_id' => 'oxxo',
-                'excluded_payment_types'    => [
+                'excluded_payment_types' => [
                     ['id' => 'credit_card'],
                     ['id' => 'debit_card'],
                 ],
             ];
         }
 
-        $preference = (new PreferenceClient())->create($request);
+        $preference = (new PreferenceClient)->create($request);
 
         return [
-            'id'         => (string) $preference->id,
+            'id' => (string) $preference->id,
             'init_point' => (string) $preference->init_point,
         ];
     }
@@ -145,7 +145,7 @@ class MercadoPagoService
      */
     public function obtenerPago(int $paymentId): Payment
     {
-        return (new PaymentClient())->get($paymentId);
+        return (new PaymentClient)->get($paymentId);
     }
 
     /**
@@ -160,10 +160,10 @@ class MercadoPagoService
      */
     public function buscarPagoAprobado(Venta $venta): ?Payment
     {
-        $resultado = (new PaymentClient())->search(new MPSearchRequest(10, 0, [
+        $resultado = (new PaymentClient)->search(new MPSearchRequest(10, 0, [
             'external_reference' => (string) $venta->id,
-            'sort'               => 'date_created',
-            'criteria'           => 'desc',
+            'sort' => 'date_created',
+            'criteria' => 'desc',
         ]));
 
         foreach ($resultado->results as $pago) {

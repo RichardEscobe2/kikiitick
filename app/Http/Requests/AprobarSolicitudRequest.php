@@ -14,10 +14,10 @@ class AprobarSolicitudRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'recintos_aprobados'   => ['required', 'array', 'min:1'],
+            'recintos_aprobados' => ['required', 'array', 'min:1'],
             'recintos_aprobados.*' => ['integer'],
-            'motivos'              => ['nullable', 'array'],
-            'motivos.*'            => ['nullable', 'string', 'max:1000'],
+            'motivos' => ['nullable', 'array'],
+            'motivos.*' => ['nullable', 'string', 'max:1000'],
         ];
     }
 }

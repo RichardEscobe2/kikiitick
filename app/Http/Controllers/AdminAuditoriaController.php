@@ -47,6 +47,6 @@ class AdminAuditoriaController extends Controller
     {
         $v = (string) ($v ?? '');
 
-        return $v !== '' && str_contains('=+-@', $v[0]) ? "'" . $v : $v;
+        return $v !== '' && str_contains('=+-@', $v[0]) ? "'".$v : $v;
     }
 }

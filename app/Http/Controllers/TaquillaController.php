@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\AuditoriaService;
 use App\Models\Taquilla;
 use App\Models\Teatro;
 use App\Models\User;
+use App\Services\AuditoriaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -17,11 +17,13 @@ class TaquillaController extends Controller
     // obligatorio: sin él, PCRE trata el patrón como bytes crudos y los caracteres
     // acentuados (codificados como multibyte en UTF-8) no coinciden de forma fiable.
     private const REGEX_NOMBRE_PERSONA = '/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/u';
+
     private const MSG_NOMBRE_PERSONA = 'El nombre del vendedor solo puede contener letras y espacios.';
 
     // 🛡️ Letras, números y espacios — permite "Caja 1"/"Taquilla Norte 2" pero
     // bloquea <, >, ', ", /, ;, $ y cualquier otro vector de inyección de código.
     private const REGEX_NOMBRE_CAJA = '/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s]+$/u';
+
     private const MSG_NOMBRE_CAJA = 'El nombre de la caja solo puede contener letras, números y espacios.';
 
     /**
@@ -68,7 +70,7 @@ class TaquillaController extends Controller
 
         $validated = $request->validate([
             'teatro_id' => 'required|exists:teatros,id',
-            'nombre'    => ['required', 'string', 'max:255', 'regex:' . self::REGEX_NOMBRE_CAJA],
+            'nombre' => ['required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_CAJA],
         ], [
             'nombre.regex' => self::MSG_NOMBRE_CAJA,
         ]);
@@ -82,8 +84,8 @@ class TaquillaController extends Controller
 
         $taquilla = Taquilla::create([
             'teatro_id' => $teatro->id,
-            'nombre'    => $validated['nombre'],
-            'activa'    => true,
+            'nombre' => $validated['nombre'],
+            'activa' => true,
         ]);
 
         app(AuditoriaService::class)->registrar('AUDITORIA_TAQUILLA', 'Taquilla creada', [
@@ -102,7 +104,7 @@ class TaquillaController extends Controller
         $user = $request->user();
         $taquilla = Taquilla::with('teatro')->find($id);
 
-        if (!$taquilla) {
+        if (! $taquilla) {
             return response()->json(['message' => 'Taquilla no encontrada.'], 404);
         }
 
@@ -111,7 +113,7 @@ class TaquillaController extends Controller
         $this->normalizarCampoTexto($request, 'nombre');
 
         $validated = $request->validate([
-            'nombre' => ['sometimes', 'required', 'string', 'max:255', 'regex:' . self::REGEX_NOMBRE_CAJA],
+            'nombre' => ['sometimes', 'required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_CAJA],
             'activa' => 'sometimes|boolean',
         ], [
             'nombre.regex' => self::MSG_NOMBRE_CAJA,
@@ -158,21 +160,21 @@ class TaquillaController extends Controller
         $this->normalizarCampoTexto($request, 'nombre');
 
         $validated = $request->validate([
-            'nombre'      => ['required', 'string', 'max:255', 'regex:' . self::REGEX_NOMBRE_PERSONA],
-            'correo'      => 'required|email|unique:usuarios,correo',
+            'nombre' => ['required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_PERSONA],
+            'correo' => 'required|email|unique:usuarios,correo',
             'taquilla_id' => 'nullable|exists:taquillas,id',
         ], [
             'nombre.regex' => self::MSG_NOMBRE_PERSONA,
         ]);
 
-        if (!empty($validated['taquilla_id'])) {
+        if (! empty($validated['taquilla_id'])) {
             $taquilla = Taquilla::with('teatro')->find($validated['taquilla_id']);
 
             // 🛡️ BOLA: mismo chequeo que en store() — no se puede asignar un cajero a
             // una taquilla que vive en el recinto de otro organizador.
             if ($user->cannot('update', $taquilla)) {
                 return response()->json([
-                    'message' => 'No puedes asignar una taquilla que no pertenece a uno de tus recintos.'
+                    'message' => 'No puedes asignar una taquilla que no pertenece a uno de tus recintos.',
                 ], 403);
             }
         }
@@ -184,19 +186,19 @@ class TaquillaController extends Controller
         $passwordInicial = Str::password(12, symbols: false);
 
         $cajero = User::create([
-            'nombre'                => $validated['nombre'],
-            'correo'                => $validated['correo'],
-            'contrasena'            => Hash::make($passwordInicial),
-            'rol'                   => 'vendedor',
-            'organizador_padre_id'  => $user->id,
-            'taquilla_id'           => $validated['taquilla_id'] ?? null,
+            'nombre' => $validated['nombre'],
+            'correo' => $validated['correo'],
+            'contrasena' => Hash::make($passwordInicial),
+            'rol' => 'vendedor',
+            'organizador_padre_id' => $user->id,
+            'taquilla_id' => $validated['taquilla_id'] ?? null,
             // 🛡️ Los cajeros son aprovisionados directamente por el organizador, con
             // credenciales ya conocidas y entregadas en persona/por este mismo modal —
             // no pasan por el flujo de registro público con OTP, así que no hay correo
             // de verificación que esperar. Sin esto, AuthController::login() los bloquea
             // para siempre con 403 "cuenta no verificada" (correo_verificado_at nunca se
             // habría llenado por ningún otro camino).
-            'correo_verificado_at'  => now(),
+            'correo_verificado_at' => now(),
         ]);
 
         app(AuditoriaService::class)->registrar('AUDITORIA_TAQUILLA', 'Cajero creado', [
@@ -204,10 +206,10 @@ class TaquillaController extends Controller
         ], 'INFO', $request->user(), 'usuario', $cajero->id);
 
         return response()->json([
-            'id'               => $cajero->id,
-            'nombre'           => $cajero->nombre,
-            'correo'           => $cajero->correo,
-            'taquilla_id'      => $cajero->taquilla_id,
+            'id' => $cajero->id,
+            'nombre' => $cajero->nombre,
+            'correo' => $cajero->correo,
+            'taquilla_id' => $cajero->taquilla_id,
             'password_inicial' => $passwordInicial,
         ], 201);
     }
@@ -225,7 +227,7 @@ class TaquillaController extends Controller
         // debe poder alcanzar un usuario que no sea cajero, sin importar el id.
         $cajero = User::where('rol', 'vendedor')->find($id);
 
-        if (!$cajero) {
+        if (! $cajero) {
             return response()->json(['message' => 'Cajero no encontrado.'], 404);
         }
 
@@ -235,21 +237,21 @@ class TaquillaController extends Controller
         $this->normalizarCampoTexto($request, 'nombre');
 
         $validated = $request->validate([
-            'nombre'      => ['sometimes', 'required', 'string', 'max:255', 'regex:' . self::REGEX_NOMBRE_PERSONA],
-            'correo'      => 'sometimes|required|email|unique:usuarios,correo,' . $cajero->id,
+            'nombre' => ['sometimes', 'required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_PERSONA],
+            'correo' => 'sometimes|required|email|unique:usuarios,correo,'.$cajero->id,
             'taquilla_id' => 'nullable|exists:taquillas,id',
         ], [
             'nombre.regex' => self::MSG_NOMBRE_PERSONA,
         ]);
 
-        if (!empty($validated['taquilla_id'])) {
+        if (! empty($validated['taquilla_id'])) {
             $taquilla = Taquilla::with('teatro')->find($validated['taquilla_id']);
 
             // 🛡️ BOLA: mismo chequeo que en storeCajero() — no reasignar a una taquilla
             // que vive en el recinto de otro organizador.
             if ($user->cannot('update', $taquilla)) {
                 return response()->json([
-                    'message' => 'No puedes asignar una taquilla que no pertenece a uno de tus recintos.'
+                    'message' => 'No puedes asignar una taquilla que no pertenece a uno de tus recintos.',
                 ], 403);
             }
         }
@@ -272,7 +274,7 @@ class TaquillaController extends Controller
 
         $cajero = User::where('rol', 'vendedor')->find($id);
 
-        if (!$cajero) {
+        if (! $cajero) {
             return response()->json(['message' => 'Cajero no encontrado.'], 404);
         }
 
@@ -298,7 +300,7 @@ class TaquillaController extends Controller
 
         $cajero = User::where('rol', 'vendedor')->find($id);
 
-        if (!$cajero) {
+        if (! $cajero) {
             return response()->json(['message' => 'Cajero no encontrado.'], 404);
         }
 
@@ -311,8 +313,8 @@ class TaquillaController extends Controller
         app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_PASSWORD', 'Contraseña de cajero restablecida', [], 'WARN', $request->user(), 'usuario', $cajero->id);
 
         return response()->json([
-            'id'               => $cajero->id,
-            'correo'           => $cajero->correo,
+            'id' => $cajero->id,
+            'correo' => $cajero->correo,
             'password_inicial' => $passwordNueva,
         ], 200);
     }

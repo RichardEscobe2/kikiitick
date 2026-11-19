@@ -12,7 +12,7 @@ use Tests\TestCase;
 /** Cotización por recinto (R-03), vigencia, aviso y confirmación de pago, cierre por quién y SolicitudResource. */
 class SolicitudFlujoB2BTest extends TestCase
 {
-    use RefreshDatabase, CreaSolicitudesSaaS;
+    use CreaSolicitudesSaaS, RefreshDatabase;
 
     private User $admin;
 

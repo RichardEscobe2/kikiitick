@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 class KpiOrganizadorService
 {
     /**
-     * @param array{desde?:?string,hasta?:?string,evento_id?:?int|string,teatro_id?:?int|string} $f
+     * @param  array{desde?:?string,hasta?:?string,evento_id?:?int|string,teatro_id?:?int|string}  $f
      * @return array<string,mixed>|null null si el recinto o evento pedido no está en el alcance del usuario
      */
     public function calcular(User $user, array $f = []): ?array
@@ -63,15 +63,15 @@ class KpiOrganizadorService
             ->whereIn('venta_id', (clone $ventasQuery)->select('ventas.id'))->sum('cantidad');
 
         return [
-            'filtros'      => [
+            'filtros' => [
                 'desde' => $desde?->toDateString(), 'hasta' => $hasta?->toDateString(),
                 'evento_id' => ! empty($f['evento_id']) ? (int) $f['evento_id'] : null,
                 'teatro_id' => ! empty($f['teatro_id']) ? (int) $f['teatro_id'] : null,
             ],
-            'financieros'  => $this->financieros($ventas, $boletosDe),
-            'perdidas'     => $this->perdidas($ventas, $boletosDe, $eventosPeriodo, $idsPeriodo),
-            'ocupacion'    => $this->ocupacion($teatros, $eventosPeriodo, $idsPeriodo),
-            'personal'     => $this->personal($teatros, $teatroIds, $eventoIds, $ventas, $desde, $hasta),
+            'financieros' => $this->financieros($ventas, $boletosDe),
+            'perdidas' => $this->perdidas($ventas, $boletosDe, $eventosPeriodo, $idsPeriodo),
+            'ocupacion' => $this->ocupacion($teatros, $eventosPeriodo, $idsPeriodo),
+            'personal' => $this->personal($teatros, $teatroIds, $eventoIds, $ventas, $desde, $hasta),
         ];
     }
 
@@ -90,19 +90,19 @@ class KpiOrganizadorService
             return [
                 'ordenes' => (int) (clone $q)->count(),
                 'boletos' => $boletosDe($q),
-                'total'   => round((float) (clone $q)->sum('ventas.monto_total'), 2),
+                'total' => round((float) (clone $q)->sum('ventas.monto_total'), 2),
             ];
         };
 
         return [
-            'ordenes'               => (int) $t->ordenes,
-            'boletos'               => $boletos,
-            'ingresos_brutos'       => round((float) $t->brutos, 2),
+            'ordenes' => (int) $t->ordenes,
+            'boletos' => $boletos,
+            'ingresos_brutos' => round((float) $t->brutos, 2),
             'comisiones_plataforma' => round((float) $t->comisiones, 2),
-            'ingreso_neto'          => round((float) $t->neto, 2),
-            'ticket_promedio'       => $t->ordenes > 0 ? round((float) $t->brutos / $t->ordenes, 2) : 0.0,
-            'boleto_promedio'       => $boletos > 0 ? round((float) $t->neto / $boletos, 2) : 0.0,
-            'canales'               => ['online' => $canal(false), 'taquilla' => $canal(true)],
+            'ingreso_neto' => round((float) $t->neto, 2),
+            'ticket_promedio' => $t->ordenes > 0 ? round((float) $t->brutos / $t->ordenes, 2) : 0.0,
+            'boleto_promedio' => $boletos > 0 ? round((float) $t->neto / $boletos, 2) : 0.0,
+            'canales' => ['online' => $canal(false), 'taquilla' => $canal(true)],
         ];
     }
 
@@ -116,7 +116,7 @@ class KpiOrganizadorService
             return [
                 'ordenes' => (int) (clone $q)->count(),
                 'boletos' => $boletosDe($q),
-                'monto'   => round((float) (clone $q)->sum('ventas.monto_total'), 2),
+                'monto' => round((float) (clone $q)->sum('ventas.monto_total'), 2),
             ];
         };
         $canceladas = $porEstatus('cancelado');
@@ -139,10 +139,10 @@ class KpiOrganizadorService
         $oportunidad = round((float) $libres->monto, 2);
 
         return [
-            'ventas_canceladas'  => $canceladas,
-            'ventas_fallidas'    => $fallidas,
+            'ventas_canceladas' => $canceladas,
+            'ventas_fallidas' => $fallidas,
             'reservas_expiradas' => ['liberadas' => $acumuladas, 'vencidas_sin_liberar' => $vencidas, 'total' => $acumuladas + $vencidas],
-            'aforo_no_vendido'   => ['eventos_finalizados' => count($finalizados), 'boletos' => (int) $libres->boletos, 'monto_potencial' => $oportunidad],
+            'aforo_no_vendido' => ['eventos_finalizados' => count($finalizados), 'boletos' => (int) $libres->boletos, 'monto_potencial' => $oportunidad],
             // Dinero que no se concretó: órdenes caídas + lo que dejó de venderse en eventos terminados.
             'costo_oportunidad_total' => round($canceladas['monto'] + $fallidas['monto'] + $oportunidad, 2),
         ];

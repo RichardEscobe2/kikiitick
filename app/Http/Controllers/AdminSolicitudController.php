@@ -17,9 +17,7 @@ use Illuminate\Http\Request;
  */
 class AdminSolicitudController extends Controller
 {
-    public function __construct(private readonly SolicitudOrganizadorService $solicitudes)
-    {
-    }
+    public function __construct(private readonly SolicitudOrganizadorService $solicitudes) {}
 
     public function index(Request $request): JsonResponse
     {

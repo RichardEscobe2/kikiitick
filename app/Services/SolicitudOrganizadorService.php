@@ -38,14 +38,14 @@ class SolicitudOrganizadorService
         private readonly LayoutGeneratorService $generador,
         private readonly SuscripcionService $suscripciones,
         private readonly AuditoriaService $auditoria,
-    ) {
-    }
+    ) {}
 
     // ── Alta de la solicitud ─────────────────────────────────────────────────────
 
     /**
-     * @param array<string,mixed> $data datos validados por SolicitudOrganizadorRequest
-     * @param array<string,UploadedFile> $archivos constancia_fiscal / identificacion_oficial
+     * @param  array<string,mixed>  $data  datos validados por SolicitudOrganizadorRequest
+     * @param  array<string,UploadedFile>  $archivos  constancia_fiscal / identificacion_oficial
+     *
      * @throws SolicitudOrganizadorException
      */
     public function crear(User $usuario, array $data, array $archivos = []): SolicitudOrganizador
@@ -159,7 +159,7 @@ class SolicitudOrganizadorService
     /**
      * Cotiza la solicitud: renta anual por recinto (el total se deriva), comisión por boleto y vigencia de la propuesta.
      *
-     * @param array{rentas_por_recinto:array<int|string,numeric>, comision_por_boleto_cotizada:numeric, vigencia_dias?:?int, notas_cotizacion?:?string, datos_bancarios_pago?:?string, contrato_url?:?string} $d
+     * @param  array{rentas_por_recinto:array<int|string,numeric>, comision_por_boleto_cotizada:numeric, vigencia_dias?:?int, notas_cotizacion?:?string, datos_bancarios_pago?:?string, contrato_url?:?string}  $d
      */
     public function cotizar(SolicitudOrganizador $solicitud, array $d): SolicitudOrganizador
     {
@@ -290,8 +290,8 @@ class SolicitudOrganizadorService
      * Confirma contrato y pago, aprueba solo los recintos indicados (el resto queda rechazado) y los
      * materializa. Promueve a `organizador` a un cliente.
      *
-     * @param array<int,int|string> $recintosAprobados ids de solicitud_recintos
-     * @param array<int|string,string> $motivos motivo de rechazo por id de recinto no aprobado
+     * @param  array<int,int|string>  $recintosAprobados  ids de solicitud_recintos
+     * @param  array<int|string,string>  $motivos  motivo de rechazo por id de recinto no aprobado
      */
     public function aprobar(SolicitudOrganizador $solicitud, array $recintosAprobados, array $motivos = []): SolicitudOrganizador
     {
@@ -307,7 +307,7 @@ class SolicitudOrganizadorService
             $recintos = $s->recintos()->get();
             $desconocidos = array_diff($aprobados, $recintos->pluck('id')->all());
             if ($desconocidos) {
-                throw new SolicitudOrganizadorException('Hay recintos que no pertenecen a esta solicitud.', 422, ['recintos_aprobados' => ['Recintos inválidos: ' . implode(', ', $desconocidos)]]);
+                throw new SolicitudOrganizadorException('Hay recintos que no pertenecen a esta solicitud.', 422, ['recintos_aprobados' => ['Recintos inválidos: '.implode(', ', $desconocidos)]]);
             }
             if (! $aprobados) {
                 throw new SolicitudOrganizadorException('Aprueba al menos un recinto o rechaza la solicitud.', 422, ['recintos_aprobados' => ['Debes aprobar al menos un recinto.']]);
@@ -338,7 +338,7 @@ class SolicitudOrganizadorService
             try {
                 Mail::to($dueno->correo)->send(new OrganizadorAprobadoMail($dueno));
             } catch (\Throwable $e) {
-                Log::error('Error al enviar el correo de aprobación de organizador: ' . $e->getMessage(), ['usuario_id' => $dueno->id]);
+                Log::error('Error al enviar el correo de aprobación de organizador: '.$e->getMessage(), ['usuario_id' => $dueno->id]);
             }
         }
 

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\SolicitudDocumento;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\SolicitudDocumento */
+/** @mixin SolicitudDocumento */
 final class DocumentoResource extends JsonResource
 {
     /** Nunca expone la ruta interna del archivo: se descarga con un enlace firmado. */

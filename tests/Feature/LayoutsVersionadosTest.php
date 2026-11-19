@@ -8,6 +8,7 @@ use App\Models\LayoutRecinto;
 use App\Models\Teatro;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -60,7 +61,7 @@ class LayoutsVersionadosTest extends TestCase
         $this->assertSame(32, (int) $porTipo['asiento']);     // 4 x 8
         $this->assertSame(4, (int) $porTipo['pasillo']);      // 1 columna x 4 filas
         $this->assertGreaterThan(0, (int) $porTipo['escenario']);
-        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('asientos', 'zona_teatro_id')); // el recinto no conoce zonas
+        $this->assertFalse(Schema::hasColumn('asientos', 'zona_teatro_id')); // el recinto no conoce zonas
     }
 
     public function test_crear_recinto_arena_360_materializa_bloque_central_de_escenario(): void
@@ -235,11 +236,19 @@ class LayoutsVersionadosTest extends TestCase
         $url = "/api/organizador/layouts/{$teatro->layout_activo_id}";
 
         $sinEscenario = $this->payloadMinimo();
-        foreach ($sinEscenario['celdas'] as &$c) { if ($c['tipo'] === 'escenario') { $c['tipo'] = 'vacio'; } }
+        foreach ($sinEscenario['celdas'] as &$c) {
+            if ($c['tipo'] === 'escenario') {
+                $c['tipo'] = 'vacio';
+            }
+        }
         $this->actingAs($org)->putJson($url, $sinEscenario)->assertStatus(422)->assertJsonValidationErrors('celdas');
 
         $sinAsientos = $this->payloadMinimo();
-        foreach ($sinAsientos['celdas'] as &$c) { if ($c['tipo'] === 'asiento') { $c['tipo'] = 'vacio'; } }
+        foreach ($sinAsientos['celdas'] as &$c) {
+            if ($c['tipo'] === 'asiento') {
+                $c['tipo'] = 'vacio';
+            }
+        }
         $this->actingAs($org)->putJson($url, $sinAsientos)->assertStatus(422)->assertJsonValidationErrors('celdas');
 
         $this->actingAs($org)->putJson($url, $this->payloadMinimo(4, 6))->assertStatus(422)->assertJsonValidationErrors('celdas'); // 18 > aforo 10
@@ -256,7 +265,10 @@ class LayoutsVersionadosTest extends TestCase
         $org = User::factory()->organizador()->create();
         [, $teatro] = $this->crearRecinto($org);
         $p = $this->payloadMinimo();
-        foreach ($p['celdas'] as &$c) { $c['zona_teatro_id'] = 99; $c['precio'] = 500; } // se ignora: el recinto no tiene zonas ni precios
+        foreach ($p['celdas'] as &$c) {
+            $c['zona_teatro_id'] = 99;
+            $c['precio'] = 500;
+        } // se ignora: el recinto no tiene zonas ni precios
 
         $this->actingAs($org)->putJson("/api/organizador/layouts/{$teatro->layout_activo_id}", $p)->assertOk();
         // El plano que devuelve la API es solo estructura: ningún campo de zona ni de precio.

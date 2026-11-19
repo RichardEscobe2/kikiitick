@@ -6,7 +6,6 @@ use App\Models\Evento;
 use App\Models\LayoutRecinto;
 use App\Models\Teatro;
 use App\Models\User;
-use App\Services\EventoComercialService;
 use App\Services\LayoutRecintoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreaEventosModeloNuevo;
@@ -15,7 +14,7 @@ use Tests\TestCase;
 /** Wizard de evento: catálogos, límite de boletos por orden (R-06), apertura de puertas, checklist y clonar plano. */
 class EventoConfiguracionTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     private function org(): User
     {

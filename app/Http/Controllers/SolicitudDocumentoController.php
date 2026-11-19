@@ -19,9 +19,7 @@ class SolicitudDocumentoController extends Controller
 {
     private const MINUTOS_ENLACE = 10;
 
-    public function __construct(private readonly SolicitudDocumentoService $documentos)
-    {
-    }
+    public function __construct(private readonly SolicitudDocumentoService $documentos) {}
 
     public function index(Request $request, $solicitudId): JsonResponse
     {

@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Acceso;
-use App\Models\Asiento;
 use App\Models\AsientoEvento;
+use App\Models\DetalleVenta;
 use App\Models\Evento;
 use App\Models\User;
 use App\Models\ZonaEvento;
@@ -21,13 +21,17 @@ use Tests\TestCase;
  */
 class AccesoYDashboardTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     private User $org;
+
     private Evento $evento;
+
     private ZonaEvento $zona;
+
     /** @var array<int,int> */
     private array $libres;
+
     private CompraService $compra;
 
     protected function setUp(): void
@@ -254,7 +258,7 @@ class AccesoYDashboardTest extends TestCase
         $this->assertSame($antes['canales'], $despues['canales']);
         $this->assertEquals(200, $despues['por_zona'][0]['recaudado']);   // 2 boletos × $100 vendidos, no × $5000
         $this->assertSame('VIP Renombrada', $despues['por_zona'][0]['zona']);
-        $this->assertSame('General', \App\Models\DetalleVenta::first()->zona_nombre); // el boleto conserva su zona original
+        $this->assertSame('General', DetalleVenta::first()->zona_nombre); // el boleto conserva su zona original
     }
 
     public function test_dashboard_solo_para_el_dueno_o_admin_y_exporta_csv(): void
@@ -265,7 +269,7 @@ class AccesoYDashboardTest extends TestCase
         $this->actingAs(User::factory()->organizador()->create())->getJson($url)->assertNotFound();
         $this->actingAs(User::factory()->admin()->create())->getJson($url)->assertOk();
 
-        $csv = $this->actingAs($this->org)->get($url . '/export');
+        $csv = $this->actingAs($this->org)->get($url.'/export');
         $csv->assertOk();
         $this->assertStringContainsString('text/csv', $csv->headers->get('content-type'));
         $this->assertStringContainsString('Evento Compra', $csv->streamedContent());

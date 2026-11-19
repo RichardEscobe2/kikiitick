@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Acceso;
 use App\Models\User;
+use App\Services\CompraService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\TestCase;
@@ -11,16 +12,17 @@ use Tests\TestCase;
 /** R-02: la puerta la atiende el rol `acceso` (además del organizador dueño y el admin); el cajero vende pero ya no valida. */
 class AccesoRolAccesoTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     private array $r;
+
     private Acceso $boleto;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->r = $this->crearEventoVendible(1, 3);
-        $venta = app(\App\Services\CompraService::class)->comprarEnTaquilla($this->r['organizador'], $this->r['evento']->id, [$this->r['asientoIds'][0]], 'efectivo');
+        $venta = app(CompraService::class)->comprarEnTaquilla($this->r['organizador'], $this->r['evento']->id, [$this->r['asientoIds'][0]], 'efectivo');
         $this->boleto = Acceso::where('venta_id', $venta->id)->firstOrFail();
     }
 

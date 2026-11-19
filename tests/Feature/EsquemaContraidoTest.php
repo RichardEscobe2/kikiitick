@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Asiento;
 use App\Models\AsientoEvento;
+use App\Models\BoletoEvento;
 use App\Models\DetalleVenta;
 use App\Models\Evento;
 use App\Models\LayoutRecinto;
@@ -11,7 +12,10 @@ use App\Models\Teatro;
 use App\Models\User;
 use App\Models\Venta;
 use App\Models\ZonaEvento;
+use App\Models\ZonaTeatro;
 use App\Services\CompraService;
+use App\Services\LayoutRecintoService;
+use App\Services\SeatGeneratorService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -25,7 +29,7 @@ use Tests\TestCase;
  */
 class EsquemaContraidoTest extends TestCase
 {
-    use RefreshDatabase, CreaEventosModeloNuevo;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     // ───────── Lo heredado desapareció ─────────
 
@@ -35,26 +39,26 @@ class EsquemaContraidoTest extends TestCase
             $this->assertFalse(Schema::hasTable($tabla), "La tabla {$tabla} debió eliminarse");
         }
         $columnas = [
-            'asientos'       => ['zona_teatro_id', 'teatro_id'],
+            'asientos' => ['zona_teatro_id', 'teatro_id'],
             'detalles_venta' => ['boleto_evento_id'],
-            'accesos'        => ['boleto_evento_id'],
-            'teatros'        => ['filas_totales', 'asientos_por_fila', 'pasillos_slots', 'posicion_escenario'],
-            'zonas_evento'   => ['origen_zona_teatro_id'],
+            'accesos' => ['boleto_evento_id'],
+            'teatros' => ['filas_totales', 'asientos_por_fila', 'pasillos_slots', 'posicion_escenario'],
+            'zonas_evento' => ['origen_zona_teatro_id'],
         ];
         foreach ($columnas as $tabla => $lista) {
             foreach ($lista as $col) {
                 $this->assertFalse(Schema::hasColumn($tabla, $col), "{$tabla}.{$col} debió eliminarse");
             }
         }
-        $this->assertFalse(class_exists(\App\Services\SeatGeneratorService::class));
-        $this->assertFalse(class_exists(\App\Models\ZonaTeatro::class));
-        $this->assertFalse(class_exists(\App\Models\BoletoEvento::class));
+        $this->assertFalse(class_exists(SeatGeneratorService::class));
+        $this->assertFalse(class_exists(ZonaTeatro::class));
+        $this->assertFalse(class_exists(BoletoEvento::class));
     }
 
     public function test_las_rutas_heredadas_ya_no_existen(): void
     {
         // Se inspecciona la tabla de rutas (la ruta comodín de la SPA haría ambiguo un test por HTTP).
-        $rutas = collect(Route::getRoutes()->getRoutes())->map(fn ($r) => implode('|', $r->methods()) . ' ' . $r->uri());
+        $rutas = collect(Route::getRoutes()->getRoutes())->map(fn ($r) => implode('|', $r->methods()).' '.$r->uri());
 
         foreach ([
             'PUT api/organizador/teatros/{id}/layout',         // editor heredado con zonas por celda
@@ -184,7 +188,7 @@ class EsquemaContraidoTest extends TestCase
         $this->actingAs($r['organizador'])->deleteJson("/api/organizador/teatros/{$r['teatro']->id}")->assertStatus(409);
 
         $libre = Teatro::create(['usuario_id' => $r['organizador']->id, 'nombre' => 'Foro Libre', 'ubicacion' => 'CDMX', 'capacidad_total' => 50]);
-        app(\App\Services\LayoutRecintoService::class)->crearInicial($libre, ['tipo' => 'frontal', 'filas' => 2, 'asientos_por_fila' => 4]);
+        app(LayoutRecintoService::class)->crearInicial($libre, ['tipo' => 'frontal', 'filas' => 2, 'asientos_por_fila' => 4]);
 
         $this->actingAs($r['organizador'])->deleteJson("/api/organizador/teatros/{$libre->id}")->assertOk();
 

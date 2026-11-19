@@ -2,18 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\AuditoriaService;
 use App\Enums\Rol;
 use App\Http\Requests\FiltrosUsuariosRequest;
 use App\Http\Resources\UserResource;
 use App\Models\AuditoriaEvento;
 use App\Models\Teatro;
 use App\Models\User;
+use App\Services\AuditoriaService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
 {
@@ -26,7 +24,7 @@ class AdminController extends Controller
             ->when(! empty($f['rol']), fn ($q) => $q->where('rol', $f['rol']))
             ->when(! empty($f['estatus_organizador']), fn ($q) => $q->where('estatus_organizador', $f['estatus_organizador']))
             ->when(! empty($f['q']), function ($q) use ($f) {
-                $like = '%' . addcslashes($f['q'], '\\%_') . '%';
+                $like = '%'.addcslashes($f['q'], '\\%_').'%';
                 $q->where(fn ($w) => $w->where('nombre', 'like', $like)->orWhere('correo', 'like', $like));
             })
             ->orderByDesc('id')
@@ -56,7 +54,7 @@ class AdminController extends Controller
     {
         $request->validate([
             // 'vendedor' (Módulo 5, RF-10/RN-09): personal autorizado para vender en taquilla
-            'rol' => ['required', \Illuminate\Validation\Rule::in(\App\Enums\Rol::values())]
+            'rol' => ['required', Rule::in(Rol::values())],
         ]);
 
         $usuario = User::findOrFail($id);
@@ -70,7 +68,7 @@ class AdminController extends Controller
 
         return response()->json([
             'mensaje' => 'Rol actualizado correctamente',
-            'usuario' => $usuario
+            'usuario' => $usuario,
         ]);
     }
 
@@ -89,24 +87,24 @@ class AdminController extends Controller
         if ($solicitante->id === $usuario->id) {
             app(AuditoriaService::class)->registrar('AUDITORIA_SEGURIDAD', 'Intento no autorizado de eliminación de cuenta admin', [
                 'attempted_by' => $solicitante->id,
-                'target_user'  => $usuario->id,
-                'motivo'       => 'auto_eliminacion',
+                'target_user' => $usuario->id,
+                'motivo' => 'auto_eliminacion',
             ], 'WARN');
 
             return response()->json([
-                'message' => 'No puedes eliminar tu propia cuenta de administrador.'
+                'message' => 'No puedes eliminar tu propia cuenta de administrador.',
             ], 403);
         }
 
         if ($usuario->rol === 'admin') {
             app(AuditoriaService::class)->registrar('AUDITORIA_SEGURIDAD', 'Intento no autorizado de eliminación de cuenta admin', [
                 'attempted_by' => $solicitante->id,
-                'target_user'  => $usuario->id,
-                'motivo'       => 'cuenta_admin_protegida',
+                'target_user' => $usuario->id,
+                'motivo' => 'cuenta_admin_protegida',
             ], 'WARN');
 
             return response()->json([
-                'message' => 'Las cuentas de administrador son protegidas y no pueden ser eliminadas.'
+                'message' => 'Las cuentas de administrador son protegidas y no pueden ser eliminadas.',
             ], 403);
         }
 
@@ -117,7 +115,7 @@ class AdminController extends Controller
         ], 'INFO', $solicitante, 'usuario', $usuario->id);
 
         return response()->json([
-            'mensaje' => 'Usuario eliminado lógicamente con éxito.'
+            'mensaje' => 'Usuario eliminado lógicamente con éxito.',
         ]);
     }
 
@@ -135,7 +133,7 @@ class AdminController extends Controller
             ],
         ], [
             'contrasena.min' => 'La contraseña debe tener al menos 8 caracteres.',
-            'contrasena.regex' => 'La contraseña debe tener al menos una mayúscula, un número y un carácter especial.'
+            'contrasena.regex' => 'La contraseña debe tener al menos una mayúscula, un número y un carácter especial.',
         ]);
 
         $usuario = User::findOrFail($id);
@@ -148,7 +146,7 @@ class AdminController extends Controller
         ], 'WARN', $request->user(), 'usuario', $usuario->id);
 
         return response()->json([
-            'mensaje' => "La contraseña del usuario #{$id} se ha actualizado correctamente."
+            'mensaje' => "La contraseña del usuario #{$id} se ha actualizado correctamente.",
         ]);
     }
 }
