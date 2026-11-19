@@ -1,0 +1,98 @@
+<script setup>
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { X } from 'lucide-vue-next';
+
+const props = defineProps({
+  modelValue: { type: Boolean, default: false },
+  titulo: { type: String, required: true },
+  tamano: { type: String, default: 'md', validator: (v) => ['sm', 'md', 'lg'].includes(v) },
+  cerrarAlClickFuera: { type: Boolean, default: true },
+});
+
+const emit = defineEmits(['update:modelValue', 'close']);
+
+const FOCUSABLES = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const idTitulo = `modal-titulo-${Math.random().toString(36).slice(2, 8)}`;
+const dialogo = ref(null);
+const contenido = ref(null);
+let elementoPrevio = null;
+
+const cerrar = () => {
+  emit('update:modelValue', false);
+  emit('close');
+};
+
+const alAbrir = () => {
+  elementoPrevio = document.activeElement;
+  document.body.style.overflow = 'hidden';
+  nextTick(() => {
+    // Primero el contenido (un campo del formulario); si no hay, el propio diálogo.
+    (contenido.value?.querySelector(FOCUSABLES) ?? dialogo.value)?.focus();
+  });
+};
+
+const alCerrar = () => {
+  document.body.style.overflow = '';
+  nextTick(() => elementoPrevio?.focus?.());
+};
+
+watch(() => props.modelValue, (abierto, antes) => {
+  if (abierto && !antes) alAbrir();
+  else if (!abierto && antes) alCerrar();
+});
+onMounted(() => { if (props.modelValue) alAbrir(); });
+onBeforeUnmount(() => { if (props.modelValue) document.body.style.overflow = ''; });
+
+/** Mantiene el foco dentro del diálogo mientras está abierto. */
+const atraparTab = (e) => {
+  const lista = [...dialogo.value.querySelectorAll(FOCUSABLES)];
+  if (!lista.length) { e.preventDefault(); return; }
+  const primero = lista[0];
+  const ultimo = lista[lista.length - 1];
+
+  if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+  else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+};
+
+const alTecla = (e) => {
+  if (e.key === 'Escape') { e.stopPropagation(); cerrar(); }
+  else if (e.key === 'Tab') atraparTab(e);
+};
+
+const anchos = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      v-if="modelValue"
+      data-testid="fondo"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-night-0/60 p-0 sm:items-center sm:p-4"
+      @click.self="cerrarAlClickFuera && cerrar()"
+    >
+      <div
+        ref="dialogo"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="idTitulo"
+        tabindex="-1"
+        class="flex max-h-[90vh] w-full flex-col rounded-t-2xl bg-surface shadow-pop sm:rounded-2xl"
+        :class="anchos[tamano]"
+        @keydown="alTecla"
+      >
+        <header class="flex items-start justify-between gap-4 border-b border-line/60 px-6 py-4">
+          <h2 :id="idTitulo" class="text-lg font-bold text-ink">{{ titulo }}</h2>
+          <button type="button" aria-label="Cerrar" class="-mr-2 rounded-lg p-2 text-ink-muted hover:bg-surface-low" @click="cerrar">
+            <X class="size-5" aria-hidden="true" />
+          </button>
+        </header>
+
+        <div ref="contenido" class="flex-1 overflow-y-auto px-6 py-5"><slot /></div>
+
+        <footer v-if="$slots.footer" class="flex flex-wrap justify-end gap-3 border-t border-line/60 px-6 py-4">
+          <slot name="footer" />
+        </footer>
+      </div>
+    </div>
+  </Teleport>
+</template>
