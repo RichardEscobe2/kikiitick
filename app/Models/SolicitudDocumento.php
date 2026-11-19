@@ -13,6 +13,8 @@ class SolicitudDocumento extends Model
 
     protected $casts = ['verificado_at' => 'datetime', 'tamano_bytes' => 'integer'];
 
+    protected $touches = [];
+
     public function solicitud(): BelongsTo
     {
         return $this->belongsTo(SolicitudOrganizador::class, 'solicitud_id');

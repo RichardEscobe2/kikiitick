@@ -3,6 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditoriaService;
+use App\Enums\Rol;
+use App\Http\Requests\FiltrosUsuariosRequest;
+use App\Http\Resources\UserResource;
+use App\Models\AuditoriaEvento;
+use App\Models\Teatro;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,14 +17,38 @@ use Illuminate\Support\Facades\Mail;
 
 class AdminController extends Controller
 {
-    // Obtener la lista completa de usuarios
-    public function index()
+    /** GET /api/admin/usuarios — paginado, con filtros por rol, estatus de organizador y búsqueda por nombre o correo. */
+    public function index(FiltrosUsuariosRequest $request)
     {
-        $usuarios = User::select('id', 'nombre', 'correo', 'rol', 'created_at')
-                        ->orderBy('id', 'desc')
-                        ->get();
+        $f = $request->validated();
 
-        return response()->json($usuarios);
+        $usuarios = User::query()->with('taquilla:id,nombre')
+            ->when(! empty($f['rol']), fn ($q) => $q->where('rol', $f['rol']))
+            ->when(! empty($f['estatus_organizador']), fn ($q) => $q->where('estatus_organizador', $f['estatus_organizador']))
+            ->when(! empty($f['q']), function ($q) use ($f) {
+                $like = '%' . addcslashes($f['q'], '\\%_') . '%';
+                $q->where(fn ($w) => $w->where('nombre', 'like', $like)->orWhere('correo', 'like', $like));
+            })
+            ->orderByDesc('id')
+            ->paginate($f['per_page'] ?? 25)->withQueryString();
+
+        return UserResource::collection($usuarios);
+    }
+
+    /** GET /api/admin/usuarios/resumen — contadores de las tarjetas del panel. */
+    public function resumen()
+    {
+        $porRol = User::query()->selectRaw('rol, COUNT(*) total')->groupBy('rol')->pluck('total', 'rol');
+        $organizadores = User::query()->where('rol', Rol::Organizador->value)
+            ->selectRaw('estatus_organizador, COUNT(*) total')->groupBy('estatus_organizador')->pluck('total', 'estatus_organizador');
+
+        return response()->json([
+            'total' => (int) $porRol->sum(),
+            'por_rol' => collect(Rol::values())->mapWithKeys(fn ($r) => [$r => (int) ($porRol[$r] ?? 0)]),
+            'organizadores' => collect(['ninguno', 'pendiente', 'aprobado', 'rechazado'])->mapWithKeys(fn ($e) => [$e => (int) ($organizadores[$e] ?? 0)]),
+            'recintos_activos' => Teatro::count(),
+            'eventos_auditoria_hoy' => AuditoriaEvento::where('ocurrido_en', '>=', now()->startOfDay())->count(),
+        ]);
     }
 
     // Cambiar el rol de un usuario

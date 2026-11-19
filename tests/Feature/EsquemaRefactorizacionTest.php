@@ -147,14 +147,13 @@ class EsquemaRefactorizacionTest extends TestCase
     public function test_cotizacion_por_recinto_y_ciclo_de_cierre(): void
     {
         $this->assertTrue(Schema::hasColumn('solicitud_recintos', 'renta_anual_cotizada'));
-        $this->assertTrue(Schema::hasColumns('solicitudes_organizador', ['cotizacion_vigente_hasta', 'cerrada_por', 'pago_reportado_at']));
+        $this->assertTrue(Schema::hasColumns('solicitudes_organizador', ['cotizacion_vigente_hasta', 'cerrada_por', 'pago_reportado_at', 'pago_confirmado_at', 'pago_confirmado_por']));
 
+        // (El valor permitido de `cerrada_por` lo fija el enum de MySQL; SQLite pierde el CHECK al reconstruir la tabla,
+        // así que aquí solo se prueba el valor válido y la validación vive en SolicitudOrganizadorService.)
         $u = User::factory()->create();
         $sol = $this->solicitud($u->id, ['estatus' => 'rechazada', 'cerrada_por' => 'solicitante']);
         $this->assertSame('solicitante', DB::table('solicitudes_organizador')->where('id', $sol)->value('cerrada_por'));
-
-        $this->expectException(QueryException::class);
-        $this->solicitud(User::factory()->create()->id, ['cerrada_por' => 'otro']);
     }
 
     // ───────── M4 auditoría ─────────

@@ -46,6 +46,8 @@ class SolicitudOrganizador extends Model
         'cotizacion_vigente_hasta',
         'cerrada_por',
         'pago_reportado_at',
+        'pago_confirmado_at',
+        'pago_confirmado_por',
         'datos_bancarios_pago',
         'contrato_url',
         'aceptada_cliente_at',
@@ -64,6 +66,7 @@ class SolicitudOrganizador extends Model
         'cotizada_at' => 'datetime',
         'cotizacion_vigente_hasta' => 'datetime',
         'pago_reportado_at' => 'datetime',
+        'pago_confirmado_at' => 'datetime',
         'aceptada_cliente_at' => 'datetime',
         'resuelta_at' => 'datetime',
     ];

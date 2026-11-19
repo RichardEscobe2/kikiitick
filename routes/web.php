@@ -26,6 +26,10 @@ Route::prefix('api')->group(function () {
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
     });
 
+    // 📎 Descarga de documentos del expediente: sin sesión, protegida por la firma temporal del enlace.
+    Route::get('/documentos-solicitud/{documento}/descargar', [\App\Http\Controllers\SolicitudDocumentoController::class, 'descargar'])
+        ->middleware(['signed', 'throttle:60,1'])->name('solicitud-documentos.descargar');
+
     // 🔒 PROTECCIÓN ALTA — login/registro directo del cliente (límite ajustable por
     // entorno vía el rate limiter nombrado 'auth-throttle' en AppServiceProvider)
     Route::middleware('throttle:auth-throttle')->group(function () {
@@ -83,6 +87,7 @@ Route::prefix('api')->group(function () {
     Route::middleware(['auth:sanctum', 'rol:admin', 'throttle:60,1'])->prefix('admin')->group(function () {
         // Rutas de Administración
         Route::get('/usuarios', [AdminController::class, 'index']);
+        Route::get('/usuarios/resumen', [AdminController::class, 'resumen']);
         Route::put('/usuarios/{id}/rol', [AdminController::class, 'cambiarRol']);
         Route::delete('/usuarios/{id}', [AdminController::class, 'destroy']);
         Route::put('/usuarios/{id}/contrasena', [AdminController::class, 'cambiarContrasena']);
@@ -92,6 +97,9 @@ Route::prefix('api')->group(function () {
         Route::get('/solicitudes-organizador/{id}', [AdminSolicitudController::class, 'show']);
         Route::put('/solicitudes-organizador/{id}/cotizar', [AdminSolicitudController::class, 'cotizar']);
         Route::put('/solicitudes-organizador/{id}/contrato', [AdminSolicitudController::class, 'contrato']);
+        Route::put('/solicitudes-organizador/{id}/confirmar-pago', [AdminSolicitudController::class, 'confirmarPago']);
+        Route::post('/solicitudes-organizador/{id}/documentos', [\App\Http\Controllers\SolicitudDocumentoController::class, 'storeAdmin'])->name('admin.solicitudes.documentos.store');
+        Route::put('/solicitud-documentos/{id}/verificar', [\App\Http\Controllers\SolicitudDocumentoController::class, 'verificar']);
         Route::put('/solicitudes-organizador/{id}/aprobar', [AdminSolicitudController::class, 'aprobar']);
         Route::put('/solicitudes-organizador/{id}/rechazar', [AdminSolicitudController::class, 'rechazar']);
 
@@ -127,6 +135,10 @@ Route::prefix('api')->group(function () {
         Route::get('/solicitudes-organizador/{id}', [SolicitudOrganizadorController::class, 'show']);
         Route::post('/solicitudes-organizador/{id}/aceptar-cotizacion', [SolicitudOrganizadorController::class, 'aceptarCotizacion']);
         Route::post('/solicitudes-organizador/{id}/declinar-cotizacion', [SolicitudOrganizadorController::class, 'declinarCotizacion']);
+        Route::post('/solicitudes-organizador/{id}/reportar-pago', [SolicitudOrganizadorController::class, 'reportarPago']);
+        Route::get('/solicitudes-organizador/{id}/documentos', [\App\Http\Controllers\SolicitudDocumentoController::class, 'index']);
+        Route::post('/solicitudes-organizador/{id}/documentos', [\App\Http\Controllers\SolicitudDocumentoController::class, 'store']);
+        Route::get('/solicitudes-organizador/{id}/documentos/{documento}/enlace', [\App\Http\Controllers\SolicitudDocumentoController::class, 'enlace']);
 
         // 🎫 Compra/reserva de boletos: acción de cualquier cliente autenticado
         Route::post('/boletos/reservar', [CompraController::class, 'reservarAsientos']);

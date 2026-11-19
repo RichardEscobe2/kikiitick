@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\SolicitudOrganizadorException;
 use App\Http\Requests\AprobarSolicitudRequest;
 use App\Http\Requests\CotizarSolicitudRequest;
+use App\Http\Resources\SolicitudResource;
 use App\Models\SolicitudOrganizador;
 use App\Services\SolicitudOrganizadorService;
 use Illuminate\Http\JsonResponse;
@@ -27,21 +28,20 @@ class AdminSolicitudController extends Controller
             'tipo_solicitud' => 'nullable|in:alta_organizador,ampliacion_recintos',
         ]);
 
-        $q = SolicitudOrganizador::with(['usuario:id,nombre,correo,rol,estatus_organizador', 'recintos' => fn ($r) => $r->select(
-            'id', 'solicitud_id', 'nombre', 'ubicacion', 'capacidad_declarada', 'tipo_escenario', 'estatus_revision', 'teatro_generado_id'
-        )])->orderByDesc('id');
+        $q = SolicitudOrganizador::with(['usuario:id,nombre,correo,rol,estatus_organizador', 'recintos', 'documentos'])->orderByDesc('id');
         foreach (['estatus', 'tipo_solicitud'] as $campo) {
             if (! empty($filtros[$campo])) {
                 $q->where($campo, $filtros[$campo]);
             }
         }
 
-        return response()->json($q->get());
+        return response()->json($q->get()->map(fn (SolicitudOrganizador $s) => SolicitudResource::completa($s))->values());
     }
 
-    public function show($id): JsonResponse
+    /** `?plano=1` incluye la matriz de cada recinto (expediente del admin); por defecto no viaja. */
+    public function show(Request $request, $id): JsonResponse
     {
-        return response()->json(SolicitudOrganizador::with(['usuario:id,nombre,correo,rol,estatus_organizador', 'recintos'])->findOrFail($id));
+        return response()->json(SolicitudResource::completa(SolicitudOrganizador::findOrFail($id), $request->boolean('plano')));
     }
 
     public function cotizar(CotizarSolicitudRequest $request, $id): JsonResponse
@@ -63,6 +63,12 @@ class AdminSolicitudController extends Controller
         return $this->ejecutar($id, fn ($s) => $this->solicitudes->aprobar($s, $d['recintos_aprobados'], $d['motivos'] ?? []), 'Solicitud aprobada: los recintos aceptados ya están disponibles para el organizador.');
     }
 
+    /** El admin confirma que la transferencia llegó; sin esto no se puede aprobar. */
+    public function confirmarPago(Request $request, $id): JsonResponse
+    {
+        return $this->ejecutar($id, fn ($s) => $this->solicitudes->confirmarPago($s, $request->user()), 'Pago confirmado. Ya puedes aprobar la solicitud.');
+    }
+
     public function rechazar(Request $request, $id): JsonResponse
     {
         $motivo = $request->validate(['motivo' => 'nullable|string|max:1000'])['motivo'] ?? null;
@@ -80,6 +86,6 @@ class AdminSolicitudController extends Controller
             return response()->json(['message' => $e->getMessage(), 'errors' => $e->errores], $e->status);
         }
 
-        return response()->json(['message' => $mensaje, 'solicitud' => $solicitud->load(['usuario:id,nombre,correo,rol,estatus_organizador', 'recintos'])]);
+        return response()->json(['message' => $mensaje, 'solicitud' => SolicitudResource::completa($solicitud->load('documentos'))]);
     }
 }

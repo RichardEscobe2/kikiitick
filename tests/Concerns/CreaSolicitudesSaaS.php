@@ -21,6 +21,8 @@ trait CreaSolicitudesSaaS
             'monto_anual_cotizado' => $total, 'comision_por_boleto_cotizada' => $comision,
             'datos_bancarios_pago' => 'BBVA CLABE 012180001234567890', 'cotizada_at' => now()->subDay(),
             'aceptada_cliente_at' => $estatus === 'en_espera_pago' ? now() : null,
+            'cotizacion_vigente_hasta' => now()->addDays(15),
+            'pago_confirmado_at' => $estatus === 'en_espera_pago' ? now() : null,
         ]);
         foreach ($rentas as $i => $renta) {
             SolicitudRecinto::create([

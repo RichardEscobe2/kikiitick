@@ -37,6 +37,7 @@ class SolicitudOrganizadorService
         private readonly LayoutRecintoService $layouts,
         private readonly LayoutGeneratorService $generador,
         private readonly SuscripcionService $suscripciones,
+        private readonly AuditoriaService $auditoria,
     ) {
     }
 
@@ -77,7 +78,7 @@ class SolicitudOrganizadorService
             $recintos[] = $this->prepararRecinto($recinto, $i);
         }
 
-        return DB::transaction(function () use ($usuario, $tipo, $data, $archivos, $recintos) {
+        $solicitud = DB::transaction(function () use ($usuario, $tipo, $data, $archivos, $recintos) {
             $solicitud = SolicitudOrganizador::create(array_merge(
                 ['usuario_id' => $usuario->id, 'tipo_solicitud' => $tipo, 'estatus' => SolicitudOrganizador::PENDIENTE_COTIZACION],
                 array_intersect_key($data, array_flip(array_merge(self::CAMPOS_FISCALES, ['descripcion']))),
@@ -106,6 +107,10 @@ class SolicitudOrganizadorService
 
             return $solicitud->load('recintos');
         }, attempts: 3);
+
+        $this->auditar('Solicitud enviada', $solicitud, ['tipo' => $tipo, 'recintos' => $solicitud->recintos->count()], $usuario);
+
+        return $solicitud;
     }
 
     /**
@@ -151,25 +156,47 @@ class SolicitudOrganizadorService
 
     // ── Cotización y contratación ────────────────────────────────────────────────
 
-    /** @param array{monto_anual_cotizado:numeric, comision_por_boleto_cotizada:numeric, notas_cotizacion?:?string, datos_bancarios_pago?:?string, contrato_url?:?string} $d */
+    /**
+     * Cotiza la solicitud: renta anual por recinto (el total se deriva), comisión por boleto y vigencia de la propuesta.
+     *
+     * @param array{rentas_por_recinto:array<int|string,numeric>, comision_por_boleto_cotizada:numeric, vigencia_dias?:?int, notas_cotizacion?:?string, datos_bancarios_pago?:?string, contrato_url?:?string} $d
+     */
     public function cotizar(SolicitudOrganizador $solicitud, array $d): SolicitudOrganizador
     {
-        return DB::transaction(function () use ($solicitud, $d) {
+        $s = DB::transaction(function () use ($solicitud, $d) {
             $s = $this->bloquear($solicitud);
             $this->exigirEstado($s, [SolicitudOrganizador::PENDIENTE_COTIZACION, SolicitudOrganizador::COTIZADA], 'cotizar');
+
+            $recintos = $s->recintos()->get();
+            $rentas = collect($d['rentas_por_recinto'])->mapWithKeys(fn ($monto, $id) => [(int) $id => round((float) $monto, 2)]);
+            if ($rentas->keys()->sort()->values()->all() !== $recintos->pluck('id')->sort()->values()->all()) {
+                throw new SolicitudOrganizadorException('Indica la renta anual de cada recinto de la solicitud, ni más ni menos.', 422, [
+                    'rentas_por_recinto' => ['Debe cotizarse exactamente cada recinto de la solicitud.'],
+                ]);
+            }
+
+            foreach ($recintos as $recinto) {
+                $recinto->update(['renta_anual_cotizada' => $rentas[$recinto->id]]);
+            }
+
             $s->update([
                 'estatus' => SolicitudOrganizador::COTIZADA,
-                'monto_anual_cotizado' => $d['monto_anual_cotizado'],
+                'monto_anual_cotizado' => $rentas->sum(),
                 'comision_por_boleto_cotizada' => $d['comision_por_boleto_cotizada'],
                 'notas_cotizacion' => $d['notas_cotizacion'] ?? null,
                 'datos_bancarios_pago' => $d['datos_bancarios_pago'] ?? $s->datos_bancarios_pago,
                 'contrato_url' => $d['contrato_url'] ?? $s->contrato_url,
                 'cotizada_at' => now(),
+                'cotizacion_vigente_hasta' => now()->addDays($d['vigencia_dias'] ?? config('kikitick.vigencia_cotizacion_dias')),
                 'aceptada_cliente_at' => null,
             ]);
 
             return $s->fresh('recintos');
         }, attempts: 3);
+
+        $this->auditar('Solicitud cotizada', $s, ['monto_anual' => (float) $s->monto_anual_cotizado, 'recintos' => $s->recintos->count()]);
+
+        return $s;
     }
 
     /** El admin registra (o corrige) los datos de pago y el contrato mientras se firma y se valida el pago. */
@@ -187,22 +214,61 @@ class SolicitudOrganizadorService
     /** El solicitante acepta la cotización: queda en espera de firma de contrato y pago. */
     public function aceptarCotizacion(SolicitudOrganizador $solicitud): SolicitudOrganizador
     {
-        return DB::transaction(function () use ($solicitud) {
+        $s = DB::transaction(function () use ($solicitud) {
             $s = $this->bloquear($solicitud);
             $this->exigirEstado($s, [SolicitudOrganizador::COTIZADA], 'aceptar');
+            if ($s->cotizacion_vigente_hasta && $s->cotizacion_vigente_hasta->isPast()) {
+                throw new SolicitudOrganizadorException('La cotización venció. Solicita una nueva cotización para continuar.', 409);
+            }
             $s->update(['estatus' => SolicitudOrganizador::EN_ESPERA_PAGO, 'aceptada_cliente_at' => now()]);
 
             return $s->fresh('recintos');
         }, attempts: 3);
+
+        $this->auditar('Cotización aceptada por el solicitante', $s);
+
+        return $s;
+    }
+
+    /** El solicitante avisa que ya hizo la transferencia (el admin la confirma después). */
+    public function reportarPago(SolicitudOrganizador $solicitud, ?string $referencia = null): SolicitudOrganizador
+    {
+        $s = DB::transaction(function () use ($solicitud) {
+            $s = $this->bloquear($solicitud);
+            $this->exigirEstado($s, [SolicitudOrganizador::EN_ESPERA_PAGO], 'reportar el pago de');
+            $s->update(['pago_reportado_at' => now()]);
+
+            return $s->fresh('recintos');
+        }, attempts: 3);
+
+        $this->auditar('Pago reportado por el solicitante', $s, ['referencia' => $referencia]);
+
+        return $s;
+    }
+
+    /** El admin confirma que el pago llegó: requisito para aprobar. */
+    public function confirmarPago(SolicitudOrganizador $solicitud, User $admin): SolicitudOrganizador
+    {
+        $s = DB::transaction(function () use ($solicitud, $admin) {
+            $s = $this->bloquear($solicitud);
+            $this->exigirEstado($s, [SolicitudOrganizador::EN_ESPERA_PAGO], 'confirmar el pago de');
+            $s->update(['pago_confirmado_at' => now(), 'pago_confirmado_por' => $admin->id]);
+
+            return $s->fresh('recintos');
+        }, attempts: 3);
+
+        $this->auditar('Pago confirmado por el administrador', $s, [], $admin);
+
+        return $s;
     }
 
     /** Rechazo del admin o cotización declinada por el solicitante (mismo estado final). */
-    public function rechazar(SolicitudOrganizador $solicitud, ?string $motivo = null): SolicitudOrganizador
+    public function rechazar(SolicitudOrganizador $solicitud, ?string $motivo = null, string $cerradaPor = 'admin'): SolicitudOrganizador
     {
-        return DB::transaction(function () use ($solicitud, $motivo) {
+        $s = DB::transaction(function () use ($solicitud, $motivo, $cerradaPor) {
             $s = $this->bloquear($solicitud);
             $this->exigirEstado($s, SolicitudOrganizador::ABIERTAS, 'rechazar');
-            $s->update(['estatus' => SolicitudOrganizador::RECHAZADA, 'motivo_rechazo' => $motivo, 'resuelta_at' => now()]);
+            $s->update(['estatus' => SolicitudOrganizador::RECHAZADA, 'motivo_rechazo' => $motivo, 'resuelta_at' => now(), 'cerrada_por' => $cerradaPor]);
             $s->recintos()->where('estatus_revision', 'pendiente')->update(['estatus_revision' => 'rechazado', 'motivo_rechazo' => $motivo]);
 
             // Un cliente conserva su rol y puede volver a solicitar; un organizador activo no se toca.
@@ -212,6 +278,10 @@ class SolicitudOrganizadorService
 
             return $s->fresh('recintos');
         }, attempts: 3);
+
+        $this->auditar($cerradaPor === 'solicitante' ? 'Cotización declinada por el solicitante' : 'Solicitud rechazada por el administrador', $s, ['motivo' => $motivo]);
+
+        return $s;
     }
 
     // ── Aprobación selectiva y materialización ───────────────────────────────────
@@ -230,6 +300,9 @@ class SolicitudOrganizadorService
         $resultado = DB::transaction(function () use ($solicitud, $aprobados, $motivos) {
             $s = $this->bloquear($solicitud);
             $this->exigirEstado($s, [SolicitudOrganizador::EN_ESPERA_PAGO], 'aprobar');
+            if (! $s->pago_confirmado_at) {
+                throw new SolicitudOrganizadorException('Confirma el pago de la suscripción antes de aprobar la solicitud.', 409);
+            }
 
             $recintos = $s->recintos()->get();
             $desconocidos = array_diff($aprobados, $recintos->pluck('id')->all());
@@ -260,6 +333,7 @@ class SolicitudOrganizadorService
         }, attempts: 3);
 
         [$s, $dueno, $promovido] = $resultado;
+        $this->auditar('Solicitud aprobada', $s, ['recintos_aprobados' => $s->recintos->where('estatus_revision', 'aprobado')->count(), 'recintos_rechazados' => $s->recintos->where('estatus_revision', 'rechazado')->count()]);
         if ($promovido) {
             try {
                 Mail::to($dueno->correo)->send(new OrganizadorAprobadoMail($dueno));
@@ -301,6 +375,12 @@ class SolicitudOrganizadorService
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────────
+
+    /** Historial de la solicitud: cada transición queda en `auditoria_eventos` ligada a la solicitud. */
+    private function auditar(string $descripcion, SolicitudOrganizador $s, array $contexto = [], ?User $actor = null): void
+    {
+        $this->auditoria->registrar('AUDITORIA_SOLICITUD', $descripcion, ['solicitud_id' => $s->id, 'estatus' => $s->estatus] + $contexto, 'INFO', $actor, 'solicitud', $s->id);
+    }
 
     private function bloquear(SolicitudOrganizador $solicitud): SolicitudOrganizador
     {
