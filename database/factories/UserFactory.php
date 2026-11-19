@@ -43,6 +43,16 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function vendedor(): static
+    {
+        return $this->state(fn (array $attributes) => ['rol' => 'vendedor']);
+    }
+
+    public function acceso(): static
+    {
+        return $this->state(fn (array $attributes) => ['rol' => 'acceso']);
+    }
+
     public function estatusOrganizador(string $estatus): static
     {
         return $this->state(fn (array $attributes) => ['estatus_organizador' => $estatus]);

@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Evento;
+use App\Models\DatosFiscales;
+use App\Models\Suscripcion;
 use App\Models\Taquilla;
 use App\Models\Teatro;
 use App\Models\User;
@@ -14,7 +16,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        [$admin, $organizador, $taquillaVendedor, $cliente] = $this->crearUsuariosDelSistema();
+        [$admin, $organizador, $taquillaVendedor, $cliente, $personalAcceso] = $this->crearUsuariosDelSistema();
 
         $metropolitan = $this->crearRecinto(
             $organizador,
@@ -75,6 +77,28 @@ class DatabaseSeeder extends Seeder
         $taquillaVendedor->update([
             'organizador_padre_id' => $organizador->id,
             'taquilla_id'          => $taquilla->id,
+        ]);
+        // Personal de puerta: valida boletos de los eventos de su organizador, sin vender en taquilla.
+        $personalAcceso->update(['organizador_padre_id' => $organizador->id]);
+
+        // Suscripción anual vigente (SaaS): origen de la comisión (los eventos sembrados cobran $25 por boleto).
+        $suscripcion = Suscripcion::create([
+            'usuario_id'          => $organizador->id,
+            'monto_anual'         => 48000.00,
+            'comision_por_boleto' => 25.00,
+            'vigente_desde'       => today(),
+            'vigente_hasta'       => today()->addYear(),
+            'estatus'             => 'activa',
+        ]);
+        Teatro::where('usuario_id', $organizador->id)->update(['suscripcion_id' => $suscripcion->id]);
+
+        DatosFiscales::create([
+            'usuario_id'     => $cliente->id,
+            'rfc'            => 'XAXX010101000',
+            'razon_social'   => 'Cliente Demo',
+            'regimen_fiscal' => '605',
+            'codigo_postal'  => '06000',
+            'uso_cfdi'       => 'G03',
         ]);
 
         $this->crearEvento(
@@ -142,7 +166,7 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * @return array{0: User, 1: User, 2: User, 3: User} [admin, organizador, vendedor, cliente]
+     * @return array{0: User, 1: User, 2: User, 3: User, 4: User} [admin, organizador, vendedor, cliente, acceso]
      */
     private function crearUsuariosDelSistema(): array
     {
@@ -179,7 +203,15 @@ class DatabaseSeeder extends Seeder
             'correo_verificado_at' => now(),
         ]);
 
-        return [$admin, $organizador, $vendedor, $cliente];
+        $acceso = User::create([
+            'nombre'               => 'Personal de Acceso',
+            'correo'               => 'acceso@kikiitick.com',
+            'contrasena'           => 'password123',
+            'rol'                  => 'acceso',
+            'correo_verificado_at' => now(),
+        ]);
+
+        return [$admin, $organizador, $vendedor, $cliente, $acceso];
     }
 
     /** Zonas comerciales por recinto (nombre → rango de filas). Se aplican a cada evento del recinto. */
