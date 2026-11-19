@@ -79,21 +79,24 @@ class User extends Authenticatable
     }
 
     /**
-     * Datos de recinto/contacto propuestos al pedir convertirse en organizador
-     * (auto-servicio vía AuthController::solicitudOrganizador) — null si nunca
-     * solicitó por esa vía o si registró su cuenta de organizador directamente
-     * con AuthController::registerOrganizador (esa crea el Teatro de una vez,
-     * sin pasar por esta tabla).
+     * Solicitud de contratación más reciente (null si nunca ha solicitado). El historial completo
+     * está en solicitudesOrganizador().
      */
     public function solicitudOrganizador()
     {
-        return $this->hasOne(SolicitudOrganizador::class, 'usuario_id');
+        return $this->hasOne(SolicitudOrganizador::class, 'usuario_id')->latestOfMany();
     }
 
     /**
      * Organizador que emplea a esta cuenta de cajero/vendedor (null si no aplica,
      * ej. clientes, admins, o el propio organizador).
      */
+    /** Todas las solicitudes del usuario (alta y ampliaciones), la más reciente primero. */
+    public function solicitudesOrganizador()
+    {
+        return $this->hasMany(SolicitudOrganizador::class, 'usuario_id')->orderByDesc('id');
+    }
+
     public function organizadorPadre()
     {
         return $this->belongsTo(User::class, 'organizador_padre_id');

@@ -1,18 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Relation ''solicitudOrganizador'' is not found in App\\Models\\User model\.$#'
-			identifier: larastan.relationExistence
-			count: 2
-			path: app/Http/Controllers/AdminController.php
-
-		-
-			message: '#^Relation ''teatros'' is not found in App\\Models\\User model\.$#'
-			identifier: larastan.relationExistence
-			count: 2
-			path: app/Http/Controllers/AdminController.php
-
-		-
 			message: '#^Relation ''teatro'' is not found in App\\Models\\Evento model\.$#'
 			identifier: larastan.relationExistence
 			count: 1

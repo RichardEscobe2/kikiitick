@@ -41,6 +41,11 @@ class Teatro extends Model
         return $this->belongsTo(LayoutRecinto::class, 'layout_activo_id');
     }
 
+    public function solicitudRecinto()
+    {
+        return $this->hasOne(SolicitudRecinto::class, 'teatro_generado_id');
+    }
+
     public function eventos()
     {
         return $this->hasMany(Evento::class, 'teatro_id');

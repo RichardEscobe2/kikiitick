@@ -1,0 +1,306 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\LayoutInvalidoException;
+use App\Exceptions\SolicitudOrganizadorException;
+use App\Mail\OrganizadorAprobadoMail;
+use App\Models\SolicitudOrganizador;
+use App\Models\SolicitudRecinto;
+use App\Models\Teatro;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use InvalidArgumentException;
+
+/**
+ * Contratación SaaS (renta anual por recinto): del alta de la solicitud a la materialización de los recintos.
+ *
+ *   pendiente_cotizacion ──cotizar──▶ cotizada ──aceptar──▶ en_espera_pago ──aprobar──▶ aprobada
+ *            └───────────────┴──────────────┴──rechazar / declinar──▶ rechazada
+ *
+ * Un cliente envía un `alta_organizador`; un organizador ya aprobado envía `ampliacion_recintos`. Los recintos
+ * viven en `solicitud_recintos` (con su plano); solo al aprobar, el admin decide cuáles se materializan en
+ * `teatros` + `layouts_recinto` + `asientos`. Ningún organizador crea recintos por su cuenta.
+ */
+class SolicitudOrganizadorService
+{
+    private const CAMPOS_FISCALES = [
+        'razon_social', 'rfc', 'regimen_fiscal', 'domicilio_fiscal', 'codigo_postal_fiscal',
+        'representante_legal', 'telefono_contacto', 'correo_facturacion',
+    ];
+
+    public function __construct(
+        private readonly LayoutRecintoService $layouts,
+        private readonly LayoutGeneratorService $generador,
+    ) {
+    }
+
+    // ── Alta de la solicitud ─────────────────────────────────────────────────────
+
+    /**
+     * @param array<string,mixed> $data datos validados por SolicitudOrganizadorRequest
+     * @param array<string,UploadedFile> $archivos constancia_fiscal / identificacion_oficial
+     * @throws SolicitudOrganizadorException
+     */
+    public function crear(User $usuario, array $data, array $archivos = []): SolicitudOrganizador
+    {
+        $tipo = match (true) {
+            $usuario->rol === 'cliente' => SolicitudOrganizador::TIPO_ALTA,
+            $usuario->rol === 'organizador' && $usuario->estatus_organizador === 'aprobado' => SolicitudOrganizador::TIPO_AMPLIACION,
+            default => throw new SolicitudOrganizadorException('Solo un cliente o un organizador aprobado puede enviar una solicitud.', 403),
+        };
+
+        if (SolicitudOrganizador::where('usuario_id', $usuario->id)->whereIn('estatus', SolicitudOrganizador::ABIERTAS)->exists()) {
+            throw new SolicitudOrganizadorException('Ya tienes una solicitud en proceso. Espera su resolución antes de enviar otra.', 409);
+        }
+
+        // La ampliación reutiliza los datos fiscales ya aprobados si no se vuelven a enviar.
+        if ($tipo === SolicitudOrganizador::TIPO_AMPLIACION) {
+            $previa = SolicitudOrganizador::where('usuario_id', $usuario->id)->where('estatus', SolicitudOrganizador::APROBADA)->orderByDesc('id')->first();
+            foreach (self::CAMPOS_FISCALES as $campo) {
+                if (empty($data[$campo]) && $previa) {
+                    $data[$campo] = $previa->{$campo};
+                }
+            }
+            if (empty($data['rfc']) || empty($data['razon_social'])) {
+                throw new SolicitudOrganizadorException('Faltan los datos fiscales de la solicitud.', 422, ['razon_social' => ['Los datos fiscales son obligatorios.']]);
+            }
+        }
+
+        $recintos = [];
+        foreach (array_values($data['recintos']) as $i => $recinto) {
+            $recintos[] = $this->prepararRecinto($recinto, $i);
+        }
+
+        return DB::transaction(function () use ($usuario, $tipo, $data, $archivos, $recintos) {
+            $solicitud = SolicitudOrganizador::create(array_merge(
+                ['usuario_id' => $usuario->id, 'tipo_solicitud' => $tipo, 'estatus' => SolicitudOrganizador::PENDIENTE_COTIZACION],
+                array_intersect_key($data, array_flip(array_merge(self::CAMPOS_FISCALES, ['descripcion']))),
+            ));
+
+            foreach ($archivos as $campo => $archivo) {
+                if ($archivo instanceof UploadedFile && in_array($campo, ['constancia_fiscal', 'identificacion_oficial'], true)) {
+                    $solicitud->update([$campo === 'constancia_fiscal' ? 'constancia_fiscal_path' : 'identificacion_oficial_path'
+                        => $archivo->store("solicitudes/{$solicitud->id}")]);
+                }
+            }
+
+            foreach ($recintos as $recinto) {
+                $solicitud->recintos()->create($recinto);
+            }
+
+            if ($tipo === SolicitudOrganizador::TIPO_ALTA) {
+                $usuario->update(['estatus_organizador' => 'pendiente']);
+            }
+
+            return $solicitud->load('recintos');
+        }, attempts: 3);
+    }
+
+    /**
+     * Normaliza un recinto pedido: si el solicitante dibujó el plano se valida; si solo dio filas × asientos por
+     * fila, se genera con LayoutGeneratorService (y queda guardado el plano exacto que revisará el admin).
+     *
+     * @return array<string,mixed>
+     */
+    private function prepararRecinto(array $r, int $indice): array
+    {
+        $tipo = $r['tipo_escenario'];
+        $capacidad = (int) $r['capacidad_declarada'];
+
+        if (! empty($r['layout_json'])) {
+            $celdas = array_map(fn ($c) => ['fila' => (int) $c['fila'], 'columna' => (int) $c['columna'], 'tipo' => $c['tipo']], $r['layout_json']);
+            $filas = (int) $r['filas'];
+            $columnas = (int) $r['columnas'];
+        } else {
+            try {
+                $g = $this->generador->generar($tipo, (int) $r['filas'], (int) $r['columnas']);
+            } catch (InvalidArgumentException $e) {
+                throw new SolicitudOrganizadorException($e->getMessage(), 422, ["recintos.{$indice}.filas" => [$e->getMessage()]]);
+            }
+            [$celdas, $filas, $columnas] = [$g['celdas'], $g['filas'], $g['columnas']];
+        }
+
+        $errores = $this->layouts->validar(new Teatro(['capacidad_total' => $capacidad]), $filas, $columnas, $tipo, $celdas);
+        if ($errores) {
+            throw new SolicitudOrganizadorException($errores[0], 422, ["recintos.{$indice}.layout_json" => $errores]);
+        }
+
+        return [
+            'nombre' => trim($r['nombre']),
+            'ubicacion' => trim($r['ubicacion']),
+            'capacidad_declarada' => $capacidad,
+            'filas' => $filas,
+            'columnas' => $columnas,
+            'tipo_escenario' => $tipo,
+            'layout_json' => $celdas,
+            'estatus_revision' => 'pendiente',
+        ];
+    }
+
+    // ── Cotización y contratación ────────────────────────────────────────────────
+
+    /** @param array{monto_anual_cotizado:numeric, comision_por_boleto_cotizada:numeric, notas_cotizacion?:?string, datos_bancarios_pago?:?string, contrato_url?:?string} $d */
+    public function cotizar(SolicitudOrganizador $solicitud, array $d): SolicitudOrganizador
+    {
+        return DB::transaction(function () use ($solicitud, $d) {
+            $s = $this->bloquear($solicitud);
+            $this->exigirEstado($s, [SolicitudOrganizador::PENDIENTE_COTIZACION, SolicitudOrganizador::COTIZADA], 'cotizar');
+            $s->update([
+                'estatus' => SolicitudOrganizador::COTIZADA,
+                'monto_anual_cotizado' => $d['monto_anual_cotizado'],
+                'comision_por_boleto_cotizada' => $d['comision_por_boleto_cotizada'],
+                'notas_cotizacion' => $d['notas_cotizacion'] ?? null,
+                'datos_bancarios_pago' => $d['datos_bancarios_pago'] ?? $s->datos_bancarios_pago,
+                'contrato_url' => $d['contrato_url'] ?? $s->contrato_url,
+                'cotizada_at' => now(),
+                'aceptada_cliente_at' => null,
+            ]);
+
+            return $s->fresh('recintos');
+        }, attempts: 3);
+    }
+
+    /** El admin registra (o corrige) los datos de pago y el contrato mientras se firma y se valida el pago. */
+    public function registrarContrato(SolicitudOrganizador $solicitud, ?string $datosBancarios, ?string $contratoUrl): SolicitudOrganizador
+    {
+        return DB::transaction(function () use ($solicitud, $datosBancarios, $contratoUrl) {
+            $s = $this->bloquear($solicitud);
+            $this->exigirEstado($s, [SolicitudOrganizador::COTIZADA, SolicitudOrganizador::EN_ESPERA_PAGO], 'registrar datos de pago y contrato en');
+            $s->update(['datos_bancarios_pago' => $datosBancarios ?? $s->datos_bancarios_pago, 'contrato_url' => $contratoUrl ?? $s->contrato_url]);
+
+            return $s->fresh('recintos');
+        }, attempts: 3);
+    }
+
+    /** El solicitante acepta la cotización: queda en espera de firma de contrato y pago. */
+    public function aceptarCotizacion(SolicitudOrganizador $solicitud): SolicitudOrganizador
+    {
+        return DB::transaction(function () use ($solicitud) {
+            $s = $this->bloquear($solicitud);
+            $this->exigirEstado($s, [SolicitudOrganizador::COTIZADA], 'aceptar');
+            $s->update(['estatus' => SolicitudOrganizador::EN_ESPERA_PAGO, 'aceptada_cliente_at' => now()]);
+
+            return $s->fresh('recintos');
+        }, attempts: 3);
+    }
+
+    /** Rechazo del admin o cotización declinada por el solicitante (mismo estado final). */
+    public function rechazar(SolicitudOrganizador $solicitud, ?string $motivo = null): SolicitudOrganizador
+    {
+        return DB::transaction(function () use ($solicitud, $motivo) {
+            $s = $this->bloquear($solicitud);
+            $this->exigirEstado($s, SolicitudOrganizador::ABIERTAS, 'rechazar');
+            $s->update(['estatus' => SolicitudOrganizador::RECHAZADA, 'motivo_rechazo' => $motivo, 'resuelta_at' => now()]);
+            $s->recintos()->where('estatus_revision', 'pendiente')->update(['estatus_revision' => 'rechazado', 'motivo_rechazo' => $motivo]);
+
+            // Un cliente conserva su rol y puede volver a solicitar; un organizador activo no se toca.
+            if ($s->tipo_solicitud === SolicitudOrganizador::TIPO_ALTA) {
+                User::whereKey($s->usuario_id)->where('rol', 'cliente')->update(['estatus_organizador' => 'rechazado']);
+            }
+
+            return $s->fresh('recintos');
+        }, attempts: 3);
+    }
+
+    // ── Aprobación selectiva y materialización ───────────────────────────────────
+
+    /**
+     * Confirma contrato y pago, aprueba solo los recintos indicados (el resto queda rechazado) y los
+     * materializa. Promueve a `organizador` a un cliente.
+     *
+     * @param array<int,int|string> $recintosAprobados ids de solicitud_recintos
+     * @param array<int|string,string> $motivos motivo de rechazo por id de recinto no aprobado
+     */
+    public function aprobar(SolicitudOrganizador $solicitud, array $recintosAprobados, array $motivos = []): SolicitudOrganizador
+    {
+        $aprobados = array_map('intval', $recintosAprobados);
+
+        $resultado = DB::transaction(function () use ($solicitud, $aprobados, $motivos) {
+            $s = $this->bloquear($solicitud);
+            $this->exigirEstado($s, [SolicitudOrganizador::EN_ESPERA_PAGO], 'aprobar');
+
+            $recintos = $s->recintos()->get();
+            $desconocidos = array_diff($aprobados, $recintos->pluck('id')->all());
+            if ($desconocidos) {
+                throw new SolicitudOrganizadorException('Hay recintos que no pertenecen a esta solicitud.', 422, ['recintos_aprobados' => ['Recintos inválidos: ' . implode(', ', $desconocidos)]]);
+            }
+            if (! $aprobados) {
+                throw new SolicitudOrganizadorException('Aprueba al menos un recinto o rechaza la solicitud.', 422, ['recintos_aprobados' => ['Debes aprobar al menos un recinto.']]);
+            }
+
+            $dueno = User::findOrFail($s->usuario_id);
+            foreach ($recintos as $recinto) {
+                if (in_array($recinto->id, $aprobados, true)) {
+                    $this->materializar($recinto, $dueno);
+                } else {
+                    $recinto->update(['estatus_revision' => 'rechazado', 'motivo_rechazo' => $motivos[$recinto->id] ?? null]);
+                }
+            }
+
+            $promovido = $dueno->rol === 'cliente';
+            $dueno->update(['rol' => 'organizador', 'estatus_organizador' => 'aprobado']);
+            $s->update(['estatus' => SolicitudOrganizador::APROBADA, 'resuelta_at' => now()]);
+
+            return [$s->fresh('recintos'), $dueno->fresh(), $promovido];
+        }, attempts: 3);
+
+        [$s, $dueno, $promovido] = $resultado;
+        if ($promovido) {
+            try {
+                Mail::to($dueno->correo)->send(new OrganizadorAprobadoMail($dueno));
+            } catch (\Throwable $e) {
+                Log::error('Error al enviar el correo de aprobación de organizador: ' . $e->getMessage(), ['usuario_id' => $dueno->id]);
+            }
+        }
+
+        return $s;
+    }
+
+    /** Crea el `Teatro` del solicitante con su layout inicial publicado y sus `asientos` reales. */
+    private function materializar(SolicitudRecinto $recinto, User $dueno): Teatro
+    {
+        if ($recinto->teatro_generado_id && ($existente = Teatro::find($recinto->teatro_generado_id))) {
+            return $existente; // idempotente: ya se había materializado
+        }
+
+        $teatro = Teatro::create([
+            'usuario_id' => $dueno->id,
+            'nombre' => $recinto->nombre,
+            'ubicacion' => $recinto->ubicacion,
+            'capacidad_total' => $recinto->capacidad_declarada,
+        ]);
+
+        try {
+            if ($recinto->layout_json) {
+                $this->layouts->crearInicialDesdeCeldas($teatro, $recinto->filas, $recinto->columnas, $recinto->tipo_escenario, $recinto->layout_json);
+            } else {
+                $this->layouts->crearInicial($teatro, ['tipo' => $recinto->tipo_escenario, 'filas' => $recinto->filas, 'asientos_por_fila' => $recinto->columnas], true);
+            }
+        } catch (LayoutInvalidoException|InvalidArgumentException $e) {
+            throw new SolicitudOrganizadorException("El plano del recinto «{$recinto->nombre}» no es válido: {$e->getMessage()}", 422);
+        }
+
+        $recinto->update(['estatus_revision' => 'aprobado', 'motivo_rechazo' => null, 'teatro_generado_id' => $teatro->id]);
+
+        return $teatro;
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────────────
+
+    private function bloquear(SolicitudOrganizador $solicitud): SolicitudOrganizador
+    {
+        return SolicitudOrganizador::whereKey($solicitud->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /** @param array<int,string> $permitidos */
+    private function exigirEstado(SolicitudOrganizador $s, array $permitidos, string $accion): void
+    {
+        if (! in_array($s->estatus, $permitidos, true)) {
+            throw new SolicitudOrganizadorException("No se puede {$accion} una solicitud en estatus «{$s->estatus}».", 409);
+        }
+    }
+}

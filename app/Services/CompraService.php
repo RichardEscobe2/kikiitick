@@ -123,6 +123,8 @@ class CompraService
                 'reservado_por_usuario_id' => null,
                 'reservado_hasta'          => null,
                 'lock_version'             => DB::raw('lock_version + 1'),
+                // Contador de reservas que vencieron sin concretarse (KPI de mermas del dashboard).
+                'reservas_expiradas'       => DB::raw('reservas_expiradas + 1'),
             ]);
 
         Log::channel('auditoria')->info('AUDITORIA_RESERVA_EXPIRADA: Liberación de asientos', [
@@ -356,6 +358,9 @@ class CompraService
                 'usuario_id'             => $vendedor->id,
                 'evento_id'              => $eventoId,
                 'vendido_por_usuario_id' => $vendedor->id,
+                // Atribución para el dashboard de personal: quién vendió y desde qué caja.
+                'vendedor_id'            => $vendedor->id,
+                'taquilla_id'            => $vendedor->taquilla_id,
                 'monto_neto'             => $montoNeto,
                 'total_comisiones'       => $totalComisiones,
                 'monto_total'            => $montoTotal,

@@ -2,326 +2,414 @@
 
 namespace Tests\Feature;
 
+use App\Mail\OrganizadorAprobadoMail;
+use App\Models\Asiento;
+use App\Models\LayoutRecinto;
+use App\Models\SolicitudOrganizador;
 use App\Models\Teatro;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
+/**
+ * Contratación SaaS (renta anual por recinto): solicitud con datos fiscales y N recintos con plano,
+ * cotización → aceptación → contrato/pago → aprobación selectiva que materializa los recintos, y
+ * bloqueo de la creación libre de recintos por parte de un organizador.
+ */
 class SolicitudOrganizadorTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function payloadValido(array $overrides = []): array
+    private const NOMBRES = ['Recinto Alfa', 'Recinto Beta', 'Recinto Gamma', 'Recinto Delta', 'Recinto Epsilon'];
+
+    /** Recinto sin plano dibujado: lo genera LayoutGeneratorService (3 filas × 4 asientos → rejilla 4×4 con escenario). */
+    private function recinto(int $i = 0, array $extra = []): array
     {
         return array_merge([
-            'recinto_nombre'    => 'Teatro Gran Recinto',
-            'recinto_direccion' => 'Av. Benito Juárez 123, Centro',
-            'recinto_capacidad' => 500,
-            'telefono_contacto' => '5512345678', // exactamente 10 dígitos
-            'rfc'               => 'XAXX010101000',
-            'descripcion'       => 'Conciertos y obras de teatro.',
+            'nombre' => self::NOMBRES[$i], 'ubicacion' => 'Av. Reforma 100, CDMX', 'capacidad_declarada' => 100,
+            'tipo_escenario' => 'frontal', 'filas' => 3, 'columnas' => 4,
+        ], $extra);
+    }
+
+    private function payload(int $recintos = 1, array $overrides = []): array
+    {
+        return array_merge([
+            'razon_social'         => 'Producciones Escénicas SA de CV',
+            'rfc'                  => 'PES010101AB1',
+            'regimen_fiscal'       => '601 General de Ley Personas Morales',
+            'domicilio_fiscal'     => 'Av. Insurgentes Sur 1000, Col. Del Valle, CDMX',
+            'codigo_postal_fiscal' => '03100',
+            'representante_legal'  => 'María Fernanda López',
+            'telefono_contacto'    => '5512345678',
+            'correo_facturacion'   => 'facturacion@producciones.mx',
+            'descripcion'          => 'Conciertos y obras de teatro.',
+            'recintos'             => array_map(fn ($i) => $this->recinto($i), range(0, $recintos - 1)),
         ], $overrides);
     }
 
+    private function cotizar(SolicitudOrganizador $s, User $admin): void
+    {
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$s->id}/cotizar", [
+            'monto_anual_cotizado' => 120000, 'comision_por_boleto_cotizada' => 12.5, 'notas_cotizacion' => 'Renta anual por 3 recintos.',
+        ])->assertOk()->assertJsonPath('solicitud.estatus', 'cotizada');
+    }
+
+    // ───────────── Envío de la solicitud ─────────────
+
     public function test_invitado_no_puede_solicitar(): void
     {
-        $response = $this->postJson('/api/solicitud-organizador', $this->payloadValido());
-
-        $response->assertStatus(401);
+        $this->postJson('/api/solicitud-organizador', $this->payload())->assertStatus(401);
     }
 
-    public function test_cliente_puede_solicitar_convertirse_en_organizador(): void
+    public function test_cliente_envia_solicitud_con_datos_fiscales_y_multiples_recintos_con_matriz(): void
     {
-        $cliente = User::factory()->create(['estatus_organizador' => 'ninguno']);
+        $cliente = User::factory()->create();
+        $dibujado = $this->recinto(1, [
+            'tipo_escenario' => 'frontal', 'filas' => 2, 'columnas' => 3,
+            'layout_json' => [
+                ['fila' => 0, 'columna' => 0, 'tipo' => 'vacio'], ['fila' => 0, 'columna' => 1, 'tipo' => 'escenario'], ['fila' => 0, 'columna' => 2, 'tipo' => 'vacio'],
+                ['fila' => 1, 'columna' => 0, 'tipo' => 'asiento'], ['fila' => 1, 'columna' => 1, 'tipo' => 'pasillo'], ['fila' => 1, 'columna' => 2, 'tipo' => 'asiento'],
+            ],
+        ]);
+        $payload = $this->payload(1);
+        $payload['recintos'][] = $dibujado;
 
-        $response = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payloadValido());
-
-        $response->assertStatus(200)
+        $res = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $payload)->assertCreated()
+            ->assertJsonPath('solicitud.estatus', 'pendiente_cotizacion')
+            ->assertJsonPath('solicitud.tipo_solicitud', 'alta_organizador')
+            ->assertJsonPath('solicitud.rfc', 'PES010101AB1')
             ->assertJsonPath('usuario.estatus_organizador', 'pendiente')
-            ->assertJsonPath('usuario.solicitud_organizador.recinto_nombre', 'Teatro Gran Recinto');
+            ->assertJsonCount(2, 'solicitud.recintos');
 
-        $this->assertDatabaseHas('usuarios', [
-            'id'                  => $cliente->id,
-            'estatus_organizador' => 'pendiente',
-            'rol'                 => 'cliente',
+        $solicitud = SolicitudOrganizador::findOrFail($res->json('solicitud.id'));
+        $this->assertSame('cliente', $cliente->fresh()->rol);
+        $this->assertSame(0, Teatro::count(), 'Enviar la solicitud no crea recintos');
+
+        $generado = $solicitud->recintos[0];   // sin plano dibujado: lo generó LayoutGeneratorService (escenario + 3 filas)
+        $this->assertSame([4, 4, 'pendiente'], [$generado->filas, $generado->columnas, $generado->estatus_revision]);
+        $this->assertCount(16, $generado->layout_json);
+        $this->assertSame(12, collect($generado->layout_json)->where('tipo', 'asiento')->count());
+
+        $this->assertCount(6, $solicitud->recintos[1]->layout_json);      // el plano dibujado se conserva tal cual
+        $this->assertSame('pasillo', $solicitud->recintos[1]->layout_json[4]['tipo']);
+    }
+
+    public function test_guarda_la_constancia_fiscal_y_la_identificacion(): void
+    {
+        Storage::fake('local');
+        $cliente = User::factory()->create();
+
+        $res = $this->actingAs($cliente)->post('/api/solicitud-organizador', array_merge($this->payload(), [
+            'constancia_fiscal'      => UploadedFile::fake()->create('constancia.pdf', 100, 'application/pdf'),
+            'identificacion_oficial' => UploadedFile::fake()->create('ine.png', 100, 'image/png'),
+        ]), ['Accept' => 'application/json'])->assertCreated();
+
+        $s = SolicitudOrganizador::findOrFail($res->json('solicitud.id'));
+        Storage::disk('local')->assertExists($s->constancia_fiscal_path);
+        Storage::disk('local')->assertExists($s->identificacion_oficial_path);
+        $this->assertArrayNotHasKey('constancia_fiscal_path', $res->json('solicitud'), 'las rutas internas no se exponen al solicitante');
+    }
+
+    public function test_campos_fiscales_y_recintos_son_obligatorios(): void
+    {
+        $cliente = User::factory()->create();
+
+        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', [])->assertStatus(422)
+            ->assertJsonValidationErrors(['razon_social', 'rfc', 'regimen_fiscal', 'domicilio_fiscal', 'codigo_postal_fiscal',
+                'representante_legal', 'telefono_contacto', 'correo_facturacion', 'recintos'])
+            ->assertJsonMissingValidationErrors(['descripcion', 'constancia_fiscal', 'identificacion_oficial']);
+    }
+
+    public function test_valida_el_formato_fiscal_y_los_datos_de_cada_recinto(): void
+    {
+        $cliente = User::factory()->create();
+
+        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload(1, [
+            'rfc' => 'corto', 'codigo_postal_fiscal' => '123', 'telefono_contacto' => 'llamame', 'correo_facturacion' => 'no-es-correo',
+            'representante_legal' => 'Juan 123',
+            'recintos' => [$this->recinto(0, ['nombre' => 'Recinto 2', 'capacidad_declarada' => 0, 'tipo_escenario' => 'circular', 'filas' => 0])],
+        ]))->assertStatus(422)->assertJsonValidationErrors([
+            'rfc', 'codigo_postal_fiscal', 'telefono_contacto', 'correo_facturacion', 'representante_legal',
+            'recintos.0.nombre', 'recintos.0.capacidad_declarada', 'recintos.0.tipo_escenario', 'recintos.0.filas',
         ]);
 
-        $this->assertDatabaseHas('solicitudes_organizador', [
-            'usuario_id'         => $cliente->id,
-            'recinto_nombre'     => 'Teatro Gran Recinto',
-            'recinto_direccion'  => 'Av. Benito Juárez 123, Centro',
-            'recinto_capacidad'  => 500,
-            'telefono_contacto'  => '5512345678',
-            'rfc'                => 'XAXX010101000',
-        ]);
+        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload(1, [
+            'recintos' => [$this->recinto(0, ['nombre' => 'Teatro Ñandú Álvarez'])],
+        ]))->assertCreated();
     }
 
-    public function test_campos_obligatorios_son_requeridos(): void
+    public function test_rechaza_un_plano_que_excede_el_aforo_declarado_y_no_crea_nada(): void
     {
         $cliente = User::factory()->create();
 
-        $response = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', []);
+        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload(1, [
+            'recintos' => [$this->recinto(0, ['capacidad_declarada' => 5])],   // el plano generado tiene 12 butacas
+        ]))->assertStatus(422)->assertJsonValidationErrors(['recintos.0.layout_json']);
 
-        $response->assertStatus(422)
-            ->assertJsonValidationErrors(['recinto_nombre', 'recinto_direccion', 'recinto_capacidad', 'telefono_contacto']);
-
-        // rfc y descripcion son opcionales: no deben aparecer como error.
-        $response->assertJsonMissingValidationErrors(['rfc', 'descripcion']);
+        $this->assertDatabaseCount('solicitudes_organizador', 0);
+        $this->assertSame('ninguno', $cliente->fresh()->estatus_organizador);
     }
 
-    public function test_rechaza_telefono_con_caracteres_invalidos(): void
+    public function test_no_permite_abrir_otra_solicitud_mientras_hay_una_en_proceso(): void
     {
         $cliente = User::factory()->create();
+        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload())->assertCreated();
 
-        $response = $this->actingAs($cliente)->postJson(
-            '/api/solicitud-organizador',
-            $this->payloadValido(['telefono_contacto' => 'llamame@x.com'])
-        );
-
-        $response->assertStatus(422)->assertJsonValidationErrors(['telefono_contacto']);
+        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload())->assertStatus(409);
+        $this->assertDatabaseCount('solicitudes_organizador', 1);
     }
 
-    public function test_rechaza_capacidad_no_positiva(): void
+    public function test_solo_clientes_y_organizadores_aprobados_pueden_solicitar(): void
     {
-        $cliente = User::factory()->create();
-
-        $response = $this->actingAs($cliente)->postJson(
-            '/api/solicitud-organizador',
-            $this->payloadValido(['recinto_capacidad' => 0])
-        );
-
-        $response->assertStatus(422)->assertJsonValidationErrors(['recinto_capacidad']);
-    }
-
-    public function test_rechaza_telefono_que_no_tenga_exactamente_10_digitos(): void
-    {
-        $cliente = User::factory()->create();
-
-        // Corto (9), largo (11), y con formato/símbolos que digits:10 también
-        // rechaza aunque tenga 10 dígitos "visibles" (espacios/+ no cuentan
-        // como dígitos para esta regla — coincide con que el frontend ya ni
-        // deja escribir esos caracteres en el campo).
-        foreach (['551234567', '55123456789', '+52 551234567'] as $telefonoInvalido) {
-            $response = $this->actingAs($cliente)->postJson(
-                '/api/solicitud-organizador',
-                $this->payloadValido(['telefono_contacto' => $telefonoInvalido])
-            );
-
-            $response->assertStatus(422)->assertJsonValidationErrors(['telefono_contacto']);
+        foreach ([User::factory()->admin()->create(), User::factory()->create(['rol' => 'vendedor']),
+                  User::factory()->organizador()->estatusOrganizador('pendiente')->create()] as $u) {
+            $this->actingAs($u)->postJson('/api/solicitud-organizador', $this->payload())->assertStatus(403);
         }
     }
 
-    public function test_rechaza_rfc_con_formato_invalido(): void
+    // ───────────── Flujo completo de estados ─────────────
+
+    public function test_flujo_completo_cotizada_en_espera_pago_y_aprobacion_selectiva_de_3_de_4_recintos(): void
     {
+        Mail::fake();
+        $admin = User::factory()->admin()->create();
         $cliente = User::factory()->create();
 
-        // Muy corto (11) y en minúsculas — ninguno cumple ^[A-Z0-9]{12,13}$
-        $response = $this->actingAs($cliente)->postJson(
-            '/api/solicitud-organizador',
-            $this->payloadValido(['rfc' => 'abc12345678'])
-        );
+        $id = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload(4))->assertCreated()->json('solicitud.id');
+        $s = SolicitudOrganizador::findOrFail($id);
+        $this->assertSame('pendiente_cotizacion', $s->estatus);
 
-        $response->assertStatus(422)->assertJsonValidationErrors(['rfc']);
+        // 1. El admin cotiza.
+        $this->cotizar($s, $admin);
+        $s->refresh();
+        $this->assertEquals(120000, $s->monto_anual_cotizado);
+        $this->assertEquals(12.5, $s->comision_por_boleto_cotizada);
+        $this->assertNotNull($s->cotizada_at);
+
+        // 2. El solicitante ve la cotización y la acepta → en espera de pago.
+        $this->actingAs($cliente)->getJson("/api/solicitudes-organizador/{$id}")->assertOk()->assertJsonPath('estatus', 'cotizada');
+        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id}/aceptar-cotizacion")
+            ->assertOk()->assertJsonPath('solicitud.estatus', 'en_espera_pago');
+        $this->assertNotNull($s->fresh()->aceptada_cliente_at);
+
+        // 3. El admin registra datos de pago y contrato mientras se firma.
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/contrato", [
+            'datos_bancarios_pago' => 'BBVA CLABE 012345678901234567', 'contrato_url' => 'https://contratos.kikiitick.mx/c/123.pdf',
+        ])->assertOk()->assertJsonPath('solicitud.estatus', 'en_espera_pago');
+
+        // 4. Aprobación selectiva: 3 de los 4 recintos.
+        $ids = $s->recintos()->orderBy('id')->pluck('id')->all();
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", [
+            'recintos_aprobados' => [$ids[0], $ids[1], $ids[2]], 'motivos' => [$ids[3] => 'Aforo no verificable.'],
+        ])->assertOk()->assertJsonPath('solicitud.estatus', 'aprobada');
+
+        $cliente->refresh();
+        $this->assertSame(['organizador', 'aprobado'], [$cliente->rol, $cliente->estatus_organizador]);
+
+        // Materialización: teatros + layouts_recinto + asientos reales para los 3 aprobados.
+        $this->assertSame(3, Teatro::where('usuario_id', $cliente->id)->count());
+        foreach (array_slice($ids, 0, 3) as $rid) {
+            $r = $s->recintos()->findOrFail($rid);
+            $this->assertSame('aprobado', $r->estatus_revision);
+            $teatro = Teatro::findOrFail($r->teatro_generado_id);
+            $this->assertSame([$r->nombre, 100], [$teatro->nombre, $teatro->capacidad_total]);
+            $layout = LayoutRecinto::findOrFail($teatro->layout_activo_id);
+            $this->assertSame(['publicado', 1, 4, 4], [$layout->estado, $layout->version, $layout->filas, $layout->columnas]);
+            $this->assertSame(16, Asiento::where('layout_id', $layout->id)->count());
+            $this->assertSame(12, Asiento::where('layout_id', $layout->id)->where('tipo', 'asiento')->count());
+        }
+        $rechazado = $s->recintos()->findOrFail($ids[3]);
+        $this->assertSame(['rechazado', 'Aforo no verificable.', null], [$rechazado->estatus_revision, $rechazado->motivo_rechazo, $rechazado->teatro_generado_id]);
+        $this->assertSame(3, LayoutRecinto::count());
+
+        Mail::assertSent(OrganizadorAprobadoMail::class, 1);
+
+        // Ya organizador, opera solo lo que le asignaron.
+        $this->actingAs($cliente->fresh())->getJson('/api/organizador/teatros')->assertOk()->assertJsonCount(3);
     }
 
-    public function test_solicitud_sin_rfc_es_valida_por_ser_opcional(): void
-    {
-        $cliente = User::factory()->create();
-
-        // El frontend envía '' por defecto cuando el campo opcional queda vacío;
-        // el controlador debe tratarlo como ausente, no como formato inválido.
-        $response = $this->actingAs($cliente)->postJson(
-            '/api/solicitud-organizador',
-            $this->payloadValido(['rfc' => '', 'descripcion' => ''])
-        );
-
-        $response->assertStatus(200);
-        $this->assertDatabaseHas('solicitudes_organizador', [
-            'usuario_id' => $cliente->id,
-            'rfc'        => null,
-        ]);
-    }
-
-    public function test_rechaza_nombre_de_recinto_con_simbolos(): void
-    {
-        $cliente = User::factory()->create();
-
-        $response = $this->actingAs($cliente)->postJson(
-            '/api/solicitud-organizador',
-            $this->payloadValido(['recinto_nombre' => 'Arena #1 @Central!'])
-        );
-
-        $response->assertStatus(422)->assertJsonValidationErrors(['recinto_nombre']);
-    }
-
-    public function test_rechaza_nombre_de_recinto_con_numeros(): void
-    {
-        // Regla endurecida en esta iteración: antes "Sala 1" era válido, ahora
-        // el nombre del recinto no admite NINGÚN dígito, solo letras y espacios.
-        $cliente = User::factory()->create();
-
-        $response = $this->actingAs($cliente)->postJson(
-            '/api/solicitud-organizador',
-            $this->payloadValido(['recinto_nombre' => 'Sala 1'])
-        );
-
-        $response->assertStatus(422)->assertJsonValidationErrors(['recinto_nombre']);
-    }
-
-    public function test_acepta_nombre_de_recinto_con_acentos_y_enie(): void
-    {
-        $cliente = User::factory()->create();
-
-        $response = $this->actingAs($cliente)->postJson(
-            '/api/solicitud-organizador',
-            $this->payloadValido(['recinto_nombre' => 'Salón Fiésta Ñoño'])
-        );
-
-        $response->assertStatus(200);
-        $this->assertDatabaseHas('solicitudes_organizador', [
-            'usuario_id'     => $cliente->id,
-            'recinto_nombre' => 'Salón Fiésta Ñoño',
-        ]);
-    }
-
-    public function test_cliente_con_solicitud_ya_rechazada_puede_reintentar(): void
-    {
-        $cliente = User::factory()->estatusOrganizador('rechazado')->create();
-
-        $response = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payloadValido());
-
-        $response->assertStatus(200);
-        $this->assertDatabaseHas('usuarios', [
-            'id'                  => $cliente->id,
-            'estatus_organizador' => 'pendiente',
-        ]);
-    }
-
-    public function test_reenviar_solicitud_sobreescribe_la_anterior_sin_duplicar(): void
-    {
-        $cliente = User::factory()->estatusOrganizador('rechazado')->create();
-
-        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payloadValido(['recinto_nombre' => 'Nombre Viejo']));
-        $cliente->update(['estatus_organizador' => 'rechazado']); // simula un segundo rechazo
-        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payloadValido(['recinto_nombre' => 'Nombre Nuevo']));
-
-        $this->assertDatabaseCount('solicitudes_organizador', 1);
-        $this->assertDatabaseHas('solicitudes_organizador', [
-            'usuario_id'     => $cliente->id,
-            'recinto_nombre' => 'Nombre Nuevo',
-        ]);
-    }
-
-    public function test_no_permite_duplicar_una_solicitud_pendiente(): void
-    {
-        $cliente = User::factory()->estatusOrganizador('pendiente')->create();
-
-        $response = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payloadValido());
-
-        $response->assertStatus(409);
-        $this->assertDatabaseHas('usuarios', [
-            'id'                  => $cliente->id,
-            'estatus_organizador' => 'pendiente',
-        ]);
-    }
-
-    public function test_un_organizador_ya_aprobado_no_puede_volver_a_solicitar(): void
-    {
-        // rol y estatus_organizador siempre cambian juntos en aprobarOrganizador()
-        // (nunca queda estatus_organizador='aprobado' con rol='cliente'), así que
-        // el guard de rol (403) del controlador se dispara antes que el de
-        // estatus (409) — el 409 "ya es organizador" es defensivo, para el caso
-        // hipotético de una fila inconsistente, no el camino normal.
-        $organizador = User::factory()->organizador()->create();
-
-        $response = $this->actingAs($organizador)->postJson('/api/solicitud-organizador', $this->payloadValido());
-
-        $response->assertStatus(403);
-    }
-
-    public function test_un_rol_distinto_de_cliente_no_puede_solicitar(): void
+    public function test_el_cliente_declina_la_cotizacion_y_conserva_el_rol_cliente(): void
     {
         $admin = User::factory()->admin()->create();
+        $cliente = User::factory()->create();
+        $id = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload(2))->json('solicitud.id');
+        $this->cotizar(SolicitudOrganizador::findOrFail($id), $admin);
 
-        $response = $this->actingAs($admin)->postJson('/api/solicitud-organizador', $this->payloadValido());
+        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id}/declinar-cotizacion", ['motivo' => 'Fuera de presupuesto.'])
+            ->assertOk()->assertJsonPath('solicitud.estatus', 'rechazada');
 
-        $response->assertStatus(403);
+        $s = SolicitudOrganizador::findOrFail($id);
+        $this->assertSame('Fuera de presupuesto.', $s->motivo_rechazo);
+        $this->assertSame(2, $s->recintos()->where('estatus_revision', 'rechazado')->count());
+        $cliente->refresh();
+        $this->assertSame(['cliente', 'rechazado'], [$cliente->rol, $cliente->estatus_organizador]);
+        $this->assertSame(0, Teatro::count());
+
+        // Puede volver a intentarlo con una solicitud nueva (el histórico se conserva).
+        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload())->assertCreated();
+        $this->assertSame(2, SolicitudOrganizador::where('usuario_id', $cliente->id)->count());
     }
 
-    public function test_flujo_completo_solicitud_y_aprobacion_por_admin(): void
+    public function test_el_admin_puede_rechazar_la_solicitud_y_el_cliente_sigue_siendo_cliente(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $cliente = User::factory()->create();
+        $id = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload())->json('solicitud.id');
+
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/rechazar", ['motivo' => 'Documentos ilegibles.'])
+            ->assertOk()->assertJsonPath('solicitud.estatus', 'rechazada');
+
+        $this->assertSame(['cliente', 'rechazado'], [$cliente->fresh()->rol, $cliente->fresh()->estatus_organizador]);
+        $this->assertSame(0, Teatro::count());
+    }
+
+    public function test_transiciones_invalidas_se_rechazan_con_409_y_la_aprobacion_exige_recintos_validos(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $cliente = User::factory()->create();
+        $id = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload(2))->json('solicitud.id');
+        $s = SolicitudOrganizador::findOrFail($id);
+        $rid = $s->recintos()->value('id');
+
+        // Sin cotizar no se puede aceptar ni aprobar.
+        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id}/aceptar-cotizacion")->assertStatus(409);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertStatus(409);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/contrato", ['contrato_url' => 'https://x.mx/c.pdf'])->assertStatus(409);
+
+        // La cotización exige montos válidos.
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/cotizar", ['monto_anual_cotizado' => 0, 'comision_por_boleto_cotizada' => -1])
+            ->assertStatus(422)->assertJsonValidationErrors(['monto_anual_cotizado', 'comision_por_boleto_cotizada']);
+
+        $this->cotizar($s, $admin);
+        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id}/aceptar-cotizacion")->assertOk();
+
+        // Aprobación: al menos un recinto y solo de esta solicitud.
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => []])->assertStatus(422);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [999999]])
+            ->assertStatus(422)->assertJsonValidationErrors(['recintos_aprobados']);
+        $this->assertSame(0, Teatro::count());
+
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertOk();
+        // Una solicitud aprobada ya no se puede volver a aprobar ni rechazar.
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertStatus(409);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/rechazar")->assertStatus(409);
+        $this->assertSame(1, Teatro::count());
+    }
+
+    public function test_solo_el_admin_gestiona_cotizaciones_y_solo_el_dueno_ve_su_solicitud(): void
     {
         $cliente = User::factory()->create();
-        $admin = User::factory()->admin()->create();
+        $otro = User::factory()->create();
+        $id = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload())->json('solicitud.id');
 
-        $this->actingAs($cliente)
-            ->postJson('/api/solicitud-organizador', $this->payloadValido())
-            ->assertStatus(200);
+        foreach (['cotizar', 'contrato', 'aprobar', 'rechazar'] as $accion) {
+            $this->actingAs($cliente)->putJson("/api/admin/solicitudes-organizador/{$id}/{$accion}")->assertStatus(403);
+        }
+        $this->actingAs($cliente)->getJson('/api/admin/solicitudes-organizador')->assertStatus(403);
 
-        // La solicitud debe aparecer en la cola de revisión del admin, con los
-        // datos reales de recinto/contacto (no placeholders).
-        $this->actingAs($admin)
-            ->getJson('/api/admin/solicitudes-organizador')
-            ->assertStatus(200)
-            ->assertJsonFragment(['id' => $cliente->id])
-            ->assertJsonFragment(['recinto_nombre' => 'Teatro Gran Recinto']);
-
-        $this->actingAs($admin)
-            ->putJson("/api/admin/organizador/{$cliente->id}/aprobar")
-            ->assertStatus(200);
-
-        $this->assertDatabaseHas('usuarios', [
-            'id'                  => $cliente->id,
-            'rol'                 => 'organizador',
-            'estatus_organizador' => 'aprobado',
-        ]);
+        $this->actingAs($otro)->getJson("/api/solicitudes-organizador/{$id}")->assertNotFound();
+        $this->actingAs($otro)->postJson("/api/solicitudes-organizador/{$id}/aceptar-cotizacion")->assertNotFound();
+        $this->actingAs($otro)->getJson('/api/solicitudes-organizador')->assertOk()->assertJsonCount(0);
+        $this->actingAs($cliente)->getJson('/api/solicitudes-organizador')->assertOk()->assertJsonCount(1);
     }
 
-    public function test_aprobar_solicitud_del_autoservicio_crea_el_teatro_automaticamente(): void
+    public function test_el_admin_lista_y_filtra_las_solicitudes_por_estatus(): void
     {
+        $admin = User::factory()->admin()->create();
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $this->actingAs($a)->postJson('/api/solicitud-organizador', $this->payload());
+        $idB = $this->actingAs($b)->postJson('/api/solicitud-organizador', $this->payload(2))->json('solicitud.id');
+        $this->cotizar(SolicitudOrganizador::findOrFail($idB), $admin);
+
+        $this->actingAs($admin)->getJson('/api/admin/solicitudes-organizador')->assertOk()->assertJsonCount(2);
+        $this->actingAs($admin)->getJson('/api/admin/solicitudes-organizador?estatus=cotizada')->assertOk()
+            ->assertJsonCount(1)->assertJsonPath('0.id', $idB)->assertJsonPath('0.usuario.correo', $b->correo)->assertJsonCount(2, '0.recintos');
+        $this->actingAs($admin)->getJson("/api/admin/solicitudes-organizador/{$idB}")->assertOk()->assertJsonPath('recintos.0.layout_json.0.tipo', 'vacio');
+    }
+
+    // ───────────── Ampliación de recintos y bloqueo de creación libre ─────────────
+
+    public function test_un_organizador_aprobado_amplia_sus_recintos_reutilizando_sus_datos_fiscales(): void
+    {
+        Mail::fake();
+        $admin = User::factory()->admin()->create();
         $cliente = User::factory()->create();
-        $admin = User::factory()->admin()->create();
+        $id1 = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload())->json('solicitud.id');
+        $this->cotizar(SolicitudOrganizador::findOrFail($id1), $admin);
+        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id1}/aceptar-cotizacion");
+        $rid = SolicitudOrganizador::findOrFail($id1)->recintos()->value('id');
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id1}/aprobar", ['recintos_aprobados' => [$rid]])->assertOk();
+        $this->assertSame(1, Teatro::where('usuario_id', $cliente->id)->count());
 
-        $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payloadValido([
-            'recinto_nombre'    => 'Arena Central',
-            'recinto_direccion' => 'Calle Falsa 123',
-            'recinto_capacidad' => 800,
-        ]))->assertStatus(200);
+        // Ampliación: sin datos fiscales (se reutilizan los aprobados), con 2 recintos nuevos.
+        $res = $this->actingAs($cliente->fresh())->postJson('/api/solicitud-organizador', [
+            'recintos' => [$this->recinto(1), $this->recinto(2)],
+        ])->assertCreated()->assertJsonPath('solicitud.tipo_solicitud', 'ampliacion_recintos')->assertJsonPath('solicitud.rfc', 'PES010101AB1');
+        $id2 = $res->json('solicitud.id');
 
-        $this->assertDatabaseMissing('teatros', ['usuario_id' => $cliente->id]);
+        // Mientras se tramita sigue operando con normalidad.
+        $this->assertSame(['organizador', 'aprobado'], [$cliente->fresh()->rol, $cliente->fresh()->estatus_organizador]);
+        $this->actingAs($cliente->fresh())->getJson('/api/organizador/teatros')->assertOk()->assertJsonCount(1);
 
-        $this->actingAs($admin)
-            ->putJson("/api/admin/organizador/{$cliente->id}/aprobar")
-            ->assertStatus(200);
+        $this->cotizar(SolicitudOrganizador::findOrFail($id2), $admin);
+        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id2}/aceptar-cotizacion")->assertOk();
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id2}/aprobar", [
+            'recintos_aprobados' => SolicitudOrganizador::findOrFail($id2)->recintos()->pluck('id')->all(),
+        ])->assertOk();
 
-        $this->assertDatabaseHas('teatros', [
-            'usuario_id'      => $cliente->id,
-            'nombre'          => 'Arena Central',
-            'ubicacion'       => 'Calle Falsa 123',
-            'capacidad_total' => 800,
-        ]);
-
-        $teatro = Teatro::where('usuario_id', $cliente->id)->firstOrFail();
-        $this->assertNotNull($teatro->layout_activo_id);
-        $this->assertTrue(\App\Models\Asiento::where('layout_id', $teatro->layout_activo_id)->where('tipo', 'asiento')->exists()); // plano inicial generado
+        $this->assertSame(3, Teatro::where('usuario_id', $cliente->id)->count());
+        Mail::assertSent(OrganizadorAprobadoMail::class, 1);   // el correo de bienvenida solo se envía al promover
     }
 
-    public function test_aprobar_no_duplica_teatro_si_ya_existe(): void
+    public function test_un_organizador_no_puede_crear_recintos_directamente(): void
     {
-        // Camino de invitado (registerOrganizador): ya trae su propio Teatro
-        // creado desde el registro, sin pasar por solicitudes_organizador.
-        $organizadorPendiente = User::factory()->estatusOrganizador('pendiente')->create();
-        Teatro::create([
-            'usuario_id'      => $organizadorPendiente->id,
-            'nombre'          => 'Teatro Ya Existente',
-            'ubicacion'       => 'Ya Registrado 456',
-            'capacidad_total' => 300,
-        ]);
-        $admin = User::factory()->admin()->create();
+        $org = User::factory()->organizador()->create();
 
-        $this->actingAs($admin)
-            ->putJson("/api/admin/organizador/{$organizadorPendiente->id}/aprobar")
-            ->assertStatus(200);
+        $this->actingAs($org)->postJson('/api/organizador/teatros', [
+            'nombre' => 'Foro Libre', 'ubicacion' => 'CDMX', 'capacidad_total' => 100,
+            'filas_totales' => 3, 'asientos_por_fila' => 4, 'pasillos_slots' => [], 'posicion_escenario' => 'arriba',
+        ])->assertStatus(403);
 
-        $this->assertDatabaseCount('teatros', 1);
+        $this->assertSame(0, Teatro::count());
+    }
+
+    public function test_el_admin_conserva_el_alta_directa_de_recintos(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())->postJson('/api/organizador/teatros', [
+            'nombre' => 'Foro Admin', 'ubicacion' => 'CDMX', 'capacidad_total' => 100,
+            'filas_totales' => 3, 'asientos_por_fila' => 4, 'pasillos_slots' => [], 'posicion_escenario' => 'arriba',
+        ])->assertCreated();
+    }
+
+    // ───────────── Registro directo de organizador ─────────────
+
+    public function test_el_registro_de_organizador_crea_cuenta_cliente_y_solicitud_sin_recintos(): void
+    {
+        Mail::fake();
+        $res = $this->postJson('/api/registro-organizador', array_merge($this->payload(2), [
+            'nombre' => 'Laura Pérez', 'correo' => 'laura@producciones.mx', 'contrasena' => 'secreta123',
+        ]))->assertCreated();
+
+        $u = User::where('correo', 'laura@producciones.mx')->firstOrFail();
+        $this->assertSame(['cliente', 'pendiente'], [$u->rol, $u->estatus_organizador]);
+        $this->assertSame('pendiente_cotizacion', $u->solicitudOrganizador->estatus);
+        $this->assertCount(2, $u->solicitudOrganizador->recintos);
+        $this->assertSame(0, Teatro::count());
+        $this->assertNull($u->correo_verificado_at);
+        $this->assertSame($u->id, $res->json('user.id'));
+    }
+
+    public function test_el_registro_de_organizador_con_plano_invalido_no_deja_cuenta_huerfana(): void
+    {
+        $this->postJson('/api/registro-organizador', array_merge($this->payload(1, [
+            'recintos' => [$this->recinto(0, ['capacidad_declarada' => 2])],
+        ]), ['nombre' => 'Laura Pérez', 'correo' => 'laura@producciones.mx', 'contrasena' => 'secreta123']))->assertStatus(422);
+
+        $this->assertDatabaseMissing('usuarios', ['correo' => 'laura@producciones.mx']);
+        $this->assertDatabaseCount('solicitudes_organizador', 0);
     }
 }

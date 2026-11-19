@@ -78,6 +78,16 @@ class AccesoYDashboardTest extends TestCase
         $this->assertNotNull($a->fresh()->escaneado_at);
     }
 
+    public function test_la_validacion_registra_quien_escaneo_el_boleto(): void
+    {
+        [, [$a]] = $this->venta();
+        $cajero = User::factory()->create(['rol' => 'vendedor', 'organizador_padre_id' => $this->org->id]);
+
+        $this->actingAs($cajero)->postJson('/api/accesos/validar', ['codigo' => $a->token_qr])->assertOk();
+
+        $this->assertSame($cajero->id, $a->fresh()->validado_por_usuario_id);
+    }
+
     public function test_segundo_escaneo_del_mismo_boleto_es_rechazado(): void
     {
         [, [$a]] = $this->venta();

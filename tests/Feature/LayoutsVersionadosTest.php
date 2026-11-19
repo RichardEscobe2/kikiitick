@@ -18,15 +18,23 @@ class LayoutsVersionadosTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * Un organizador ya no crea recintos por su cuenta (modelo SaaS: los recibe al aprobarse una solicitud),
+     * así que el alta pasa por el endpoint como admin y el recinto se asigna al organizador de la prueba.
+     */
     private function crearRecinto(User $org, array $extra = []): array
     {
-        $res = $this->actingAs($org)->postJson('/api/organizador/teatros', array_merge([
+        $admin = User::factory()->admin()->create();
+        $res = $this->actingAs($admin)->postJson('/api/organizador/teatros', array_merge([
             'nombre' => 'Foro Prueba', 'ubicacion' => 'CDMX', 'capacidad_total' => 300,
             'filas_totales' => 5, 'asientos_por_fila' => 10, 'pasillos_slots' => [],
             'posicion_escenario' => 'arriba',
         ], $extra));
 
-        return [$res, Teatro::latest('id')->first()];
+        $teatro = Teatro::latest('id')->first();
+        $teatro?->update(['usuario_id' => $org->id]);
+
+        return [$res, $teatro?->fresh()];
     }
 
     private function evento(Teatro $teatro, ?int $layoutId = null): Evento

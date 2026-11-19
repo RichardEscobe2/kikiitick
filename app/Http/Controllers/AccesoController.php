@@ -83,7 +83,7 @@ class AccesoController extends Controller
                 return $this->respuesta(409, 'ya_utilizado', 'Este boleto ya fue utilizado.', $acceso, $evento);
             }
 
-            $acceso->update(['estatus' => 'validado', 'escaneado_at' => now()]);
+            $acceso->update(['estatus' => 'validado', 'escaneado_at' => now(), 'validado_por_usuario_id' => $user->id]);
             $this->auditar('valido', $acceso, $user);
 
             return $this->respuesta(200, 'valido', 'Acceso válido.', $acceso, $evento);

@@ -18,6 +18,7 @@ class AsientoEvento extends Model
         'venta_id',
         'estado',
         'lock_version',
+        'reservas_expiradas',
         'reservado_por_usuario_id',
         'reservado_hasta',
     ];

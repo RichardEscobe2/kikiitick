@@ -75,7 +75,14 @@ class TeatroController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
-        if ($error = $this->verificarEstatusOrganizador($user)) return $error;
+
+        // Modelo SaaS: un organizador NO crea recintos por su cuenta; los recibe al aprobarse una solicitud
+        // (alta o ampliación). Solo un admin puede dar de alta un recinto directamente.
+        if ($user->rol !== 'admin') {
+            return response()->json([
+                'message' => 'Los organizadores no pueden crear recintos directamente. Envía una solicitud de ampliación de recintos.'
+            ], 403);
+        }
 
         $validated = $request->validate([
             'nombre'             => ['required', 'string', 'max:255', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/'],

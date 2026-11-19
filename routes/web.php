@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminSolicitudController;
+use App\Http\Controllers\SolicitudOrganizadorController;
 use App\Http\Controllers\TeatroController;
 use App\Http\Controllers\AccesoController;
 use App\Http\Controllers\LayoutRecintoController;
@@ -85,10 +87,13 @@ Route::prefix('api')->group(function () {
         Route::delete('/usuarios/{id}', [AdminController::class, 'destroy']);
         Route::put('/usuarios/{id}/contrasena', [AdminController::class, 'cambiarContrasena']);
 
-        // Rutas de Solicitudes de Organizador
-        Route::get('/solicitudes-organizador', [AdminController::class, 'getSolicitudesOrganizador']);
-        Route::put('/organizador/{id}/aprobar', [AdminController::class, 'aprobarOrganizador']);
-        Route::put('/organizador/{id}/rechazar', [AdminController::class, 'rechazarOrganizador']);
+        // 🧾 Contratación SaaS (renta anual por recinto): cotizar → contrato/pago → aprobación selectiva
+        Route::get('/solicitudes-organizador', [AdminSolicitudController::class, 'index']);
+        Route::get('/solicitudes-organizador/{id}', [AdminSolicitudController::class, 'show']);
+        Route::put('/solicitudes-organizador/{id}/cotizar', [AdminSolicitudController::class, 'cotizar']);
+        Route::put('/solicitudes-organizador/{id}/contrato', [AdminSolicitudController::class, 'contrato']);
+        Route::put('/solicitudes-organizador/{id}/aprobar', [AdminSolicitudController::class, 'aprobar']);
+        Route::put('/solicitudes-organizador/{id}/rechazar', [AdminSolicitudController::class, 'rechazar']);
 
         // Visor de auditoría (solo lectura del canal 'auditoria')
         Route::get('/logs/auditoria', [AdminController::class, 'getLogsAuditoria']);
@@ -116,7 +121,11 @@ Route::prefix('api')->group(function () {
         // organizador (a diferencia de /registro-organizador, que es para
         // invitados y crea cuenta + Teatro desde cero). Autorización por rol
         // dentro del controlador, mismo patrón que /boletos/comprar-pos arriba.
-        Route::post('/solicitud-organizador', [AuthController::class, 'solicitudOrganizador']);
+        Route::post('/solicitud-organizador', [SolicitudOrganizadorController::class, 'store']);
+        Route::get('/solicitudes-organizador', [SolicitudOrganizadorController::class, 'index']);
+        Route::get('/solicitudes-organizador/{id}', [SolicitudOrganizadorController::class, 'show']);
+        Route::post('/solicitudes-organizador/{id}/aceptar-cotizacion', [SolicitudOrganizadorController::class, 'aceptarCotizacion']);
+        Route::post('/solicitudes-organizador/{id}/declinar-cotizacion', [SolicitudOrganizadorController::class, 'declinarCotizacion']);
 
         // 🎫 Compra/reserva de boletos: acción de cualquier cliente autenticado
         Route::post('/boletos/reservar', [CompraController::class, 'reservarAsientos']);
@@ -172,6 +181,7 @@ Route::prefix('api')->group(function () {
         Route::put('/organizador/zonas-evento/{id}', [EventoComercialController::class, 'actualizarZona']);
         Route::delete('/organizador/zonas-evento/{id}', [EventoComercialController::class, 'eliminarZona']);
         Route::post('/organizador/eventos/{id}/publicar', [EventoComercialController::class, 'publicar']);
+        Route::get('/organizador/dashboard', [DashboardOrganizadorController::class, 'resumen']);
         Route::get('/organizador/eventos/{id}/dashboard', [DashboardOrganizadorController::class, 'show']);
         Route::get('/organizador/eventos/{id}/dashboard/export', [DashboardOrganizadorController::class, 'exportar']);
 

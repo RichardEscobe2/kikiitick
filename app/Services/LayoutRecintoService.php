@@ -69,6 +69,28 @@ class LayoutRecintoService
         });
     }
 
+    /**
+     * Primer layout de un recinto a partir de un plano ya dibujado (celdas explícitas): lo valida contra el
+     * aforo del recinto, nace publicado y queda como plano activo.
+     *
+     * @param array<int,array{fila:int,columna:int,tipo:string}> $celdas
+     * @throws LayoutInvalidoException
+     */
+    public function crearInicialDesdeCeldas(Teatro $teatro, int $filas, int $columnas, string $tipoEscenario, array $celdas): LayoutRecinto
+    {
+        $this->lanzarSiInvalido($teatro, $filas, $columnas, $tipoEscenario, $celdas);
+
+        return DB::transaction(function () use ($teatro, $filas, $columnas, $tipoEscenario, $celdas) {
+            $layout = $this->persistirNuevo($teatro, [
+                'filas' => $filas, 'columnas' => $columnas, 'tipo_escenario' => $tipoEscenario, 'celdas' => $celdas,
+            ], 'publicado');
+            $layout->update(['publicado_at' => now()]);
+            $teatro->update(['layout_activo_id' => $layout->id]);
+
+            return $layout;
+        });
+    }
+
     /** Nueva versión en borrador generada desde parámetros. @throws InvalidArgumentException|LayoutInvalidoException */
     public function crearBorradorGenerado(Teatro $teatro, string $tipo, int $filas, int $asientosPorFila, array $pasillos): LayoutRecinto
     {

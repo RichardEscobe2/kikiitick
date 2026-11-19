@@ -7,6 +7,7 @@ use App\Models\AsientoEvento;
 use App\Models\Evento;
 use App\Models\Teatro;
 use App\Models\ZonaEvento;
+use App\Services\KpiOrganizadorService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,27 @@ class DashboardOrganizadorController extends Controller
         }
 
         return $q->find($id);
+    }
+
+    /**
+     * GET /api/organizador/dashboard — KPIs consolidados del organizador (o del admin) sobre SUS recintos:
+     * financieros, pérdidas/mermas, ocupación por recinto/evento y rendimiento de personal y taquillas.
+     * Filtros opcionales: desde, hasta, evento_id, teatro_id (ver KpiOrganizadorService).
+     */
+    public function resumen(Request $request, KpiOrganizadorService $kpis)
+    {
+        $filtros = $request->validate([
+            'desde'     => 'nullable|date',
+            'hasta'     => 'nullable|date|after_or_equal:desde',
+            'evento_id' => 'nullable|integer',
+            'teatro_id' => 'nullable|integer',
+        ]);
+
+        $datos = $kpis->calcular($request->user(), $filtros);
+
+        return $datos === null
+            ? response()->json(['message' => 'Recinto o evento no encontrado o no autorizado.'], 404)
+            : response()->json($datos);
     }
 
     public function show(Request $request, $id)
