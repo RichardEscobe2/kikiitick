@@ -1,13 +1,13 @@
 import {
-    Building2, DoorOpen, FileText, Inbox, LayoutDashboard, ScrollText, Store, Ticket, UserRound, Users,
+    Building2, Compass, DoorOpen, FileText, Inbox, LayoutDashboard, ScrollText, Store, Ticket, UserRound, Users,
 } from 'lucide-vue-next';
 
 /**
  * Navegación declarativa. Un cambio de menú se hace aquí y en ningún otro archivo.
  *
- * - AREAS: secciones de cada módulo; salen como pestañas en la sub-barra bajo el Navbar corporativo.
- *   La sub-barra sigue al ÁREA de la ruta, no al rol: un admin que soporta a un organizador ve las pestañas del
- *   organizador. Una sección con `roles` solo se ofrece a esos roles.
+ * - AREAS: módulos y los roles con acceso (guardas de ruta). Solo «sitio» muestra sus secciones como sub-barra
+ *   (herramientas con estado de conexión); administración y panel del organizador navegan desde el menú de cuenta.
+ *   Una sección con `roles` solo se ofrece a esos roles.
  * - MENU_CUENTA: opciones del menú desplegable del Navbar por rol (grupos separados por una línea).
  * No hay entradas de "Finanzas" ni "Configuración": no existen módulos que las respalden.
  */
@@ -47,20 +47,25 @@ const MIS_BOLETOS = { label: 'Mis boletos', to: '/mis-boletos', icon: Ticket };
 const MI_PERFIL = { label: 'Mi perfil', to: '/perfil', icon: UserRound };
 const SOLICITAR = { label: 'Solicitar ser organizador', to: '/solicitud/nueva', icon: Building2 };
 const MIS_SOLICITUDES = { label: 'Mis solicitudes', to: '/mis-solicitudes', icon: FileText };
+const EXPLORAR = { label: 'Explorar cartelera', to: '/', icon: Compass };
+const DASHBOARD = { label: 'Dashboard', to: '/organizador/dashboard', icon: LayoutDashboard };
+const RECINTOS = { label: 'Mis recintos', to: '/organizador/recintos', icon: Building2 };
+const EVENTOS = { label: 'Eventos', to: '/organizador/eventos', icon: Ticket };
+const TAQUILLAS = { label: 'Taquillas y personal', to: '/organizador/taquillas', icon: Store };
 const POS = { label: 'Taquilla POS', to: '/pos', icon: Store };
 const PUERTA = { label: 'Control de acceso', to: '/puerta', icon: DoorOpen };
 
 /** Opciones del menú de cuenta por rol: arreglo de grupos. «Cerrar sesión» lo añade siempre el propio menú. */
 export const MENU_CUENTA = {
     cliente: [[MIS_BOLETOS, MI_PERFIL], [SOLICITAR, MIS_SOLICITUDES]],
-    admin: [AREAS.admin.secciones, [MI_PERFIL]],
+    // El admin conserva por RBAC la operación del organizador (soporte y supervisión): todo vive en este menú.
+    admin: [
+        AREAS.admin.secciones,
+        [DASHBOARD, RECINTOS, EVENTOS, TAQUILLAS, POS, PUERTA],
+        [EXPLORAR, MIS_BOLETOS, MI_PERFIL],
+    ],
     organizador: [
-        [
-            { label: 'Dashboard', to: '/organizador/dashboard', icon: LayoutDashboard },
-            { label: 'Mis recintos', to: '/organizador/recintos', icon: Building2 },
-            { label: 'Eventos', to: '/organizador/eventos', icon: Ticket },
-            { label: 'Taquillas y personal', to: '/organizador/taquillas', icon: Store },
-        ],
+        [DASHBOARD, RECINTOS, EVENTOS, TAQUILLAS],
         [POS, PUERTA],
         [MIS_BOLETOS, MI_PERFIL, MIS_SOLICITUDES],
     ],

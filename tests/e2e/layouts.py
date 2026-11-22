@@ -23,12 +23,12 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8000")
 OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-e2e")
 os.makedirs(OUT, exist_ok=True)
-PASSWORD = "password123"
+PASSWORD = "KikiiTick#2026"
 
 USUARIOS = {
     "admin": "admin@kikiitick.com",
     "organizador": "organizador@kikiitick.com",
-    "vendedor": "taquilla@kikiitick.com",
+    "vendedor": "vendedor@kikiitick.com",
     "acceso": "acceso@kikiitick.com",
     "cliente": "cliente@kikiitick.com",
 }
@@ -53,9 +53,12 @@ PROHIBIDO = {
     "acceso": {"/pos": "/puerta", "/admin/usuarios": "/puerta", "/organizador/dashboard": "/puerta"},
     "cliente": {"/admin/solicitudes": "/", "/organizador/dashboard": "/", "/pos": "/", "/puerta": "/"},
 }
+# Opciones que el menú de cuenta debe ofrecer según el rol (el backoffice ya no tiene sub-barra de pestañas).
 MENU = {
-    "admin": ["Solicitudes", "Usuarios", "Bitácora de auditoría"],
-    "organizador": ["Dashboard", "Mis recintos", "Eventos", "Taquillas", "Personal de puerta", "Mis solicitudes"],
+    "admin": ["Solicitudes", "Usuarios", "Bitácora de auditoría", "Dashboard", "Mis recintos", "Eventos", "Taquillas y personal",
+              "Taquilla POS", "Control de acceso", "Explorar cartelera", "Mis boletos", "Mi perfil", "Cerrar sesión"],
+    "organizador": ["Dashboard", "Mis recintos", "Eventos", "Taquillas y personal", "Taquilla POS", "Control de acceso",
+                    "Mis boletos", "Mi perfil", "Mis solicitudes", "Cerrar sesión"],
 }
 
 fallos = []
@@ -134,10 +137,12 @@ with sync_playwright() as p:
             ok(esperar_layout(page, layout), f"{rol}: {path} debe montar el layout {layout}")
             if area:
                 ok(page.locator('[data-layout="backoffice"]').get_attribute("data-area") == area, f"{rol}: {path} debe ser del área {area}")
-                esperado = MENU[area]
-                menu = page.locator('[data-testid="subnavegacion"] nav').first.locator("a").all_inner_texts()
-                ok([m.strip() for m in menu] == esperado, f"{rol}: pestañas de {path} = {menu}, esperado {esperado}")
+                ok(page.locator('[data-testid="subnavegacion"]').count() == 0, f"{rol}: {path} no debe duplicar el menú con una sub-barra")
+                page.click('button[aria-label="Menú de perfil"]')
+                menu = [m.strip() for m in page.locator('[role="menu"] [role="menuitem"]').all_inner_texts()]
+                ok(menu == MENU[rol], f"{rol}: menú de cuenta en {path} = {menu}, esperado {MENU[rol]}")
                 ok("Finanzas" not in " ".join(menu) and "Configuración" not in " ".join(menu), f"{rol}: el menú no debe tener Finanzas/Configuración")
+                page.keyboard.press("Escape")
             ok(page.locator("main").count() >= 1, f"{rol}: {path} debe tener <main>")
             nombre = f"{rol}_{layout}_{path.strip('/').replace('/', '-') or 'home'}.png"
             if rol in ("admin", "organizador", "vendedor", "acceso") and path in ("/admin/solicitudes", "/organizador/dashboard", "/pos", "/puerta", "/mis-solicitudes"):
@@ -191,8 +196,10 @@ with sync_playwright() as p:
     page.click('[data-testid="tema"]')
     ok(page.evaluate("document.documentElement.classList.contains('dark')"), "backoffice: el interruptor activa el modo oscuro")
     page.wait_for_timeout(500)  # deja terminar la transición de colores antes de medir/capturar
-    muted = page.evaluate("getComputedStyle(document.querySelectorAll('[data-testid=\"subnavegacion\"] nav a')[1]).color")
-    ok(muted != "rgb(70, 69, 85)", f"backoffice oscuro: el texto secundario de la sub-barra sigue con el color claro ({muted})")
+    page.click('button[aria-label="Menú de perfil"]')
+    page.wait_for_timeout(300)
+    item = page.evaluate("getComputedStyle(document.querySelector('[role=\"menu\"] [role=\"menuitem\"]')).color")
+    ok(item != "rgb(70, 69, 85)", f"backoffice oscuro: el texto del menú de cuenta sigue con el color claro ({item})")
     page.screenshot(path=f"{OUT}/backoffice_oscuro.png")
     ctx.close()
     browser.close()

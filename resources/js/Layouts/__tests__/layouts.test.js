@@ -120,36 +120,20 @@ describe('OnboardingB2BLayout', () => {
 });
 
 describe('BackofficeLayout', () => {
-    const pestanas = (w) => w.find('[data-testid="subnavegacion"] nav').findAll('a').map((a) => a.text());
-
-    it('usa el Navbar corporativo y no tiene barra lateral ni barra superior propia', async () => {
-        const w = await montar(BackofficeLayout, { area: 'admin' }, 'admin');
-        expect(w.find('navbar-stub').exists()).toBe(true);
-        expect(w.find('aside').exists()).toBe(false);
-        expect(w.find('[data-testid="abrir-menu"]').exists()).toBe(false);
-        expect(w.find('nav[aria-label="Navegación principal"]').exists()).toBe(false);
-    });
-
-    it('área admin con rol admin: sub-barra de administración y sin entradas de organizador', async () => {
-        const w = await montar(BackofficeLayout, { area: 'admin' }, 'admin');
-        expect(w.find('[data-layout="backoffice"]').attributes('data-area')).toBe('admin');
-        expect(w.find('[data-testid="subnavegacion"]').text()).toContain('Administración');
-        expect(pestanas(w)).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría']);
-    });
-
-    it('área organizador: pestañas del organizador, también para un admin que entra a soportarlo', async () => {
-        for (const rol of ['organizador', 'admin']) {
-            const w = await montar(BackofficeLayout, { area: 'organizador' }, rol);
-            expect(pestanas(w)).toContain('Mis recintos');
-            expect(pestanas(w)).toContain('Personal de puerta');
-            expect(pestanas(w).join()).not.toMatch(/Finanzas|Configuración|Usuarios/);
+    it('usa el Navbar corporativo y no tiene barra lateral, barra superior ni sub-barra de pestañas', async () => {
+        for (const area of ['admin', 'organizador']) {
+            const w = await montar(BackofficeLayout, { area }, 'admin');
+            expect(w.find('navbar-stub').exists()).toBe(true);
+            expect(w.find('[data-layout="backoffice"]').attributes('data-area')).toBe(area);
+            expect(w.find('aside').exists()).toBe(false);
+            expect(w.find('[data-testid="subnavegacion"]').exists()).toBe(false);
+            expect(w.find('nav[aria-label="Navegación principal"]').exists()).toBe(false);
         }
     });
 
-    it('la sub-barra queda justo debajo del Navbar y la vista dentro de main', async () => {
+    it('el Navbar queda arriba y la vista dentro de un único main', async () => {
         const w = await montar(BackofficeLayout, { area: 'admin' }, 'admin');
-        const html = w.html();
-        expect(html.indexOf('<navbar-stub')).toBeLessThan(html.indexOf('data-testid="subnavegacion"'));
+        expect(w.html().indexOf('<navbar-stub')).toBeLessThan(w.html().indexOf('<main'));
         expect(w.findAll('main')).toHaveLength(1);
         expect(w.find('main #hijo').exists()).toBe(true);
     });

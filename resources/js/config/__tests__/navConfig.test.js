@@ -53,8 +53,10 @@ describe('navConfig', () => {
             expect(etiquetas('cliente')).toEqual(['Mis boletos', 'Mi perfil', 'Solicitar ser organizador', 'Mis solicitudes']);
         });
 
-        it('admin: solicitudes, usuarios, bitácora y su perfil', () => {
-            expect(etiquetas('admin')).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Mi perfil']);
+        it('admin: administración, operación y supervisión, y cuenta (en tres grupos)', () => {
+            expect(menuCuentaPara('admin')).toHaveLength(3);
+            expect(etiquetas('admin')).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Taquilla POS', 'Control de acceso', 'Explorar cartelera', 'Mis boletos', 'Mi perfil']);
+            expect(menuCuentaPara('admin')[2].map((i) => i.to)).toEqual(['/', '/mis-boletos', '/perfil']);
         });
 
         it('organizador: su operación, taquillas y personal, herramientas de sitio y cuenta', () => {
