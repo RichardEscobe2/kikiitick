@@ -5,6 +5,13 @@ const ROLES = ['admin', 'organizador', 'vendedor', 'acceso', 'cliente'];
 const ruta = (path) => router.resolve(path);
 const decision = (path, rol) => resolverAcceso(ruta(path), { autenticado: rol !== null, rol: rol ?? 'cliente' });
 
+describe('guardia de solicitud abierta (RN-25)', () => {
+    it('solo el alta B2B (datos fiscales y recintos) lleva la guardia sinSolicitudAbierta', () => {
+        const conGuardia = router.getRoutes().filter((r) => r.beforeEnter).map((r) => r.name).sort();
+        expect(conGuardia).toEqual(['SolicitudNueva', 'SolicitudRecintos']);
+    });
+});
+
 describe('mapa de rutas', () => {
     it('ya no usa MainLayout: cada ruta cuelga de uno de los 5 layouts', () => {
         const layouts = new Set(router.getRoutes().filter((r) => r.meta.layout).map((r) => r.meta.layout));

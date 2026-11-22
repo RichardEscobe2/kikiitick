@@ -1,14 +1,19 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { FileText, TriangleAlert } from 'lucide-vue-next';
 import EmptyState from '../../Components/ui/EmptyState.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { useApi } from '../../composables/useApi';
+import { useAuth } from '../../composables/useAuth';
 
 const api = useApi();
+const { user } = useAuth();
+const ABIERTAS = ['pendiente_cotizacion', 'cotizada', 'en_espera_pago'];
 const lista = ref([]);
 const cargando = ref(true);
 const error = ref('');
+const abierta = computed(() => lista.value.find((s) => ABIERTAS.includes(s.estatus)) ?? null);
+const etiquetaNueva = computed(() => (user.value?.rol === 'organizador' ? 'Ampliar recintos' : 'Nueva solicitud'));
 const fecha = (f) => (f ? new Date(f).toLocaleDateString('es-MX', { dateStyle: 'long' }) : '');
 
 onMounted(async () => {
@@ -26,8 +31,14 @@ onMounted(async () => {
   <div class="mx-auto w-full max-w-3xl space-y-5">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-black text-ink">Mis solicitudes</h1>
-      <router-link :to="{ name: 'SolicitudNueva' }" class="btn-primary px-4 py-2 text-sm">Nueva solicitud</router-link>
+      <router-link v-if="!cargando && !abierta" :to="{ name: 'SolicitudNueva' }" data-testid="nueva-solicitud" class="btn-primary px-4 py-2 text-sm">{{ etiquetaNueva }}</router-link>
     </header>
+
+    <p v-if="abierta" data-testid="solicitud-en-proceso" role="status" class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100">
+      Ya tienes una solicitud en proceso.
+      <router-link :to="{ name: 'MiSolicitud', params: { id: abierta.id } }" class="font-bold underline">Ver la solicitud #{{ abierta.id }}</router-link>
+      Podrás enviar otra cuando se resuelva.
+    </p>
 
     <p v-if="cargando" role="status" class="py-16 text-center text-sm text-ink-muted">Cargando tus solicitudes…</p>
     <div v-else-if="error" class="card p-8 text-center">

@@ -1,11 +1,14 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 
 const api = { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() };
 const push = vi.fn();
 const toast = { exito: vi.fn(), error: vi.fn() };
 vi.mock('../../composables/useApi', () => ({ useApi: () => api }));
 vi.mock('../../composables/useToast', () => ({ useToast: () => toast }));
+const usuarioAuth = ref({ id: 1, rol: 'cliente' });
+vi.mock('../../composables/useAuth', () => ({ useAuth: () => ({ user: usuarioAuth }) }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '5' }, query: {} }), useRouter: () => ({ push }) }));
 
 import AprobarRecintos from '../../Components/admin/AprobarRecintos.vue';
@@ -49,6 +52,30 @@ describe('MisSolicitudes', () => {
         w = mount(MisSolicitudes, { global: { stubs } });
         await flushPromises();
         expect(w.text()).toContain('Aún no has enviado solicitudes');
+    });
+
+    it('con una solicitud abierta oculta «Nueva solicitud» y enlaza a la abierta (RN-25)', async () => {
+        api.get.mockResolvedValue([SOL({ estatus: 'cotizada' })]);
+        const w = mount(MisSolicitudes, { global: { stubs } });
+        await flushPromises();
+        expect(w.find('[data-testid="nueva-solicitud"]').exists()).toBe(false);
+        expect(w.find('[data-testid="solicitud-en-proceso"]').text()).toContain('Ya tienes una solicitud en proceso');
+        expect(w.find('[data-testid="solicitud-en-proceso"]').text()).toContain('#5');
+    });
+
+    it('sin abiertas (rechazada o aprobada) ofrece enviar otra; un organizador ve «Ampliar recintos»', async () => {
+        api.get.mockResolvedValue([SOL({ estatus: 'rechazada' })]);
+        let w = mount(MisSolicitudes, { global: { stubs } });
+        await flushPromises();
+        expect(w.find('[data-testid="nueva-solicitud"]').text()).toBe('Nueva solicitud');
+        expect(w.find('[data-testid="solicitud-en-proceso"]').exists()).toBe(false);
+
+        usuarioAuth.value = { id: 1, rol: 'organizador' };
+        api.get.mockResolvedValue([SOL({ estatus: 'aprobada' })]);
+        w = mount(MisSolicitudes, { global: { stubs } });
+        await flushPromises();
+        expect(w.find('[data-testid="nueva-solicitud"]').text()).toBe('Ampliar recintos');
+        usuarioAuth.value = { id: 1, rol: 'cliente' };
     });
 });
 

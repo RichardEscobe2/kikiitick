@@ -1,14 +1,11 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Plus, Trash2 } from 'lucide-vue-next';
-import LienzoCeldas from '../../Components/LienzoCeldas.vue';
-import FormField from '../../Components/ui/FormField.vue';
+import { ArrowLeft, Plus } from 'lucide-vue-next';
+import RecintoCard from '../../Components/solicitud/RecintoCard.vue';
 import { useApi } from '../../composables/useApi';
 import { useAuth } from '../../composables/useAuth';
-import { onKeydownNombre, sanearNombre } from '../../composables/useSaneoFormulario';
 import { MAX_RECINTOS, TIPOS_DOCUMENTO, armarPayload, useSolicitudWizard, validarDatos, validarRecinto } from '../../composables/useSolicitudWizard';
-import { contarCeldas } from '../../utils/plano';
 
 const router = useRouter();
 const api = useApi();
@@ -19,28 +16,6 @@ const { estado, archivos } = w;
 const errores = reactive({}); // por uid de recinto
 const errorGeneral = ref('');
 const enviando = ref(false);
-const herramienta = ref('asiento');
-
-const HERRAMIENTAS = [
-  { id: 'asiento', etiqueta: 'Asiento' },
-  { id: 'pasillo', etiqueta: 'Pasillo' },
-  { id: 'escenario', etiqueta: 'Escenario' },
-  { id: 'vacio', etiqueta: 'Vacío' },
-];
-const ESTILO = { asiento: 'bg-brand text-white', pasillo: 'bg-surface text-ink-muted border border-dashed border-line', escenario: 'bg-night-1 text-white', vacio: 'bg-transparent' };
-const TEXTO = { escenario: 'E', pasillo: '' };
-
-const aforo = (r) => (r.plano ? contarCeldas(r.plano.celdas).asiento : 0);
-const generar = (r) => {
-  try {
-    w.generar(r);
-    delete errores[r.uid];
-    w.guardar();
-  } catch (e) {
-    errores[r.uid] = { plano: e.message };
-  }
-};
-const pintar = (r, i) => { if (r.plano) r.plano.celdas[i].tipo = herramienta.value; };
 
 const enviar = async () => {
   errorGeneral.value = '';
@@ -106,61 +81,12 @@ onMounted(() => {
 
     <p v-if="errorGeneral" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ errorGeneral }}</p>
 
-    <article v-for="(r, n) in estado.recintos" :key="r.uid" data-testid="recinto" class="card space-y-4 p-6">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-ink">Recinto {{ n + 1 }}</h2>
-        <button type="button" class="btn-ghost px-2 py-1 text-xs" :aria-label="`Quitar recinto ${n + 1}`" @click="w.quitarRecinto(r.uid)"><Trash2 class="size-4" aria-hidden="true" /> Quitar</button>
-      </div>
-
-      <div class="grid gap-4 sm:grid-cols-2">
-        <FormField v-slot="{ id, describedby, invalid }" label="Nombre del recinto" requerido :error="errores[r.uid]?.nombre">
-          <input :id="id" v-model="r.nombre" class="field" maxlength="250" :aria-invalid="invalid" :aria-describedby="describedby" @keydown="onKeydownNombre" @input="r.nombre = sanearNombre(r.nombre)" @change="w.guardar()" />
-        </FormField>
-        <FormField v-slot="{ id, describedby, invalid }" label="Ubicación" requerido :error="errores[r.uid]?.ubicacion">
-          <input :id="id" v-model="r.ubicacion" class="field" maxlength="255" :aria-invalid="invalid" :aria-describedby="describedby" @change="w.guardar()" />
-        </FormField>
-        <FormField v-slot="{ id, describedby }" label="Ciudad" ayuda="Opcional. Se usa para el filtro de ciudades de la cartelera.">
-          <input :id="id" v-model="r.ciudad" class="field" maxlength="80" :aria-describedby="describedby" @change="w.guardar()" />
-        </FormField>
-        <FormField v-slot="{ id, describedby, invalid }" label="Aforo máximo" requerido ayuda="Los asientos del plano no pueden superarlo." :error="errores[r.uid]?.capacidad_declarada">
-          <input :id="id" v-model="r.capacidad_declarada" type="number" min="1" max="100000" class="field" :aria-invalid="invalid" :aria-describedby="describedby" @change="w.guardar()" />
-        </FormField>
-        <FormField v-slot="{ id, describedby }" label="Tipo de escenario">
-          <select :id="id" v-model="r.tipo" class="field" :aria-describedby="describedby" @change="generar(r)">
-            <option value="frontal">Frontal 2D</option>
-            <option value="centro">Arena 360°</option>
-          </select>
-        </FormField>
-        <FormField v-slot="{ id, describedby }" label="Filas de asientos">
-          <input :id="id" v-model.number="r.filas" type="number" min="1" max="26" class="field" :aria-describedby="describedby" />
-        </FormField>
-        <FormField v-slot="{ id, describedby }" label="Asientos por fila">
-          <input :id="id" v-model.number="r.asientosPorFila" type="number" min="1" max="40" class="field" :aria-describedby="describedby" />
-        </FormField>
-        <FormField v-slot="{ id, describedby }" label="Pasillos" ayuda="Opcional. Posiciones separadas por coma, por ejemplo 5,10." class="sm:col-span-2">
-          <input :id="id" v-model="r.pasillos" class="field" :aria-describedby="describedby" />
-        </FormField>
-      </div>
-
-      <button type="button" class="btn-ghost px-4 py-2 text-sm" @click="generar(r)">{{ r.plano ? 'Regenerar plano' : 'Generar plano' }}</button>
-      <p v-if="errores[r.uid]?.plano" role="alert" class="text-xs font-semibold text-danger dark:text-rose-300">{{ errores[r.uid].plano }}</p>
-
-      <div v-if="r.plano" class="space-y-3">
-        <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Herramienta de dibujo">
-          <button v-for="h in HERRAMIENTAS" :key="h.id" type="button" role="radio" :aria-checked="herramienta === h.id"
-            :class="['rounded-lg border-2 px-3 py-1.5 text-xs font-bold', herramienta === h.id ? 'border-brand bg-brand-soft text-brand-text' : 'border-line text-ink-muted']" @click="herramienta = h.id">{{ h.etiqueta }}</button>
-          <span data-testid="aforo-recinto" class="ml-auto text-xs font-semibold text-ink-muted">{{ aforo(r) }} de {{ r.capacidad_declarada || 0 }} asientos</span>
-        </div>
-        <LienzoCeldas :celdas="r.plano.celdas" :columnas="r.plano.columnas" :tam="1.5" :etiqueta="`Plano del recinto ${n + 1}`"
-          :clases="(c) => ESTILO[c.tipo]" :texto="(c) => TEXTO[c.tipo] ?? ''" :titulo="(c) => c.tipo"
-          @pintar="(i) => pintar(r, i)" @fin="w.guardar()" />
-      </div>
-    </article>
+    <RecintoCard v-for="(r, n) in estado.recintos" :key="r.uid" :recinto="r" :numero="n + 1" :errores="errores[r.uid] ?? {}" @quitar="w.quitarRecinto(r.uid)" @guardar="w.guardar()" />
 
     <button v-if="estado.recintos.length < MAX_RECINTOS" type="button" class="btn-ghost px-4 py-2 text-sm" @click="w.agregarRecinto()"><Plus class="size-4" aria-hidden="true" /> Agregar otro recinto</button>
 
     <div class="flex items-center justify-between">
-      <router-link :to="{ name: 'SolicitudNueva' }" class="btn-ghost px-4 py-2 text-sm">Volver a datos fiscales</router-link>
+      <router-link :to="{ name: 'SolicitudNueva' }" class="btn-secondary px-5 py-3 text-sm"><ArrowLeft class="size-4" aria-hidden="true" /> Volver a datos fiscales</router-link>
       <button type="submit" class="btn-cta px-6 py-3 text-sm" :disabled="enviando">{{ enviando ? 'Enviando…' : 'Enviar solicitud' }}</button>
     </div>
   </form>

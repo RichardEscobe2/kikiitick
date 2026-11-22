@@ -3,6 +3,8 @@ import { reactive, ref } from 'vue';
 import { CircleCheck } from 'lucide-vue-next';
 import InputContrasena from '../ui/InputContrasena.vue';
 import FormField from '../ui/FormField.vue';
+import RequisitosContrasena from '../ui/RequisitosContrasena.vue';
+import { requisitosContrasena } from '../../composables/useSaneoFormulario';
 import { useApi } from '../../composables/useApi';
 
 /** Cambio de contraseña del propio usuario: pide la actual, la nueva y su confirmación; los errores del servidor se muestran junto a su campo. */
@@ -19,7 +21,7 @@ const limpiarErrores = () => Object.keys(errores).forEach((k) => delete errores[
 function validar() {
   limpiarErrores();
   if (!f.contrasena_actual) errores.contrasena_actual = 'Escribe tu contraseña actual.';
-  if (f.contrasena.length < 8) errores.contrasena = 'La nueva contraseña debe tener al menos 8 caracteres.';
+  if (!requisitosContrasena(f.contrasena).every((r) => r.cumplido)) errores.contrasena = 'La nueva contraseña debe tener 8+ caracteres con mayúscula, minúscula, número y un carácter especial.';
   else if (f.contrasena === f.contrasena_actual) errores.contrasena = 'La nueva contraseña debe ser distinta a la actual.';
   if (f.contrasena_confirmation !== f.contrasena) errores.contrasena_confirmation = 'La confirmación no coincide con la nueva contraseña.';
 
@@ -34,7 +36,7 @@ async function guardar() {
   try {
     await api.put('/api/user/contrasena', { ...f }, { silencioso: true });
     Object.assign(f, { contrasena_actual: '', contrasena: '', contrasena_confirmation: '' });
-    ok.value = 'Contraseña actualizada.';
+    ok.value = 'Contraseña actualizada. Cerramos tus otras sesiones por seguridad.';
   } catch (e) {
     Object.entries(e.errores ?? {}).forEach(([campo, msgs]) => { errores[campo === 'contrasena' ? 'contrasena' : campo] = msgs[0]; });
     fallo.value = Object.keys(e.errores ?? {}).length ? 'Revisa los campos marcados.' : e.message;
@@ -49,8 +51,9 @@ async function guardar() {
     <FormField v-slot="{ id, describedby, invalid }" label="Contraseña actual" requerido :error="errores.contrasena_actual">
       <InputContrasena :id="id" v-model="f.contrasena_actual" autocomplete="current-password" :aria-invalid="invalid" :aria-describedby="describedby" />
     </FormField>
-    <FormField v-slot="{ id, describedby, invalid }" label="Nueva contraseña" requerido ayuda="Mínimo 8 caracteres." :error="errores.contrasena">
+    <FormField v-slot="{ id, describedby, invalid }" label="Nueva contraseña" requerido :error="errores.contrasena">
       <InputContrasena :id="id" v-model="f.contrasena" autocomplete="new-password" :aria-invalid="invalid" :aria-describedby="describedby" />
+      <RequisitosContrasena :contrasena="f.contrasena" />
     </FormField>
     <FormField v-slot="{ id, describedby, invalid }" label="Confirmar nueva contraseña" requerido :error="errores.contrasena_confirmation">
       <InputContrasena :id="id" v-model="f.contrasena_confirmation" autocomplete="new-password" :aria-invalid="invalid" :aria-describedby="describedby" />

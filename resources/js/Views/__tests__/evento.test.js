@@ -119,6 +119,15 @@ describe('EventoLanding', () => {
         expect(api.post).not.toHaveBeenCalled();
     });
 
+    it('ya no pinta su propia barra de reserva: el aviso es el banner global del layout', async () => {
+        const w = await montar();
+        await elegir(w, 1);
+        useReserva().iniciar(7, [{ id: 1 }], 'Torneo Estelar');
+        await flushPromises();
+        expect(w.text()).not.toContain('Continuar al pago');
+        expect(w.text()).not.toMatch(/asiento\(s\) apartado/);
+    });
+
     it('con sesión reserva, inicia la reserva de 5 minutos y va al checkout', async () => {
         api.post.mockResolvedValue({ expira_en: 'x', tiempo_limite_seg: 300 });
         const w = await montar();

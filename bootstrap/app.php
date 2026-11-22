@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\InvalidarSesionSiCambiaContrasena;
 use App\Http\Middleware\SecureHeaders;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
@@ -38,6 +39,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // 🔒 Permite que Sanctum reconozca las cookies de sesión en las rutas de la API
         $middleware->statefulApi();
+
+        // 🔒 RNF-09: una sesión deja de valer cuando cambia la contraseña de su usuario (cambio propio con
+        // `logoutOtherDevices`, restablecimiento por OTP o por un administrador). Las rutas de la API viven en el grupo `web`,
+        // así que el middleware de Sanctum para SPA no aplica: se añade el propio, ligado al guard `web`.
+        $middleware->web(append: [InvalidarSesionSiCambiaContrasena::class]);
 
         // 🛡️ Cabeceras de seguridad HTTP (OWASP A05) en todas las respuestas
         $middleware->append(SecureHeaders::class);

@@ -75,7 +75,10 @@ class DatosFiscalesCompradorTest extends TestCase
     private function comprar(User $u, array $extra = [])
     {
         // Mercado Pago no se llama de verdad: solo importa lo que se guarda en la venta.
-        $this->mock(MercadoPagoService::class, fn ($m) => $m->shouldReceive('crearPreferencia')->andReturn(['id' => 'pref-1', 'init_point' => 'https://mp.test/pagar']));
+        $this->mock(MercadoPagoService::class, function ($m) {
+            $m->shouldReceive('estaConfigurado')->andReturn(true);
+            $m->shouldReceive('crearPreferencia')->andReturn(['id' => 'pref-1', 'init_point' => 'https://mp.test/pagar']);
+        });
         $r = $this->crearEventoVendible(1, 3);
         $this->actingAs($u)->postJson('/api/boletos/reservar', ['evento_id' => $r['evento']->id, 'asiento_ids' => [$r['asientoIds'][0]]])->assertOk();
 

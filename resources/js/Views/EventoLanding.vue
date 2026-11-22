@@ -14,17 +14,6 @@
     </div>
 
     <template v-else>
-      <!-- Reserva activa pendiente de pago -->
-      <div v-if="reservaActiva" class="bg-amber-500 text-amber-950 shadow-md">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-center gap-3 text-sm">
-          <span class="inline-flex items-center gap-1.5 font-black"><Timer class="size-4" aria-hidden="true" /> Tienes {{ reserva.asientos.length }} asiento(s) apartado(s)</span>
-          <span class="font-mono font-bold">{{ tiempoFormateado }}</span>
-          <router-link :to="{ name: 'EventoCheckout', params: { id: route.params.id } }" class="px-3 py-1 bg-amber-950 text-amber-50 text-xs font-bold rounded-lg hover:bg-black">
-            Continuar al pago
-          </router-link>
-        </div>
-      </div>
-
       <!-- Cabecera inmersiva del evento -->
       <header class="relative overflow-hidden bg-night-0 text-white">
         <img v-if="evento?.imagen_url" :src="evento.imagen_url" alt="" aria-hidden="true"
@@ -165,7 +154,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
 import { useAuthModal } from '../composables/useAuthModal';
 import { useReserva } from '../composables/useReserva';
-import { ArrowLeft, Building2, Calendar, DoorOpen, Hourglass, Loader2, Lock, MapPin, ShieldCheck, Timer, TriangleAlert } from 'lucide-vue-next';
+import { ArrowLeft, Building2, Calendar, DoorOpen, Hourglass, Loader2, Lock, MapPin, ShieldCheck, TriangleAlert } from 'lucide-vue-next';
 import { formatDuracion, formatFechaHora, horaApertura } from '../utils/format';
 import SeatMap from '../Components/SeatMap.vue';
 import { useApi } from '../composables/useApi';
@@ -177,7 +166,7 @@ const route = useRoute();
 const router = useRouter();
 const { isAuthenticated } = useAuth();
 const { openAuthModal } = useAuthModal();
-const { reserva, iniciar, limpiar, vigentePara, segundosRestantes } = useReserva();
+const { iniciar } = useReserva();
 
 const api = useApi();
 // Tope por orden: el que fija el evento (máx. 7, RN-08); mientras no llega el evento se usa el tope de la plataforma.
@@ -191,16 +180,6 @@ const zonas = ref([]);
 const asientos = ref([]);
 const seleccionados = ref([]);
 const reservando = ref(false);
-
-const ahora = ref(Date.now());
-let reloj = null;
-
-const reservaActiva = computed(() => { void ahora.value; return vigentePara(route.params.id); });
-const tiempoFormateado = computed(() => {
-  void ahora.value;
-  const s = segundosRestantes();
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-});
 
 const formatearPrecio = (v) => { const n = Number(v); return isNaN(n) ? '0.00' : n.toFixed(2); };
 const formatearFecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
@@ -296,7 +275,7 @@ const ejecutarReserva = async () => {
       evento_id: evento.value.id,
       asiento_ids: seleccionados.value.map((s) => s.id),
     }, { silencioso: true, sesion: false });
-    iniciar(evento.value.id, seleccionados.value);
+    iniciar(evento.value.id, seleccionados.value, evento.value.titulo);
     router.push({ name: 'EventoCheckout', params: { id: route.params.id } });
   } catch (err) {
     if (err.status === 401) { openAuthModal(() => ejecutarReserva(), 'login'); return; }
@@ -312,11 +291,9 @@ const alVolverAPestana = () => { if (document.visibilityState === 'visible' && !
 
 onMounted(() => {
   cargarEvento();
-  reloj = setInterval(() => { ahora.value = Date.now(); if (reserva.expiraEn && reserva.expiraEn <= ahora.value) limpiar(); }, 1000);
   document.addEventListener('visibilitychange', alVolverAPestana);
 });
 onUnmounted(() => {
-  clearInterval(reloj);
   document.removeEventListener('visibilitychange', alVolverAPestana);
 });
 </script>

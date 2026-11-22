@@ -15,4 +15,7 @@ return [
     | IVA que se muestra sobre la renta anual en cotizaciones.
     */
     'iva' => 0.16,
+
+    // Peticiones por minuto del límite estándar de la API (por usuario, o por IP sin sesión). Las pruebas E2E lo suben.
+    'api_throttle_por_minuto' => (int) env('API_THROTTLE_POR_MINUTO', 60),
 ];

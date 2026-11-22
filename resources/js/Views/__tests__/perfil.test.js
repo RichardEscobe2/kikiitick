@@ -88,6 +88,32 @@ describe('Perfil', () => {
         expect(w.text()).toContain('Datos fiscales guardados.');
     });
 
+    it('un correo de facturación sin dominio (a@gmail) se rechaza con la misma regla del registro; con dominio se envía', async () => {
+        api.put.mockResolvedValue({});
+        const w = await montar();
+        await llenarFiscal(w);
+        const correo = formFiscal(w).find('input[type="email"]');
+        await correo.setValue('a@gmail');
+        await formFiscal(w).trigger('submit');
+        expect(api.put).not.toHaveBeenCalled();
+        expect(w.text()).toContain('Ingresa un correo completo, por ejemplo nombre@dominio.com.');
+        await correo.setValue('facturas@gmail.com');
+        await formFiscal(w).trigger('submit');
+        await flushPromises();
+        expect(api.put).toHaveBeenCalledWith('/api/perfil/datos-fiscales', expect.objectContaining({ correo_facturacion: 'facturas@gmail.com' }), { silencioso: true });
+    });
+
+    it('el mensaje de éxito desaparece en cuanto se vuelve a editar', async () => {
+        api.put.mockResolvedValue({});
+        const w = await montar();
+        await llenarFiscal(w);
+        await formFiscal(w).trigger('submit');
+        await flushPromises();
+        expect(w.text()).toContain('Datos fiscales guardados.');
+        await formFiscal(w).find('input[type="email"]').setValue('otro@gmail.com');
+        expect(w.text()).not.toContain('Datos fiscales guardados.');
+    });
+
     it('los errores 422 del servidor caen en su campo', async () => {
         api.put.mockRejectedValue(err(422, 'x', { rfc: ['El RFC no es válido en el servidor.'] }));
         const w = await montar();

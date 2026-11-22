@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, toRef } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { CreditCard, Lock, Store } from 'lucide-vue-next';
 import EventoResumen from '../Components/orden/EventoResumen.vue';
@@ -11,7 +11,7 @@ import { useReserva } from '../composables/useReserva';
 const route = useRoute();
 const router = useRouter();
 const api = useApi();
-const { reserva, limpiar, vigentePara } = useReserva();
+const { reserva, limpiar, vigentePara, sincronizar } = useReserva();
 
 const cargando = ref(true);
 const errorMsg = ref('');
@@ -38,7 +38,9 @@ const volverPorExpiracion = () => {
   limpiar();
   router.replace({ name: 'EventoLanding', params: { id: route.params.id }, query: { expirada: '1' } });
 };
-useCountdown(toRef(reserva, 'expiraEn'), { onExpire: volverPorExpiracion });
+// El vencimiento solo cuenta cuando la reserva está confirmada (en una pestaña nueva se trae primero del servidor).
+const reservaLista = ref(false);
+useCountdown(computed(() => (reservaLista.value ? reserva.expiraEn : Number.MAX_SAFE_INTEGER)), { onExpire: volverPorExpiracion });
 
 // Mercado Pago Checkout Pro: se crea la orden y se redirige a `init_point`. Nunca capturamos datos de tarjeta aquí.
 const pagar = async () => {
@@ -68,10 +70,13 @@ const pagar = async () => {
 
 onMounted(async () => {
   // Sin reserva vigente de este evento (refresco tardío, enlace directo, expirada): de vuelta al mapa.
+  // Si no está en este navegador (pestaña nueva desde el banner, otro dispositivo), se pide al servidor antes de rendirse.
+  if (!vigentePara(route.params.id)) await sincronizar(api);
   if (!vigentePara(route.params.id)) {
     router.replace({ name: 'EventoLanding', params: { id: route.params.id } });
     return;
   }
+  reservaLista.value = true;
 
   const [mapa, fiscales] = await Promise.allSettled([
     api.get(`/api/eventos/${route.params.id}/mapa`, { silencioso: true }),

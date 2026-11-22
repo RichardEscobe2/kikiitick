@@ -22,7 +22,10 @@ async function montar(Layout, meta = {}, rol = 'cliente', extra = {}) {
     useAuth().user.value = rol ? { id: 1, nombre: 'Rodrigo Valdés', rol } : null;
     const router = createRouter({
         history: createMemoryHistory(),
-        routes: [{ path: '/', component: Layout, children: [{ path: 'prueba', component: Hijo, meta }] }],
+        routes: [
+            { path: '/', component: Layout, children: [{ path: 'prueba', component: Hijo, meta }] },
+            { path: '/checkout/:id', name: 'EventoCheckout', component: Hijo },
+        ],
     });
     router.push('/prueba');
     await router.isReady();
@@ -34,6 +37,8 @@ async function montar(Layout, meta = {}, rol = 'cliente', extra = {}) {
 
     return w;
 }
+
+beforeEach(() => { sessionStorage.clear(); useReserva().limpiar(); });
 
 describe('PublicLayout', () => {
     it('envuelve la vista con navbar, pie y barra inferior', async () => {
@@ -52,6 +57,57 @@ describe('PublicLayout', () => {
     });
 });
 
+describe('Banner global de reserva activa (RF-21)', () => {
+    const reservar = () => useReserva().iniciar(7, [{ id: 1, etiqueta: 'A1' }, { id: 2, etiqueta: 'A2' }], 'Torneo Estelar');
+
+    it('sin reserva no aparece', async () => {
+        expect((await montar(PublicLayout)).find('[data-testid="banner-reserva"]').exists()).toBe(false);
+    });
+
+    it('con reserva vigente aparece bajo el Navbar con la cantidad, el evento y el enlace al pago del evento reservado', async () => {
+        reservar();
+        const w = await montar(PublicLayout);
+        const banner = w.find('[data-testid="banner-reserva"]');
+        expect(banner.exists()).toBe(true);
+        expect(w.html().indexOf('<navbar-stub')).toBeLessThan(w.html().indexOf('data-testid="banner-reserva"'));
+        expect(banner.find('[data-testid="banner-texto"]').text()).toBe('Tienes 2 asientos apartados para Torneo Estelar');
+        expect(banner.find('[data-testid="banner-continuar"]').attributes('href')).toBe('/checkout/7');
+        expect(banner.find('[role="timer"]').exists()).toBe(true);
+    });
+
+    it('usa singular con un asiento y también aparece en el alta B2B', async () => {
+        useReserva().iniciar(7, [{ id: 1, etiqueta: 'A1' }], 'Torneo Estelar');
+        const w = await montar(OnboardingB2BLayout, { pasoSolicitud: 'datos' });
+        expect(w.find('[data-testid="banner-texto"]').text()).toContain('1 asiento apartado');
+    });
+
+    it('un invitado no lo ve, y en las rutas del flujo de pago (meta.paso) tampoco', async () => {
+        reservar();
+        expect((await montar(PublicLayout, {}, null)).find('[data-testid="banner-reserva"]').exists()).toBe(false);
+        expect((await montar(PublicLayout, { paso: 'pago' })).find('[data-testid="banner-reserva"]').exists()).toBe(false);
+    });
+
+    it('CheckoutLayout no lo monta (ya tiene el reloj completo)', async () => {
+        reservar();
+        expect((await montar(CheckoutLayout, { paso: 'pago', temporizador: true })).find('[data-testid="banner-reserva"]').exists()).toBe(false);
+    });
+
+    it('al vencer la reserva desaparece y avisa con un mensaje', async () => {
+        vi.useFakeTimers();
+        try {
+            reservar();
+            const w = await montar(PublicLayout);
+            expect(w.find('[data-testid="banner-reserva"]').exists()).toBe(true);
+            vi.advanceTimersByTime(301_000);
+            await flushPromises();
+            expect(w.find('[data-testid="banner-reserva"]').exists()).toBe(false);
+            expect(useReserva().reserva.asientos).toHaveLength(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
+
 describe('CheckoutLayout', () => {
     beforeEach(() => { sessionStorage.clear(); useReserva().limpiar(); });
 
@@ -67,8 +123,19 @@ describe('CheckoutLayout', () => {
         expect(w.find('main #hijo').exists()).toBe(true);
     });
 
+    it('el avance y el reloj comparten una franja fija bajo el Navbar', async () => {
+        useReserva().iniciar(7, [{ id: 1 }]);
+        const w = await montar(CheckoutLayout, { paso: 'pago', temporizador: true });
+        const franja = w.find('[data-testid="franja-checkout"]');
+        expect(franja.classes()).toContain('sticky');
+        expect(franja.find('ol[aria-label="Progreso"]').exists()).toBe(true);
+        expect(franja.find('[role="timer"]').exists()).toBe(true);
+        expect(w.html().indexOf('<navbar-stub')).toBeLessThan(w.html().indexOf('data-testid="franja-checkout"'));
+        expect(w.find('main [data-testid="seguridad"]').exists()).toBe(true);
+    });
+
     it('el temporizador de reserva solo aparece si la ruta lo pide y hay una reserva vigente', async () => {
-        useReserva().iniciar(7, [1, 2]);
+        useReserva().iniciar(7, [{ id: 1 }, { id: 2 }]);
         expect((await montar(CheckoutLayout, { paso: 'pago' })).find('[role="timer"]').exists()).toBe(false);
         expect((await montar(CheckoutLayout, { paso: 'pago', temporizador: true })).find('[role="timer"]').exists()).toBe(true);
 

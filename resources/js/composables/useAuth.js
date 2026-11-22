@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue';
 import axios from 'axios';
 import router from '../router';
+import { useReserva } from './useReserva';
 
 export { axios };
 
@@ -39,6 +40,7 @@ export function useAuth() {
             // Limpiamos el estado en el cliente
             user.value = null;
             loading.value = false;
+            useReserva().limpiar(); // la reserva pertenece a la cuenta que cierra sesión
 
             // 🛡️ Elimina cualquier dato de sesión persistido en localStorage para no
             // dejar nombre/correo/rol del usuario expuesto tras cerrar sesión.

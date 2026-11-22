@@ -24,7 +24,10 @@ describe('CambiarContrasena', () => {
         expect(w.text()).toContain('Escribe tu contraseña actual.');
         await llenar(w, 'Actual#123', 'corta');
         await w.find('form').trigger('submit');
-        expect(w.text()).toContain('al menos 8 caracteres');
+        expect(w.text()).toContain('8+ caracteres con mayúscula, minúscula, número y un carácter especial');
+        await llenar(w, 'Actual#123', 'sinmayuscula#1');
+        await w.find('form').trigger('submit');
+        expect(w.text()).toContain('8+ caracteres con mayúscula');
         await llenar(w, 'Actual#123', 'Actual#123');
         await w.find('form').trigger('submit');
         expect(w.text()).toContain('distinta a la actual');
@@ -53,6 +56,13 @@ describe('CambiarContrasena', () => {
         await flushPromises();
         expect(w.text()).toContain('La contraseña actual no es correcta.');
         expect(w.text()).toContain('Revisa los campos marcados.');
+    });
+
+    it('muestra los requisitos en vivo de la contraseña nueva (los mismos del registro)', async () => {
+        const w = mount(CambiarContrasena);
+        expect(w.findAll('[data-testid="requisito"]')).toHaveLength(5);
+        await w.findAll('input')[1].setValue('Abcdefg1');
+        expect(w.findAll('[data-testid="requisito"]').map((i) => i.attributes('data-cumplido'))).toEqual(['true', 'true', 'true', 'true', 'false']);
     });
 
     it('cada uno de los tres campos tiene su propio botón de mostrar contraseña', async () => {

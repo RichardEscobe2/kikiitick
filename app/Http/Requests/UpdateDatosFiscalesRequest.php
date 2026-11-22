@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\CorreoConDominio;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -29,7 +30,8 @@ class UpdateDatosFiscalesRequest extends FormRequest
             'regimen_fiscal' => ['required', Rule::in(array_keys(config('catalogos.regimenes_fiscales')))],
             'codigo_postal' => ['required', 'digits:5'],
             'uso_cfdi' => ['required', Rule::in(array_keys(config('catalogos.usos_cfdi')))],
-            'correo_facturacion' => ['nullable', 'email', 'max:255'],
+            // Mismo criterio que las altas de cuenta (RN-24): `a@gmail` no es un correo de facturación.
+            'correo_facturacion' => ['nullable', 'string', 'max:255', new CorreoConDominio],
         ];
     }
 

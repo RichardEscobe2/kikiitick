@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\CompraException;
+use App\Exceptions\PagoNoConfiguradoException;
+use App\Http\Resources\ReservaActivaResource;
 use App\Mail\ConfirmacionCompraMail;
 use App\Models\Acceso;
 use App\Models\DetalleVenta;
@@ -12,6 +14,7 @@ use App\Services\AuditoriaService;
 use App\Services\CompraService;
 use App\Services\MercadoPagoService;
 use App\Services\PosService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -289,6 +292,28 @@ class CompraController extends Controller
         }
     }
 
+    /** 503 claro; el motivo técnico solo se revela fuera de producción. */
+    private function pagoNoConfigurado(): JsonResponse
+    {
+        $mensaje = 'El pago en línea no está disponible por el momento.';
+        if (! app()->isProduction()) {
+            $mensaje .= ' Falta MERCADOPAGO_ACCESS_TOKEN en .env (ver «php artisan kikiitick:pagos-diagnostico»).';
+        }
+
+        return response()->json(['message' => $mensaje, 'codigo' => PagoNoConfiguradoException::CODIGO], 503);
+    }
+
+    /**
+     * GET /api/boletos/reserva-activa — la reserva vigente del usuario (RF-21) o `data: null`. Alimenta el banner
+     * global y permite retomar el pago desde otra pestaña o dispositivo; `segundos_restantes` evita el desfase de reloj.
+     */
+    public function reservaActiva(Request $request): JsonResponse
+    {
+        $reserva = $this->compraService->reservaVigenteDe($request->user());
+
+        return response()->json(['data' => $reserva ? (new ReservaActivaResource($reserva))->resolve() : null]);
+    }
+
     /**
      * POST /api/boletos/comprar
      * Procesar la orden de compra: crea la Venta en estado 'pendiente', emite los
@@ -304,6 +329,11 @@ class CompraController extends Controller
             'metodo_pago' => 'nullable|in:tarjeta,oxxo',
             'requiere_factura' => 'nullable|boolean',
         ]);
+
+        // RF-22: sin credenciales de Mercado Pago se falla ANTES de crear la venta (sin órdenes huérfanas) y la reserva se conserva.
+        if (! $this->mercadoPago->estaConfigurado()) {
+            return $this->pagoNoConfigurado();
+        }
 
         $requiereFactura = (bool) ($validated['requiere_factura'] ?? false);
         if ($requiereFactura && ! $request->user()->datosFiscales()->exists()) {

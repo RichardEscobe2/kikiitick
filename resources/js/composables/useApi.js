@@ -5,13 +5,14 @@ import { useToast } from './useToast';
 
 /** Error de API ya normalizado: mismo formato sin importar qué endpoint o código lo originó. */
 export class ApiError extends Error {
-    constructor({ status, message, errores = {}, reintentarEn = null, red = false, original = null }) {
+    constructor({ status, message, errores = {}, reintentarEn = null, red = false, original = null, codigo = null }) {
         super(message);
         this.name = 'ApiError';
         this.status = status;
         this.errores = errores;
         this.reintentarEn = reintentarEn;
         this.red = red;
+        this.codigo = codigo;
         this.original = original;
     }
 
@@ -48,7 +49,10 @@ export function normalizarError(error) {
     const base = { status, original: error };
 
     if (status >= 500) {
-        // El detalle de un error interno no es para el usuario.
+        // El detalle de un error interno no es para el usuario, salvo un fallo ESPERADO que el servidor identifica con
+        // `codigo` (p. ej. `pago_no_configurado`, 503): su mensaje ya está escrito para el usuario.
+        if (data.codigo && data.message) return new ApiError({ ...base, codigo: data.codigo, message: data.message });
+
         return new ApiError({ ...base, message: 'Ocurrió un error en el servidor. Inténtalo de nuevo en unos minutos.' });
     }
     if (status === 429) {

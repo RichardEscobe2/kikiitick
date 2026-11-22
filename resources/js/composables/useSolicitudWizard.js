@@ -1,6 +1,6 @@
 import { computed, reactive } from 'vue';
-import { PATRON_NOMBRE, PATRON_RFC, PATRON_TELEFONO } from './useSaneoFormulario';
-import { generarPlano, validarPlano, contarCeldas } from '../utils/plano';
+import { MENSAJE_CORREO, PATRON_CORREO, PATRON_NOMBRE, PATRON_RFC, PATRON_TELEFONO } from './useSaneoFormulario';
+import { validarPlano, contarCeldas } from '../utils/plano';
 
 /**
  * Estado del alta de organizador (solicitud en 3 pasos), compartido entre «Datos fiscales» y «Recintos».
@@ -38,7 +38,7 @@ export function validarDatos(d, { exigirFiscales = true } = {}) {
     if (!d.representante_legal.trim()) e.representante_legal = 'Escribe el nombre del representante legal.';
     else if (!PATRON_NOMBRE.test(d.representante_legal)) e.representante_legal = 'Solo letras y espacios (sin números ni símbolos).';
     if (!PATRON_TELEFONO.test(d.telefono_contacto)) e.telefono_contacto = 'El teléfono debe tener exactamente 10 dígitos.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo_facturacion)) e.correo_facturacion = 'Escribe un correo de facturación válido.';
+    if (!PATRON_CORREO.test(d.correo_facturacion.trim())) e.correo_facturacion = MENSAJE_CORREO;
 
     return e;
 }
@@ -76,21 +76,16 @@ export function armarPayload(datos, recintos, { incluirFiscales = true } = {}) {
 }
 
 export function nuevoRecinto() {
-    return { uid: Math.random().toString(36).slice(2, 9), nombre: '', ubicacion: '', ciudad: '', capacidad_declarada: '', filas: 10, asientosPorFila: 20, pasillos: '', plano: null };
+    return { uid: Math.random().toString(36).slice(2, 9), nombre: '', ubicacion: '', ciudad: '', capacidad_declarada: '', filas: 10, asientosPorFila: 20, pasillos: '', plano: null, editadoAMano: false, dimensionesTocadas: false };
 }
 
 export function useSolicitudWizard() {
     const totalAforo = computed(() => estado.recintos.reduce((a, r) => a + (r.plano ? contarCeldas(r.plano.celdas).asiento : 0), 0));
-    const generar = (r) => {
-        const pasillos = String(r.pasillos).split(',').map((s) => s.trim()).filter(Boolean).map(Number);
-        r.plano = generarPlano({ tipo: r.tipo ?? r.plano?.tipo_escenario ?? 'frontal', filas: Number(r.filas), asientosPorFila: Number(r.asientosPorFila), pasillos });
-    };
 
     return {
         estado,
         archivos,
         totalAforo,
-        generar,
         guardar: persistir,
         agregarRecinto: () => { if (estado.recintos.length < MAX_RECINTOS) { estado.recintos.push({ ...nuevoRecinto(), tipo: 'frontal' }); persistir(); } },
         quitarRecinto: (uid) => { estado.recintos = estado.recintos.filter((r) => r.uid !== uid); persistir(); },

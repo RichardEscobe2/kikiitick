@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\PagoNoConfiguradoException;
 use App\Models\Venta;
 use MercadoPago\Client\Payment\PaymentClient;
 use MercadoPago\Client\Preference\PreferenceClient;
@@ -19,7 +20,16 @@ class MercadoPagoService
 {
     public function __construct()
     {
-        MercadoPagoConfig::setAccessToken((string) config('services.mercadopago.access_token'));
+        // Con la variable vacía NO se entrega un token '' al SDK (Mercado Pago respondería 401 y el usuario reintentaría en vano).
+        if ($this->estaConfigurado()) {
+            MercadoPagoConfig::setAccessToken((string) config('services.mercadopago.access_token'));
+        }
+    }
+
+    /** ¿Hay credenciales para hablar con Mercado Pago? (RF-22) */
+    public function estaConfigurado(): bool
+    {
+        return trim((string) config('services.mercadopago.access_token')) !== '';
     }
 
     /**
@@ -31,9 +41,14 @@ class MercadoPagoService
      * @return array{id: string, init_point: string}
      *
      * @throws MPApiException
+     * @throws PagoNoConfiguradoException si no hay credenciales
      */
     public function crearPreferencia(Venta $venta, array $boletos): array
     {
+        if (! $this->estaConfigurado()) {
+            throw new PagoNoConfiguradoException;
+        }
+
         $items = array_map(fn (array $boleto) => [
             'title' => $boleto['titulo'],
             'quantity' => (int) $boleto['cantidad'],

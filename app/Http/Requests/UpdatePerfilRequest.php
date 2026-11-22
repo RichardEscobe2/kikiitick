@@ -47,7 +47,6 @@ class UpdatePerfilRequest extends FormRequest
         return [
             'nombre.regex' => 'El nombre solo puede contener letras y espacios (sin números ni símbolos).',
             'telefono.digits' => 'El teléfono debe tener exactamente 10 dígitos.',
-            'rfc.regex' => 'El RFC debe tener entre 12 y 13 caracteres (solo letras mayúsculas y números).',
         ];
     }
 }

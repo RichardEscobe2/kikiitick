@@ -41,6 +41,19 @@ describe('EventoCheckout', () => {
         expect(replace).toHaveBeenCalledWith({ name: 'EventoLanding', params: { id: '7' } });
     });
 
+    it('en una pestaña nueva (sin reserva local) la trae del servidor antes de rendirse y NO regresa al mapa', async () => {
+        useReserva().limpiar();
+        api.get.mockImplementation(async (url) => {
+            if (url === '/api/boletos/reserva-activa') return { data: { evento_id: 7, evento_titulo: 'Torneo Estelar', asientos: ASIENTOS, segundos_restantes: 200 } };
+            return url.endsWith('/mapa') ? MAPA : { data: null };
+        });
+        const w = mount(EventoCheckout, { global: { stubs } });
+        await flushPromises();
+        expect(replace).not.toHaveBeenCalled();
+        expect(w.find('[data-testid="cantidad"]').text()).toBe('2');
+        expect(w.find('[data-testid="total"]').text()).toBe('$634.00 MXN');
+    });
+
     it('desglose exacto: subtotal, cargos por servicio (congelados por boleto) y total', async () => {
         const w = await montar();
         expect(w.find('[data-testid="cantidad"]').text()).toBe('2');

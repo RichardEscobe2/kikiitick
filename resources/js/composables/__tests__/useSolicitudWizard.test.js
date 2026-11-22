@@ -46,7 +46,7 @@ describe('armarPayload y estado', () => {
         const w = useSolicitudWizard();
         for (let i = 0; i < 12; i++) w.agregarRecinto();
         expect(w.estado.recintos).toHaveLength(MAX_RECINTOS);
-        w.estado.recintos.forEach((r) => w.generar(r));
+        w.estado.recintos.forEach((r) => { r.plano = generarPlano({ tipo: 'frontal', filas: 10, asientosPorFila: 20 }); });
         expect(w.totalAforo.value).toBe(10 * 10 * 20);
         w.archivos.constancia_fiscal = new File(['x'], 'c.pdf');
         w.guardar();

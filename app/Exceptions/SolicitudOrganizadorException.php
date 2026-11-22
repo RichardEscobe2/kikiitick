@@ -10,8 +10,11 @@ use Exception;
  */
 class SolicitudOrganizadorException extends Exception
 {
-    /** @param array<string, array<int,string>> $errores */
-    public function __construct(string $message, public readonly int $status = 422, public readonly array $errores = [])
+    /**
+     * @param  array<string, array<int,string>>  $errores
+     * @param  array<string, mixed>  $extra  claves adicionales para el cuerpo de la respuesta (p. ej. `solicitud_id`)
+     */
+    public function __construct(string $message, public readonly int $status = 422, public readonly array $errores = [], public readonly array $extra = [])
     {
         parent::__construct($message);
     }

@@ -5,10 +5,11 @@ import { ref } from 'vue';
 const api = { get: vi.fn(), post: vi.fn() };
 const push = vi.fn();
 const replace = vi.fn();
+const ruta = vi.hoisted(() => ({ query: {} }));
 const user = ref({ id: 1, rol: 'cliente' });
 vi.mock('../../composables/useApi', () => ({ useApi: () => api }));
 vi.mock('../../composables/useAuth', () => ({ useAuth: () => ({ user }) }));
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '9' }, query: {} }), useRouter: () => ({ push, replace }) }));
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '9' }, query: ruta.query }), useRouter: () => ({ push, replace }) }));
 
 import { useSolicitudWizard } from '../../composables/useSolicitudWizard';
 import { generarPlano } from '../../utils/plano';
@@ -83,6 +84,71 @@ describe('PasoRecintos', () => {
         expect(api.post).not.toHaveBeenCalled();
     });
 
+    it('«Volver a datos fiscales» es un botón secundario con flecha, de la misma altura que «Enviar solicitud»', async () => {
+        prepararRecinto();
+        const w = mount(PasoRecintos, { global: { stubs } });
+        await flushPromises();
+        const volver = w.findAll('a').find((a) => a.text().includes('Volver a datos fiscales'));
+        expect(volver.classes()).toContain('btn-secondary');
+        expect(volver.classes()).not.toContain('btn-ghost');
+        expect(volver.find('svg').exists()).toBe(true);
+        const enviarBtn = w.find('button[type="submit"]');
+        const py = (el) => el.classes().find((c) => /^py-/.test(c));
+        expect(py(volver)).toBe(py(enviarBtn));
+    });
+
+    it('el aforo máximo se pide primero y el plano se redibuja al cambiar filas o asientos, sin pulsar botones', async () => {
+        vi.useFakeTimers();
+        try {
+            prepararRecinto();
+            const w = mount(PasoRecintos, { global: { stubs } });
+            await flushPromises();
+            const primero = w.find('[data-testid="recinto"] input');
+            expect(primero.attributes('data-testid')).toBe('aforo-maximo');
+            expect(w.find('[data-testid="aforo-recinto"]').text()).toBe('50 de 100 asientos');
+
+            await w.find('input[max="26"]').setValue('4');     // filas
+            await w.find('input[max="40"]').setValue('10');    // asientos por fila
+            vi.advanceTimersByTime(300);
+            await flushPromises();
+            expect(w.find('[data-testid="aforo-recinto"]').text()).toBe('40 de 100 asientos');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('con ediciones manuales aparece el aviso (sin regenerar) y «Mantener plano actual» lo cierra', async () => {
+        vi.useFakeTimers();
+        try {
+            const wz = prepararRecinto();
+            wz.estado.recintos[0].editadoAMano = true;
+            const w = mount(PasoRecintos, { global: { stubs } });
+            await flushPromises();
+            await w.find('input[max="26"]').setValue('3');
+            vi.advanceTimersByTime(300);
+            await flushPromises();
+            expect(w.find('[data-testid="aviso-regenerar"]').text()).toContain('Regenerar descartará los cambios manuales');
+            expect(w.find('[data-testid="aforo-recinto"]').text()).toBe('50 de 100 asientos');
+            await w.find('[data-testid="mantener"]').trigger('click');
+            expect(w.find('[data-testid="aviso-regenerar"]').exists()).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('si el plano excede el aforo muestra el exceso y «Ajustar al aforo» lo corrige y desbloquea el envío', async () => {
+        const wz = prepararRecinto();
+        wz.estado.recintos[0].capacidad_declarada = 20;
+        const w = mount(PasoRecintos, { global: { stubs } });
+        await flushPromises();
+        expect(w.find('[data-testid="aviso-excede"]').text()).toMatch(/50 asientos y el aforo máximo es 20/);
+        await w.find('[data-testid="ajustar-aforo"]').trigger('click');
+        expect(w.find('[data-testid="aforo-recinto"]').text()).toBe('20 de 20 asientos');
+        expect(w.find('[data-testid="aviso-excede"]').exists()).toBe(false);
+        expect(wz.estado.recintos[0].capacidad_declarada).toBe(20);
+        expect(wz.estado.recintos[0].plano.filas).toBe(6);
+    });
+
     it('envía la solicitud en JSON, sube los documentos aparte y va a Mi solicitud', async () => {
         const wz = prepararRecinto();
         wz.archivos.constancia_fiscal = new File(['x'], 'c.pdf', { type: 'application/pdf' });
@@ -120,6 +186,52 @@ describe('MiSolicitud', () => {
         documentos: [], sla: { horas_limite: 48, vence_en: '2099-01-03T10:00:00Z', vencido: false }, ...extra,
     });
     const montar = async (s) => { api.get.mockResolvedValue(s); const w = mount(MiSolicitud, { global: { stubs } }); await flushPromises(); return w; };
+
+    it('ofrece «Volver al inicio» como botón secundario y un enlace a Mis solicitudes', async () => {
+        const w = await montar(SOL());
+        const volver = w.find('[data-testid="volver-inicio"]');
+        expect(volver.text()).toBe('Volver al inicio');
+        expect(volver.classes()).toContain('btn-secondary');
+        expect(volver.find('svg').exists()).toBe(true);
+        expect(w.text()).toContain('Mis solicitudes');
+    });
+
+    it('con ?aviso=en-proceso explica por qué no puede abrir otra solicitud', async () => {
+        ruta.query = { aviso: 'en-proceso' };
+        try {
+            const w = await montar(SOL());
+            expect(w.find('[data-testid="aviso-en-proceso"]').text()).toContain('Ya tienes una solicitud en proceso');
+        } finally {
+            ruta.query = {};
+        }
+        expect((await montar(SOL())).find('[data-testid="aviso-en-proceso"]').exists()).toBe(false);
+    });
+
+    it('muestra debajo del estado un resumen con datos fiscales, descripción, recintos con plano y documentos', async () => {
+        const w = await montar(SOL({
+            razon_social: 'Eventos SA', rfc: 'EVE010101AB1', regimen_fiscal: '601', domicilio_fiscal: 'Calle 1', codigo_postal_fiscal: '06000', representante_legal: 'Ana Lopez',
+            telefono_contacto: '5512345678', correo_facturacion: 'f@e.com', descripcion: 'Conciertos de rock',
+            recintos: [{ id: 1, nombre: 'Arena Norte', ubicacion: 'CDMX', ciudad: 'Ciudad de México', capacidad_declarada: 100, filas: 1, columnas: 2, tipo_escenario: 'frontal', estatus_revision: 'pendiente', layout_json: [{ fila: 0, columna: 0, tipo: 'escenario' }, { fila: 0, columna: 1, tipo: 'asiento' }] }],
+            documentos: [{ id: 3, tipo: 'constancia_fiscal', nombre_original: 'constancia.pdf', tamano_bytes: 2048, verificado_at: null }],
+        }));
+        const resumen = w.find('[data-testid="resumen-solicitud"]');
+        expect(resumen.text()).toContain('Eventos SA');
+        expect(resumen.text()).toContain('EVE010101AB1');
+        expect(resumen.find('[data-testid="resumen-descripcion"]').text()).toBe('Conciertos de rock');
+        expect(resumen.findAll('[data-testid="resumen-recinto"]')).toHaveLength(1);
+        expect(resumen.text()).toContain('Aforo 100 · 1 filas × 2 columnas · Frontal 2D');
+        expect(resumen.find('details [role="grid"]').exists()).toBe(true);
+        expect(resumen.find('[data-testid="resumen-documento"]').text()).toContain('Constancia fiscal');
+        expect(resumen.find('[data-testid="resumen-documento"]').text()).toContain('En revisión');
+        // el resumen va DESPUÉS del panel de estado
+        expect(w.html().indexOf('data-testid="panel-pendiente"')).toBeLessThan(w.html().indexOf('data-testid="resumen-solicitud"'));
+    });
+
+    it('un organizador que amplió ve que se reutilizaron sus datos fiscales y sin descripción lo dice', async () => {
+        const w = await montar(SOL({ rfc: null, descripcion: null }));
+        expect(w.find('[data-testid="resumen-solicitud"]').text()).toContain('Se reutilizaron los datos fiscales');
+        expect(w.find('[data-testid="resumen-descripcion"]').text()).toBe('No agregaste una descripción.');
+    });
 
     it('pendiente de cotización: muestra el SLA real', async () => {
         const w = await montar(SOL());

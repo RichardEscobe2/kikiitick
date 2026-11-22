@@ -27,6 +27,14 @@ class SolicitudOrganizadorController extends Controller
         return response()->json($lista);
     }
 
+    /** GET /solicitudes-organizador/vigente — la solicitud abierta del usuario (RN-25) o `data: null`. La regla la aplica el servidor; esto evita que el cliente adivine. */
+    public function vigente(Request $request): JsonResponse
+    {
+        $s = $request->user()->solicitudAbierta()->first();
+
+        return response()->json(['data' => $s ? ['id' => $s->id, 'estatus' => $s->estatus, 'tipo_solicitud' => $s->tipo_solicitud] : null]);
+    }
+
     public function show(Request $request, $id): JsonResponse
     {
         $s = $this->propia($request, $id);
@@ -106,6 +114,6 @@ class SolicitudOrganizadorController extends Controller
 
     private function error(SolicitudOrganizadorException $e): JsonResponse
     {
-        return response()->json(['message' => $e->getMessage(), 'errors' => $e->errores], $e->status);
+        return response()->json(['message' => $e->getMessage(), 'errors' => $e->errores] + $e->extra, $e->status);
     }
 }

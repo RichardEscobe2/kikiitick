@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
 import { homeParaRol } from '../config/navConfig';
+import { sinSolicitudAbierta } from './guards';
 
 /*
  * Rutas anidadas por LAYOUT (plan 17, §4 capa 4). Cada layout es un registro padre con una ruta interna única
@@ -13,6 +14,7 @@ import { homeParaRol } from '../config/navConfig';
  *   titulo                             → OperacionSitioLayout
  *   paso / temporizador                → CheckoutLayout
  *   pasoSolicitud                      → OnboardingB2BLayout
+ *   beforeEnter: sinSolicitudAbierta   → alta B2B (RN-25, ver ./guards.js)
  */
 
 const SOLO_CLIENTES_Y_ORGANIZADORES = ['cliente', 'organizador'];
@@ -56,8 +58,8 @@ const routes = [
         component: () => import('../Layouts/OnboardingB2BLayout.vue'),
         meta: { layout: 'onboarding' },
         children: [
-            { path: '/solicitud/nueva', name: 'SolicitudNueva', component: () => import('../Views/solicitud/PasoDatosFiscales.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'datos' } },
-            { path: '/solicitud/nueva/recintos', name: 'SolicitudRecintos', component: () => import('../Views/solicitud/PasoRecintos.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'recintos' } },
+            { path: '/solicitud/nueva', name: 'SolicitudNueva', component: () => import('../Views/solicitud/PasoDatosFiscales.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'datos' }, beforeEnter: sinSolicitudAbierta },
+            { path: '/solicitud/nueva/recintos', name: 'SolicitudRecintos', component: () => import('../Views/solicitud/PasoRecintos.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'recintos' }, beforeEnter: sinSolicitudAbierta },
             { path: '/mis-solicitudes', name: 'MisSolicitudes', component: () => import('../Views/solicitud/MisSolicitudes.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES } },
             { path: '/mis-solicitudes/:id', name: 'MiSolicitud', component: () => import('../Views/solicitud/MiSolicitud.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'cotizacion' } },
         ],

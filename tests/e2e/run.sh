@@ -5,7 +5,12 @@
 set -u
 cd "$(dirname "$0")/../.."
 pkill -f "php -S 127.0.0.1:8011" 2>/dev/null; sleep 0.5
-export DB_DATABASE=/tmp/kikitick-e2e.sqlite MAIL_MAILER=log CACHE_STORE=file SESSION_DRIVER=file
+# Token de relleno: sin él «Pagar» responde 503 (RF-22) y los guiones que crean la orden no llegarían a la venta. Mercado Pago no
+# se contacta de verdad (sin red falla con 502 y la orden queda creada). `fase21` prueba justo el caso SIN token (503, diagnóstico):
+# córrelo solo (tests/e2e/run.sh fase21) o fuerza el valor con E2E_MP_TOKEN=.
+TOKEN_DEFECTO="TEST-e2e-sin-red"; [ "$*" = "fase21" ] && TOKEN_DEFECTO=""
+export MERCADOPAGO_ACCESS_TOKEN="${E2E_MP_TOKEN-$TOKEN_DEFECTO}"
+export API_THROTTLE_POR_MINUTO=2000 DB_DATABASE=/tmp/kikitick-e2e.sqlite MAIL_MAILER=log CACHE_STORE=file SESSION_DRIVER=file
 rm -f "$DB_DATABASE"; touch "$DB_DATABASE"
 php artisan migrate:fresh --seed --force >/dev/null 2>&1
 (cd public && PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8011 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php >/tmp/e2e-server.log 2>&1 & echo $! > /tmp/e2e-server.pid)

@@ -51,6 +51,57 @@ class CompraService
      *
      * @throws CompraException
      */
+    /**
+     * Reserva en curso de un usuario (RF-21): los asientos que tiene apartados, sin orden ligada y con el plazo
+     * vigente. El servidor es la fuente de verdad; el cliente solo la refleja. Una sola reserva viva por usuario
+     * (`reservarAsientos` reemplaza la propia anterior); si hubiera datos de más de un evento se toma el más reciente.
+     *
+     * @return array{evento: Evento, asientos: list<array<string,mixed>>, expira_en: Carbon, segundos_restantes: int}|null
+     */
+    public function reservaVigenteDe(User $usuario): ?array
+    {
+        $ahora = Carbon::now();
+        $filas = AsientoEvento::query()
+            ->join('asientos', 'asientos.id', '=', 'asientos_evento.asiento_id')
+            ->leftJoin('zonas_evento as ze', 'ze.id', '=', 'asientos_evento.zona_evento_id')
+            ->where('asientos_evento.estado', 'reservado')
+            ->whereNull('asientos_evento.venta_id')
+            ->where('asientos_evento.reservado_por_usuario_id', $usuario->id)
+            ->where('asientos_evento.reservado_hasta', '>', $ahora)
+            ->orderByDesc('asientos_evento.reservado_hasta')
+            ->get([
+                'asientos_evento.evento_id', 'asientos_evento.reservado_hasta', 'asientos.id as asiento_id', 'asientos.fila', 'asientos.numero', 'asientos.codigo',
+                'ze.nombre as zona_nombre', 'ze.precio_base', 'ze.comision_unitaria as comision_zona',
+            ]);
+
+        if ($filas->isEmpty()) {
+            return null;
+        }
+
+        $eventoId = $filas->first()->evento_id;
+        $filas = $filas->where('evento_id', $eventoId)->values();
+        $evento = Evento::find($eventoId);
+        if (! $evento) {
+            return null;
+        }
+
+        // Se informa el plazo más cercano: es el que de verdad corre contra el comprador.
+        $expiraEn = Carbon::parse($filas->min('reservado_hasta'));
+
+        return [
+            'evento' => $evento,
+            'asientos' => $filas->map(fn ($f) => [
+                'id' => (int) $f->asiento_id,
+                'etiqueta' => $f->codigo ?: $f->fila.$f->numero,
+                'nombre_zona' => $f->zona_nombre,
+                'precio_base' => (float) $f->precio_base,
+                'comision' => round((float) $evento->comision_por_boleto + (float) $f->comision_zona, 2),
+            ])->all(),
+            'expira_en' => $expiraEn,
+            'segundos_restantes' => max(0, (int) $ahora->diffInSeconds($expiraEn, false)),
+        ];
+    }
+
     public function reservarAsientos(User $usuario, int $eventoId, array $asientoIds): array
     {
         $asientoIds = $this->normalizarIds($asientoIds);

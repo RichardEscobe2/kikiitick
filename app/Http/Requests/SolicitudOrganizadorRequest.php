@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\CorreoConDominio;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -45,7 +46,7 @@ class SolicitudOrganizadorRequest extends FormRequest
             'codigo_postal_fiscal' => [$fiscal, 'string', 'digits:5'],
             'representante_legal' => [$fiscal, 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE],
             'telefono_contacto' => [$fiscal, 'string', 'digits:10'],
-            'correo_facturacion' => [$fiscal, 'email', 'max:255'],
+            'correo_facturacion' => [$fiscal, 'string', 'max:255', new CorreoConDominio],
             'descripcion' => ['nullable', 'string', 'max:1000'],
             'constancia_fiscal' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'identificacion_oficial' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],

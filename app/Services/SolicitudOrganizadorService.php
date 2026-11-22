@@ -43,6 +43,20 @@ class SolicitudOrganizadorService
 
     // ── Alta de la solicitud ─────────────────────────────────────────────────────
 
+    /** @throws SolicitudOrganizadorException 409 con el id de la solicitud abierta, para que el cliente pueda llevar al usuario a ella. */
+    private function exigirSinSolicitudAbierta(User $usuario): void
+    {
+        $abierta = SolicitudOrganizador::where('usuario_id', $usuario->id)->abiertas()->orderByDesc('id')->first();
+        if ($abierta) {
+            throw new SolicitudOrganizadorException(
+                'Ya tienes una solicitud en proceso. Espera su resolución antes de enviar otra.',
+                409,
+                [],
+                ['solicitud_id' => $abierta->id, 'estatus' => $abierta->estatus],
+            );
+        }
+    }
+
     /**
      * @param  array<string,mixed>  $data  datos validados por SolicitudOrganizadorRequest
      * @param  array<string,UploadedFile>  $archivos  constancia_fiscal / identificacion_oficial
@@ -57,9 +71,9 @@ class SolicitudOrganizadorService
             default => throw new SolicitudOrganizadorException('Solo un cliente o un organizador aprobado puede enviar una solicitud.', 403),
         };
 
-        if (SolicitudOrganizador::where('usuario_id', $usuario->id)->whereIn('estatus', SolicitudOrganizador::ABIERTAS)->exists()) {
-            throw new SolicitudOrganizadorException('Ya tienes una solicitud en proceso. Espera su resolución antes de enviar otra.', 409);
-        }
+        // Pre-chequeo barato (falla rápido antes de armar los planos). La comprobación AUTORITATIVA se repite dentro de la
+        // transacción con el usuario bloqueado: así dos envíos simultáneos del mismo usuario se serializan (RN-25).
+        $this->exigirSinSolicitudAbierta($usuario);
 
         // La ampliación reutiliza los datos fiscales ya aprobados si no se vuelven a enviar.
         if ($tipo === SolicitudOrganizador::TIPO_AMPLIACION) {
@@ -80,6 +94,9 @@ class SolicitudOrganizadorService
         }
 
         $solicitud = DB::transaction(function () use ($usuario, $tipo, $data, $archivos, $recintos) {
+            User::whereKey($usuario->id)->lockForUpdate()->first();
+            $this->exigirSinSolicitudAbierta($usuario);
+
             $solicitud = SolicitudOrganizador::create(array_merge(
                 ['usuario_id' => $usuario->id, 'tipo_solicitud' => $tipo, 'estatus' => SolicitudOrganizador::PENDIENTE_COTIZACION],
                 array_intersect_key($data, array_flip(array_merge(self::CAMPOS_FISCALES, ['descripcion']))),

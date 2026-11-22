@@ -58,6 +58,12 @@ class User extends Authenticatable
         return $this->contrasena;
     }
 
+    /** Nombre real de la columna de contraseña (la usa `Auth::logoutOtherDevices()` para volver a cifrarla). */
+    public function getAuthPasswordName(): string
+    {
+        return 'contrasena';
+    }
+
     /**
      * Conversión automática de tipos de datos.
      */
@@ -94,6 +100,12 @@ class User extends Authenticatable
     public function solicitudesOrganizador()
     {
         return $this->hasMany(SolicitudOrganizador::class, 'usuario_id')->orderByDesc('id');
+    }
+
+    /** Su solicitud de organizador abierta (RN-25), si la hay: la más reciente de las que impiden abrir otra. */
+    public function solicitudAbierta()
+    {
+        return $this->hasOne(SolicitudOrganizador::class, 'usuario_id')->abiertas()->orderByDesc('id');
     }
 
     public function esAdmin(): bool

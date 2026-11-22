@@ -35,10 +35,10 @@ Route::prefix('api')->group(function () {
 
     // 📎 Descarga de documentos del expediente: sin sesión, protegida por la firma temporal del enlace.
     Route::get('/documentos-solicitud/{documento}/descargar', [SolicitudDocumentoController::class, 'descargar'])
-        ->middleware(['signed', 'throttle:60,1'])->name('solicitud-documentos.descargar');
+        ->middleware(['signed', 'throttle:api-estandar'])->name('solicitud-documentos.descargar');
 
     // 🗂️ Catálogos estáticos (categorías, fiscales, límites)
-    Route::get('/catalogos', [CatalogoController::class, 'index'])->middleware('throttle:60,1');
+    Route::get('/catalogos', [CatalogoController::class, 'index'])->middleware('throttle:api-estandar');
 
     // 🔒 PROTECCIÓN ALTA — login/registro directo del cliente (límite ajustable por
     // entorno vía el rate limiter nombrado 'auth-throttle' en AppServiceProvider)
@@ -57,7 +57,7 @@ Route::prefix('api')->group(function () {
     });
 
     // 🛡️ PROTECCIÓN ESTÁNDAR
-    Route::middleware('throttle:60,1')->group(function () {
+    Route::middleware('throttle:api-estandar')->group(function () {
 
         // Catálogo público de eventos activos (no archivados) y ficha de un evento: lista blanca de campos
         // (EventoPublicoResource). Ver EventoPublicoController para el porqué de las subconsultas correlacionadas.
@@ -76,7 +76,7 @@ Route::prefix('api')->group(function () {
     });
 
     // 🛡️ RUTAS ADMINISTRATIVAS (RN-02: requieren sesión Sanctum + rol 'admin')
-    Route::middleware(['auth:sanctum', 'rol:admin', 'throttle:60,1'])->prefix('admin')->group(function () {
+    Route::middleware(['auth:sanctum', 'rol:admin', 'throttle:api-estandar'])->prefix('admin')->group(function () {
         // Rutas de Administración
         Route::get('/usuarios', [AdminController::class, 'index']);
         Route::get('/usuarios/resumen', [AdminController::class, 'resumen']);
@@ -127,6 +127,7 @@ Route::prefix('api')->group(function () {
         // dentro del controlador, mismo patrón que /boletos/comprar-pos arriba.
         Route::post('/solicitud-organizador', [SolicitudOrganizadorController::class, 'store']);
         Route::get('/solicitudes-organizador', [SolicitudOrganizadorController::class, 'index']);
+        Route::get('/solicitudes-organizador/vigente', [SolicitudOrganizadorController::class, 'vigente']);
         Route::get('/solicitudes-organizador/{id}', [SolicitudOrganizadorController::class, 'show']);
         Route::post('/solicitudes-organizador/{id}/aceptar-cotizacion', [SolicitudOrganizadorController::class, 'aceptarCotizacion']);
         Route::post('/solicitudes-organizador/{id}/declinar-cotizacion', [SolicitudOrganizadorController::class, 'declinarCotizacion']);
@@ -136,6 +137,7 @@ Route::prefix('api')->group(function () {
         Route::get('/solicitudes-organizador/{id}/documentos/{documento}/enlace', [SolicitudDocumentoController::class, 'enlace']);
 
         // 🎫 Compra/reserva de boletos: acción de cualquier cliente autenticado
+        Route::get('/boletos/reserva-activa', [CompraController::class, 'reservaActiva']);
         Route::post('/boletos/reservar', [CompraController::class, 'reservarAsientos']);
         Route::post('/boletos/comprar', [CompraController::class, 'procesarCompra']);
 

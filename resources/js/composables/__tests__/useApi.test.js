@@ -53,6 +53,13 @@ describe('normalizarError', () => {
         expect(normalizarError(respuesta(429)).message).toMatch(/demasiados/i);
     });
 
+    it('un 503 ESPERADO (con `codigo`) conserva su mensaje para el usuario; sin `codigo` sigue siendo genérico', () => {
+        const e = normalizarError(respuesta(503, { message: 'El pago en línea no está disponible por el momento.', codigo: 'pago_no_configurado' }));
+        expect(e.message).toBe('El pago en línea no está disponible por el momento.');
+        expect(e.codigo).toBe('pago_no_configurado');
+        expect(normalizarError(respuesta(503, { message: 'Service Unavailable' })).message).toMatch(/servidor/i);
+    });
+
     it('5xx no filtra el mensaje interno del servidor', () => {
         const e = normalizarError(respuesta(500, { message: 'SQLSTATE[HY000] ...' }));
         expect(e.message).not.toMatch(/SQLSTATE/);

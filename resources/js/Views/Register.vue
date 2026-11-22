@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Check, Circle } from 'lucide-vue-next';
+import { Check } from 'lucide-vue-next';
 import AuthCard from '../Components/ui/AuthCard.vue';
 import InputContrasena from '../Components/ui/InputContrasena.vue';
+import RequisitosContrasena from '../Components/ui/RequisitosContrasena.vue';
 import FormField from '../Components/ui/FormField.vue';
 import { useApi } from '../composables/useApi';
 import { MENSAJE_CORREO, PATRON_CORREO, requisitosContrasena } from '../composables/useSaneoFormulario';
@@ -69,21 +70,7 @@ const registrar = async () => {
 
       <FormField v-slot="{ id, describedby, invalid }" label="Contraseña" requerido :error="errores.contrasena?.[0] ?? ''">
         <InputContrasena :id="id" v-model="form.contrasena" autocomplete="new-password" required :aria-invalid="invalid" :aria-describedby="describedby" />
-        <ul class="mt-3 space-y-1.5 rounded-xl border border-line/50 bg-surface-low p-3" aria-label="Requisitos de la contraseña">
-          <li
-            v-for="r in requisitos"
-            :key="r.clave"
-            data-testid="requisito"
-            :data-cumplido="String(r.cumplido)"
-            class="flex items-center gap-2 text-xs"
-            :class="r.cumplido ? 'font-semibold text-cta dark:text-emerald-300' : 'text-ink-muted'"
-          >
-            <Check v-if="r.cumplido" class="size-4" aria-hidden="true" />
-            <Circle v-else class="size-4" aria-hidden="true" />
-            {{ r.texto }}
-            <span class="sr-only">{{ r.cumplido ? '(cumplido)' : '(pendiente)' }}</span>
-          </li>
-        </ul>
+        <RequisitosContrasena :contrasena="form.contrasena" />
       </FormField>
 
       <FormField v-slot="{ id, describedby, invalid }" label="Confirmar contraseña" requerido :error="form.contrasena_confirmation && !coinciden ? 'Las contraseñas no coinciden.' : ''">

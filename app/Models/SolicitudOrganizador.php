@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstatusSolicitud;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -70,6 +71,12 @@ class SolicitudOrganizador extends Model
         'aceptada_cliente_at' => 'datetime',
         'resuelta_at' => 'datetime',
     ];
+
+    /** Única definición de «solicitud abierta» (RN-25): la que impide abrir otra. */
+    public function scopeAbiertas(Builder $query): Builder
+    {
+        return $query->whereIn('estatus', self::ABIERTAS);
+    }
 
     public function usuario(): BelongsTo
     {

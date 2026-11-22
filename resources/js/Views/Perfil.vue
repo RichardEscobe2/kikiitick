@@ -6,7 +6,7 @@ import ResumenCompras from '../Components/perfil/ResumenCompras.vue';
 import FormField from '../Components/ui/FormField.vue';
 import { useApi } from '../composables/useApi';
 import { useAuth } from '../composables/useAuth';
-import { PATRON_NOMBRE, PATRON_TELEFONO, onKeydownNombre, onKeydownTelefono, sanearNombre, sanearTelefono } from '../composables/useSaneoFormulario';
+import { MENSAJE_CORREO, PATRON_CORREO, PATRON_NOMBRE, PATRON_TELEFONO, onKeydownNombre, onKeydownTelefono, sanearNombre, sanearTelefono } from '../composables/useSaneoFormulario';
 
 const api = useApi();
 const { user, logout, fetchUser } = useAuth();
@@ -55,6 +55,9 @@ const guardarPersonal = async () => {
   }
 };
 
+// Un mensaje de éxito deja de ser cierto en cuanto se vuelve a editar.
+watch(personal, () => { okPersonal.value = ''; });
+
 // ───────── Datos fiscales ─────────
 const PATRON_RFC_FISCAL = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 const regimenes = ref([]);
@@ -65,6 +68,7 @@ const guardandoFiscal = ref(false);
 const okFiscal = ref('');
 const falloFiscal = ref('');
 const tieneFiscales = ref(false);
+watch(fiscal, () => { okFiscal.value = ''; });
 
 const validarFiscal = () => {
   Object.keys(errFiscal).forEach((k) => delete errFiscal[k]);
@@ -73,7 +77,7 @@ const validarFiscal = () => {
   if (!fiscal.regimen_fiscal) errFiscal.regimen_fiscal = 'Elige tu régimen fiscal.';
   if (!/^\d{5}$/.test(fiscal.codigo_postal)) errFiscal.codigo_postal = 'El código postal debe tener 5 dígitos.';
   if (!fiscal.uso_cfdi) errFiscal.uso_cfdi = 'Elige el uso de CFDI.';
-  if (fiscal.correo_facturacion && !/^\S+@\S+\.\S+$/.test(fiscal.correo_facturacion)) errFiscal.correo_facturacion = 'Escribe un correo válido.';
+  if (fiscal.correo_facturacion && !PATRON_CORREO.test(fiscal.correo_facturacion.trim())) errFiscal.correo_facturacion = MENSAJE_CORREO;
 
   return Object.keys(errFiscal).length === 0;
 };

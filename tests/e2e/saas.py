@@ -40,8 +40,9 @@ def flujo(browser):
         cli.get_by_label(re.compile("Nombre del recinto")).nth(i).fill(nombre)
         cli.get_by_label(re.compile("^Ubicación")).nth(i).fill("Ciudad de México")
         cli.get_by_label(re.compile("Aforo máximo")).nth(i).fill("500")
+        cli.get_by_label(re.compile("Aforo máximo")).nth(i).blur()   # el plano se propone y dibuja solo al capturar el aforo
         cli.get_by_label(re.compile("Tipo de escenario")).nth(i).select_option(tipo)
-        cli.get_by_role("button", name=re.compile("Generar plano|Regenerar plano")).nth(i).click()
+        cli.wait_for_timeout(600)   # el cambio de escenario redibuja con un debounce de 250 ms
     ok(cli.locator('[role="grid"]').count() == 2, "el solicitante dibujó el plano de 2 recintos")
     cli.get_by_role("button", name="Enviar solicitud").click()
     cli.wait_for_url(re.compile(r"/mis-solicitudes/\d+"), timeout=10000)

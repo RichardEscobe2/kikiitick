@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { celdaEn, contarCeldas, generarPlano, validarPlano } from '../plano';
+import { celdaEn, contarCeldas, generarPlano, recortarAsientos, sugerirDimensiones, validarPlano } from '../plano';
 
 describe('generarPlano (mismo resultado que LayoutGeneratorService del backend)', () => {
     it('frontal 5×10: una fila de escenario arriba y 50 asientos debajo', () => {
@@ -71,5 +71,44 @@ describe('validarPlano (reglas de LayoutRecintoService::validar)', () => {
         const celdas = [];
         for (let f = 0; f < 28; f++) celdas.push({ fila: f, columna: 0, tipo: f === 0 ? 'escenario' : 'asiento' });
         expect(validarPlano({ filas: 28, columnas: 1, celdas, capacidad: 99 }).join(' ')).toMatch(/hasta 26 filas/);
+    });
+});
+
+describe('recortarAsientos («Ajustar al aforo»)', () => {
+    it('deja exactamente el aforo, quitando desde la última fila y de derecha a izquierda', () => {
+        const p = generarPlano({ tipo: 'frontal', filas: 3, asientosPorFila: 4 });   // 12 asientos
+        const recortado = recortarAsientos(p.celdas, 10);
+        expect(contarCeldas(recortado).asiento).toBe(10);
+        expect(celdaEn({ celdas: recortado }, 3, 3).tipo).toBe('vacio');
+        expect(celdaEn({ celdas: recortado }, 3, 2).tipo).toBe('vacio');
+        expect(celdaEn({ celdas: recortado }, 3, 1).tipo).toBe('asiento');
+    });
+
+    it('conserva dimensiones, pasillos y escenario, y no muta el original', () => {
+        const p = generarPlano({ tipo: 'frontal', filas: 3, asientosPorFila: 6, pasillos: [3] });
+        const antes = JSON.stringify(p.celdas);
+        const r = recortarAsientos(p.celdas, 5);
+        expect(r).toHaveLength(p.celdas.length);
+        expect(contarCeldas(r).pasillo).toBe(contarCeldas(p.celdas).pasillo);
+        expect(contarCeldas(r).escenario).toBe(contarCeldas(p.celdas).escenario);
+        expect(JSON.stringify(p.celdas)).toBe(antes);
+    });
+
+    it('si ya cabe no cambia nada', () => {
+        const p = generarPlano({ tipo: 'frontal', filas: 2, asientosPorFila: 3 });
+        expect(contarCeldas(recortarAsientos(p.celdas, 100)).asiento).toBe(6);
+    });
+});
+
+describe('sugerirDimensiones', () => {
+    it.each([[5, 1, 5], [20, 1, 20], [100, 5, 20], [250, 13, 20]])('aforo %i → %i filas × %i', (aforo, filas, porFila) => {
+        expect(sugerirDimensiones(aforo)).toEqual({ filas, asientosPorFila: porFila });
+    });
+
+    it('respeta los límites del generador con aforos grandes', () => {
+        const d = sugerirDimensiones(1000);
+        expect(d.filas).toBeLessThanOrEqual(26);
+        expect(d.asientosPorFila).toBeLessThanOrEqual(40);
+        expect(() => generarPlano({ tipo: 'frontal', ...d })).not.toThrow();
     });
 });

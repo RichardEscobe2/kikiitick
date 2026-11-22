@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -35,6 +36,23 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute($maxAttempts)->by($request->ip());
         });
+
+        // Límite estándar de la API: contador PROPIO por usuario (o por IP sin sesión). Un `throttle:60,1` sin nombre
+        // compartiría contador con todo el tráfico sin nombre de la misma IP.
+        RateLimiter::for('api-estandar', fn (Request $request) => Limit::perMinute((int) config('kikitick.api_throttle_por_minuto', 60))
+            ->by('api:'.($request->user()?->id ?? $request->ip())));
+
+        // RF-22: en producción, una advertencia al arrancar si faltan credenciales de Mercado Pago (sin el secreto del webhook
+        // este responde 401 y los pagos solo se confirman por reconciliación programada).
+        if ($this->app->isProduction() && ! $this->app->runningInConsole()) {
+            $faltan = array_keys(array_filter([
+                'MERCADOPAGO_ACCESS_TOKEN' => trim((string) config('services.mercadopago.access_token')) === '',
+                'MERCADOPAGO_WEBHOOK_SECRET' => trim((string) config('services.mercadopago.webhook_secret')) === '',
+            ]));
+            if ($faltan) {
+                Log::warning('Mercado Pago sin configurar por completo en producción: '.implode(', ', $faltan).'. Ejecuta «php artisan kikiitick:pagos-diagnostico».');
+            }
+        }
 
         // OTP y restablecimiento: 5 intentos por minuto por IP + correo, con contador PROPIO. Un `throttle:5,1` sin nombre
         // comparte contador con todo el tráfico `throttle:N,1` sin nombre de la misma IP (cartelera, catálogos…) y el usuario

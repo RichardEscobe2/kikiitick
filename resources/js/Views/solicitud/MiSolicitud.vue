@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { Download, TriangleAlert } from 'lucide-vue-next';
+import { ArrowLeft, Download, TriangleAlert } from 'lucide-vue-next';
+import ResumenSolicitud from '../../Components/solicitud/ResumenSolicitud.vue';
 import ConfirmModal from '../../Components/ui/ConfirmModal.vue';
 import DocumentoUploader from '../../Components/ui/DocumentoUploader.vue';
 import FormField from '../../Components/ui/FormField.vue';
@@ -28,6 +29,7 @@ const errorComprobante = ref('');
 const fecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
 const contrato = computed(() => s.value?.documentos?.find((d) => d.tipo === 'contrato') ?? null);
 const docsFaltantes = Number(route.query.docs ?? 0);
+const enProceso = computed(() => route.query.aviso === 'en-proceso');
 
 const cargar = async () => {
   try {
@@ -92,6 +94,11 @@ onMounted(cargar);
     </div>
 
     <template v-else>
+      <nav class="flex flex-wrap items-center gap-3" aria-label="Navegación de la solicitud">
+        <router-link to="/" data-testid="volver-inicio" class="btn-secondary px-4 py-2 text-sm"><ArrowLeft class="size-4" aria-hidden="true" /> Volver al inicio</router-link>
+        <router-link :to="{ name: 'MisSolicitudes' }" class="text-sm font-semibold text-brand-text hover:underline">Mis solicitudes</router-link>
+      </nav>
+
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-2xl font-black text-ink">Mi solicitud de organizador</h1>
@@ -100,6 +107,9 @@ onMounted(cargar);
         <span data-testid="estatus"><StatusBadge dominio="solicitud" :valor="s.estatus" /></span>
       </header>
 
+      <p v-if="enProceso" data-testid="aviso-en-proceso" role="status" class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100">
+        Ya tienes una solicitud en proceso. Podrás enviar otra cuando se resuelva (por ejemplo, si es rechazada).
+      </p>
       <p v-if="docsFaltantes" role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
         Tu solicitud se envió, pero {{ docsFaltantes }} documento(s) no se pudieron subir. Un administrador te los pedirá al cotizar.
       </p>
@@ -175,6 +185,8 @@ onMounted(cargar);
         <p v-if="s.cerrada_por === 'solicitante'" class="text-xs text-ink-muted">La declinaste tú el {{ fecha(s.resuelta_at) }}.</p>
         <router-link :to="{ name: 'SolicitudNueva' }" class="btn-primary mt-2 px-4 py-2 text-sm">Enviar una nueva solicitud</router-link>
       </section>
+
+      <ResumenSolicitud :solicitud="s" />
 
       <ConfirmModal v-model="declinando" titulo="¿Declinar la cotización?" mensaje="La solicitud se cierra y no podrás retomarla; podrás enviar una nueva." confirmar="Declinar" tono="danger" pedir-motivo @confirm="declinar" />
     </template>

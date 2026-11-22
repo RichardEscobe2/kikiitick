@@ -147,10 +147,10 @@ def solicitante(browser):
     page.get_by_label(re.compile("Nombre del recinto")).fill("Arena del Valle")
     page.get_by_label(re.compile("^Ubicación")).fill("Ciudad de México")
     page.get_by_label(re.compile("Aforo máximo")).fill("500")
-    page.get_by_role("button", name="Generar plano").click()
+    page.get_by_label(re.compile("Aforo máximo")).blur()   # al capturar el aforo el plano se propone y dibuja solo
     page.wait_for_selector('[role="grid"]', timeout=5000)
-    if "200 de 500" not in page.inner_text('[data-testid="aforo-recinto"]'):
-        fallos.append("paso 2: el aforo del plano no coincide con 10 filas × 20 asientos")
+    if "500 de 500" not in page.inner_text('[data-testid="aforo-recinto"]'):
+        fallos.append("paso 2: el plano sugerido para 500 de aforo no cuadra (25 filas × 20 asientos)")
     errores.clear()
     revisar(page, errores, "7-paso-recintos", "claro", 1440, "onboarding")
     page.get_by_role("button", name="Enviar solicitud").click()

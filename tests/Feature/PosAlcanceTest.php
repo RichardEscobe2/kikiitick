@@ -64,7 +64,10 @@ class PosAlcanceTest extends TestCase
     public function test_la_venta_en_linea_sigue_cobrando_la_comision_pactada(): void
     {
         $cliente = User::factory()->create();
-        $this->mock(MercadoPagoService::class, fn ($m) => $m->shouldReceive('crearPreferencia')->andReturn(['id' => 'p', 'init_point' => 'https://mp.test']));
+        $this->mock(MercadoPagoService::class, function ($m) {
+            $m->shouldReceive('estaConfigurado')->andReturn(true);
+            $m->shouldReceive('crearPreferencia')->andReturn(['id' => 'p', 'init_point' => 'https://mp.test']);
+        });
         $this->actingAs($cliente)->postJson('/api/boletos/reservar', ['evento_id' => $this->r['evento']->id, 'asiento_ids' => [$this->r['asientoIds'][0]]])->assertOk();
         $this->actingAs($cliente)->postJson('/api/boletos/comprar', ['evento_id' => $this->r['evento']->id, 'asiento_ids' => [$this->r['asientoIds'][0]], 'metodo_pago' => 'tarjeta']);
 

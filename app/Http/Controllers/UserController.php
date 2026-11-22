@@ -6,13 +6,14 @@ use App\Http\Requests\UpdatePerfilRequest;
 use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
     /**
      * PATCH /api/user/perfil — actualización parcial del perfil del propio
-     * usuario autenticado (nombre, teléfono, RFC). 'correo' y 'rol' NUNCA se
+     * usuario autenticado (nombre y teléfono; los datos fiscales van en /api/perfil/datos-fiscales). 'correo' y 'rol' NUNCA se
      * aceptan aquí (no están en las reglas de UpdatePerfilRequest ni se leen
      * de $request->all()) — cambiar el correo o el rol de la propia cuenta
      * son acciones distintas y más sensibles, fuera de alcance de este
@@ -60,6 +61,9 @@ class UserController extends Controller
 
         $usuario->contrasena = Hash::make($datos['contrasena']);
         $usuario->save();
+
+        // RNF-09: las demás sesiones del usuario (otros navegadores o dispositivos) dejan de ser válidas; la actual continúa.
+        Auth::guard('web')->logoutOtherDevices($datos['contrasena']);
 
         app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_PASSWORD', 'Contraseña cambiada por el propio usuario', [], 'INFO', $usuario, 'usuario', $usuario->id);
 

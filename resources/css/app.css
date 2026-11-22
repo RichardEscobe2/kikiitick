@@ -134,6 +134,9 @@
 @utility btn-cta { @apply btn bg-cta text-white shadow-md shadow-cta/20 hover:bg-cta-hover disabled:border disabled:border-line disabled:bg-surface-low disabled:text-ink-muted disabled:opacity-100 disabled:shadow-none; }
 @utility btn-soft { @apply btn bg-brand-soft text-brand-strong hover:brightness-95 dark:text-indigo-200; }
 @utility btn-ghost { @apply btn bg-surface text-ink border border-line hover:bg-surface-low; }
+/* Acción secundaria con peso propio (p. ej. «Volver» junto a una acción principal): borde de 2 px y relleno de marca sutil. */
+@utility btn-secondary { @apply btn ring-2 ring-inset ring-brand/40 bg-brand-soft/50 text-brand-strong hover:ring-brand hover:bg-brand-soft
+        dark:ring-indigo-300/40 dark:bg-brand-soft/10 dark:text-indigo-200 dark:hover:ring-indigo-300 dark:hover:bg-brand-soft/20; }
 @utility btn-danger { @apply btn bg-danger text-white shadow-sm hover:brightness-90; }
 
 /* Campo de formulario: mismo aspecto en claro y oscuro; el error se marca con aria-invalid */

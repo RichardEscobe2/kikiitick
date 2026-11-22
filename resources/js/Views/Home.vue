@@ -25,7 +25,7 @@ const alternar = async () => {
   alternarCartelera();
   if (!contrayendo) return;
   await nextTick();
-  tituloRef.value?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'nearest' });
+  tituloRef.value?.scrollIntoView?.({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'nearest' });
 };
 
 onMounted(cargar);

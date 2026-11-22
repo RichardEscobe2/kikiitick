@@ -2,6 +2,7 @@
 import { useRoute } from 'vue-router';
 import Navbar from '../Components/Navbar.vue';
 import Footer from '../Components/Footer.vue';
+import BannerReservaActiva from '../Components/reserva/BannerReservaActiva.vue';
 import StepperHorizontal from '../Components/ui/StepperHorizontal.vue';
 
 const PASOS_SOLICITUD = [
@@ -18,6 +19,7 @@ const route = useRoute();
        con el avance de la solicitud en 3 pasos justo debajo. -->
   <div data-layout="onboarding" class="flex min-h-screen flex-col bg-canvas">
     <Navbar />
+    <BannerReservaActiva />
     <div v-if="route.meta.pasoSolicitud" class="border-b border-line/60 bg-surface" data-testid="avance-solicitud">
       <div class="mx-auto max-w-5xl px-4 py-4">
         <StepperHorizontal :pasos="PASOS_SOLICITUD" :actual="route.meta.pasoSolicitud" />

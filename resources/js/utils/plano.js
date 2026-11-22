@@ -72,3 +72,25 @@ export function validarPlano({ filas, columnas, celdas, capacidad }) {
 
     return errores;
 }
+
+/**
+ * «Ajustar al aforo»: convierte en `vacio` los últimos asientos (de la última fila hacia atrás, de derecha a
+ * izquierda) hasta que queden `maximo`. Conserva filas, columnas, pasillos y escenario. Devuelve celdas nuevas.
+ */
+export function recortarAsientos(celdas, maximo) {
+    let sobran = contarCeldas(celdas).asiento - Math.max(0, maximo);
+    const nuevas = celdas.map((c) => ({ ...c }));
+    for (let i = nuevas.length - 1; i >= 0 && sobran > 0; i--) {
+        if (nuevas[i].tipo === 'asiento') { nuevas[i].tipo = 'vacio'; sobran--; }
+    }
+
+    return nuevas;
+}
+
+/** Dimensiones iniciales sugeridas para un aforo: filas de hasta 20 asientos, dentro de los límites del generador. */
+export function sugerirDimensiones(aforo) {
+    const asientosPorFila = Math.max(1, Math.min(20, aforo));
+    const filas = Math.min(MAX_FILAS_ASIENTOS, Math.max(1, Math.ceil(aforo / asientosPorFila)));
+
+    return { filas, asientosPorFila: filas === MAX_FILAS_ASIENTOS ? Math.min(MAX_COLUMNAS, Math.ceil(aforo / filas)) : asientosPorFila };
+}
