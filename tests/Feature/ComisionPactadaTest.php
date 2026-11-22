@@ -103,11 +103,10 @@ class ComisionPactadaTest extends TestCase
     {
         $cliente = User::factory()->create();
         $sol = $this->solicitudEnEsperaPago($cliente, [28000, 20000, 9000], 12);
-        [$a, $b, $c] = $sol->recintos->pluck('id')->all();
+        $c = $sol->recintos->last();
+        $c->update(['estatus_revision' => 'rechazado', 'motivo_rechazo' => 'Aforo no conforme', 'renta_anual_cotizada' => null]);
 
-        $this->actingAs(User::factory()->admin()->create())->putJson("/api/admin/solicitudes-organizador/{$sol->id}/aprobar", [
-            'recintos_aprobados' => [$a, $b], 'motivos' => [$c => 'Aforo no conforme'],
-        ])->assertOk();
+        $this->actingAs(User::factory()->admin()->create())->putJson("/api/admin/solicitudes-organizador/{$sol->id}/aprobar")->assertOk();
 
         $susc = Suscripcion::where('usuario_id', $cliente->id)->firstOrFail();
         $this->assertSame('48000.00', $susc->monto_anual, 'el recinto rechazado no se cobra');
@@ -125,9 +124,7 @@ class ComisionPactadaTest extends TestCase
         $sol = $this->solicitudEnEsperaPago($cliente, [null, null], 5);
         $sol->update(['monto_anual_cotizado' => 30000]);
 
-        $this->actingAs(User::factory()->admin()->create())->putJson("/api/admin/solicitudes-organizador/{$sol->id}/aprobar", [
-            'recintos_aprobados' => $sol->recintos->pluck('id')->all(),
-        ])->assertOk();
+        $this->actingAs(User::factory()->admin()->create())->putJson("/api/admin/solicitudes-organizador/{$sol->id}/aprobar")->assertOk();
 
         $this->assertSame('30000.00', Suscripcion::where('usuario_id', $cliente->id)->firstOrFail()->monto_anual);
     }
@@ -136,8 +133,9 @@ class ComisionPactadaTest extends TestCase
     {
         $cliente = User::factory()->create();
         $sol = $this->solicitudEnEsperaPago($cliente);
+        $sol->recintos()->update(['estatus_revision' => 'pendiente']);   // RN-30: con recintos sin dictaminar no se aprueba
 
-        $this->actingAs(User::factory()->admin()->create())->putJson("/api/admin/solicitudes-organizador/{$sol->id}/aprobar", ['recintos_aprobados' => [999999]])->assertStatus(422);
+        $this->actingAs(User::factory()->admin()->create())->putJson("/api/admin/solicitudes-organizador/{$sol->id}/aprobar")->assertStatus(422);
         $this->assertSame(0, Suscripcion::count());
     }
 

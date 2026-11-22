@@ -4,6 +4,7 @@ namespace Tests\Concerns;
 
 use App\Models\SolicitudDocumento;
 use App\Models\SolicitudOrganizador;
+use App\Models\SolicitudRecinto;
 use App\Models\User;
 use App\Rules\ClabeInterbancaria;
 use Illuminate\Http\UploadedFile;
@@ -37,6 +38,16 @@ trait FlujoLegalSolicitud
     {
         foreach ($s->tiposRequeridos() as $tipo) {
             $this->documentoDe($s, $tipo->value, 'verificado');
+        }
+    }
+
+    /** RN-30: el admin dictamina los recintos ANTES de cotizar; por defecto aprueba todos (salvo los ids indicados, que rechaza con motivo). */
+    protected function dictaminarTodos(SolicitudOrganizador|int $s, array $rechazar = []): void
+    {
+        $id = $s instanceof SolicitudOrganizador ? $s->id : $s;
+        foreach (SolicitudRecinto::where('solicitud_id', $id)->get() as $r) {
+            $rechaza = in_array($r->id, $rechazar, true);
+            $r->update(['estatus_revision' => $rechaza ? 'rechazado' : 'aprobado', 'motivo_rechazo' => $rechaza ? 'Aforo no conforme' : null]);
         }
     }
 

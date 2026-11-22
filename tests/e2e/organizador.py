@@ -4,7 +4,10 @@ Suscripción visible en Mis recintos → clonar y publicar una versión del plan
 7 boletos) → checklist → publicar (la comisión del evento es la pactada en la suscripción) → alta de cajero y de personal
 de puerta → el cajero vende en POS con comisión $0.00.
 """
+import base64
+import os
 import re
+import tempfile
 
 from comun import BASE, api, consola_limpia, contexto, ejecutar, foto, login, ok, tinker
 
@@ -57,22 +60,39 @@ def flujo(browser):
     org.get_by_test_id("siguiente").click()
     ok(org.get_by_text("Entre 1 y 7 boletos por orden.").count() == 1, "el wizard rechaza más de 7 boletos por orden (R-06)")
     org.get_by_label(re.compile("Máximo de boletos por orden")).fill("7")
+    # O-04: portada por archivo (PNG real: el servidor la reprocesa con GD) con vista previa inmediata.
+    png = os.path.join(tempfile.mkdtemp(), "portada.png")
+    with open(png, "wb") as fh:
+        fh.write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+    org.locator('[data-testid="archivo-imagen"]').set_input_files(png)
+    org.wait_for_selector('[data-testid="previa-imagen"]')
+    ok(True, "la portada elegida muestra su vista previa antes de enviar")
     org.get_by_test_id("siguiente").click()
     org.wait_for_url(re.compile(r"/organizador/eventos/\d+/zonas"), timeout=10000)
     eid = re.search(r"/eventos/(\d+)/zonas", org.url).group(1)
 
-    org.wait_for_selector('form[aria-label="Nueva zona"]')
-    form = org.locator('form[aria-label="Nueva zona"]')
-    form.locator("input").first.fill("General")
-    form.locator('input[type="number"]').first.fill("300")
-    org.get_by_test_id("crear-zona").click()
+    img = api(org, "GET", "/api/organizador/eventos")[1]
+    url_img = next(e["imagen_url"] for e in img if str(e["id"]) == eid)
+    ok(url_img.startswith("/storage/eventos/"), f"la portada subida se guarda con ruta relativa ({url_img})")
+    ok(org.evaluate("async (u) => (await fetch(u)).ok", url_img), "la portada guardada se sirve (storage:link)")
+
+    # O-05: crear zona → cobertura → zona activa → asignar pendientes → editar sin perder la asignación.
+    org.wait_for_selector('[data-testid="cobertura"]')
+    ok("pendientes" in org.locator('[data-testid="cobertura-texto"]').inner_text(), "la cobertura muestra «X de Y asignadas · Z pendientes»")
+    org.get_by_test_id("agregar-zona").click()
+    org.get_by_test_id("zona-nombre").fill("General")
+    org.get_by_test_id("zona-precio").fill("300")
+    org.get_by_test_id("zona-guardar").click()
     org.wait_for_selector('[data-testid="zona"]', timeout=8000)
-    etiquetas = org.locator('[data-testid="zona"] label')
-    for i in range(etiquetas.count()):
-        etiquetas.nth(i).click()
-    org.get_by_test_id("guardar-asignacion").click()
-    org.wait_for_function("document.querySelector('[data-testid=\"sin-zona\"]').textContent.includes('0 butacas sin zona')", timeout=8000)
-    ok(True, "todas las filas quedaron asignadas a la zona (0 butacas sin zona)")
+    org.get_by_test_id("asignar-pendientes").click()
+    org.wait_for_selector('text=Todas las butacas tienen zona', timeout=8000)
+    ok(org.locator('[data-testid="zona-de-fila"]:has-text("Sin zona")').count() == 0, "ninguna fila queda sin zona y cada una muestra su zona")
+    org.get_by_test_id("zona-editar").first.click()
+    org.get_by_test_id("zona-nombre").fill("General Plus")
+    org.get_by_test_id("zona-guardar").click()
+    org.wait_for_selector('[data-testid="zona"]:has-text("General Plus")', timeout=8000)
+    ok(org.locator('text=Todas las butacas tienen zona').count() == 1, "editar la zona no pierde su asignación")
+    ok(org.locator("text=/Cercan/").count() == 0, "ningún texto menciona «Cercanía»")
     org.get_by_role("link", name="Continuar a publicación").click()
     org.wait_for_selector('[data-testid="item"]')
     ok(org.locator('[data-testid="item"][data-ok="false"]').count() == 0, "la lista de verificación no tiene requisitos pendientes")

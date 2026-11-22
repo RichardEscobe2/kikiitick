@@ -59,19 +59,19 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <header>
       <h1 class="text-2xl font-black text-ink">Dashboard</h1>
       <p class="text-sm text-ink-muted">Ventas, ocupación y rendimiento de tu operación.</p>
     </header>
 
-    <form class="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" role="search" @submit.prevent>
-      <div><label for="d-des" class="mb-1 block text-xs font-semibold text-ink">Desde</label><input id="d-des" v-model="f.desde" type="date" class="field" /></div>
-      <div><label for="d-has" class="mb-1 block text-xs font-semibold text-ink">Hasta</label><input id="d-has" v-model="f.hasta" type="date" class="field" /></div>
-      <div><label for="d-rec" class="mb-1 block text-xs font-semibold text-ink">Recinto</label>
-        <select id="d-rec" v-model="f.teatro_id" class="field"><option value="">Todos</option><option v-for="t in teatros" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></div>
-      <div><label for="d-eve" class="mb-1 block text-xs font-semibold text-ink">Evento</label>
-        <select id="d-eve" v-model="f.evento_id" class="field"><option value="">Todos</option><option v-for="e in eventos" :key="e.id" :value="e.id">{{ e.titulo }}</option></select></div>
+    <form class="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" role="search" @submit.prevent>
+      <div class="min-w-0"><label for="d-des" class="mb-1 block text-xs font-semibold text-ink">Desde</label><input id="d-des" v-model="f.desde" type="date" class="field min-w-0" /></div>
+      <div class="min-w-0"><label for="d-has" class="mb-1 block text-xs font-semibold text-ink">Hasta</label><input id="d-has" v-model="f.hasta" type="date" class="field min-w-0" /></div>
+      <div class="min-w-0"><label for="d-rec" class="mb-1 block text-xs font-semibold text-ink">Recinto</label>
+        <select id="d-rec" v-model="f.teatro_id" class="field min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="t in teatros" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></div>
+      <div class="min-w-0"><label for="d-eve" class="mb-1 block text-xs font-semibold text-ink">Evento</label>
+        <select id="d-eve" v-model="f.evento_id" class="field min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="e in eventos" :key="e.id" :value="e.id">{{ e.titulo }}</option></select></div>
     </form>
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
@@ -93,7 +93,7 @@ onMounted(async () => {
         <BentoKpiCard etiqueta="Ocupación global" :valor="pct(d.ocupacion.tasa_global)" :ayuda="`${d.ocupacion.vendidos} de ${d.ocupacion.capacidad_publicada} butacas`" />
       </BentoGrid>
 
-      <section class="grid gap-4 sm:grid-cols-2" aria-labelledby="t-canales">
+      <section class="grid min-w-0 gap-4 sm:grid-cols-2" aria-labelledby="t-canales">
         <h2 id="t-canales" class="sr-only">Ventas por canal</h2>
         <article class="card p-5" data-testid="canal-online"><p class="text-sm font-bold text-ink">Ventas en línea</p><p class="text-xs text-ink-muted">{{ fin.canales.online.boletos }} boletos · {{ fin.canales.online.ordenes }} órdenes</p><p class="mt-1 text-xl font-black text-ink"><MoneyText :valor="fin.canales.online.total" /></p></article>
         <article class="card p-5" data-testid="canal-taquilla"><p class="text-sm font-bold text-ink">Taquilla</p><p class="text-xs text-ink-muted">{{ fin.canales.taquilla.boletos }} boletos · {{ fin.canales.taquilla.ordenes }} órdenes · sin comisión</p><p class="mt-1 text-xl font-black text-ink"><MoneyText :valor="fin.canales.taquilla.total" /></p></article>
@@ -101,7 +101,7 @@ onMounted(async () => {
 
       <section class="card space-y-3 p-5" aria-labelledby="t-perd" data-testid="perdidas">
         <h2 id="t-perd" class="flex items-center gap-2 text-sm font-bold text-ink"><TrendingDown class="size-4" aria-hidden="true" /> Pérdidas y oportunidad</h2>
-        <dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
           <div><dt class="text-xs text-ink-muted">Ventas canceladas</dt><dd class="font-semibold text-ink">{{ d.perdidas.ventas_canceladas.ordenes }} · <MoneyText :valor="d.perdidas.ventas_canceladas.monto" /></dd></div>
           <div><dt class="text-xs text-ink-muted">Pagos fallidos</dt><dd class="font-semibold text-ink">{{ d.perdidas.ventas_fallidas.ordenes }} · <MoneyText :valor="d.perdidas.ventas_fallidas.monto" /></dd></div>
           <div><dt class="text-xs text-ink-muted">Reservas expiradas</dt><dd class="font-semibold text-ink">{{ d.perdidas.reservas_expiradas.total }}</dd></div>

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { Check, Circle, FileSignature, TriangleAlert } from 'lucide-vue-next';
+import { Check, Circle, FileSignature, Info, TriangleAlert } from 'lucide-vue-next';
 import AprobarRecintos from '../../Components/admin/AprobarRecintos.vue';
 import CotizadorModal from '../../Components/admin/CotizadorModal.vue';
 import DocumentoExpedienteFila from '../../Components/admin/DocumentoExpedienteFila.vue';
@@ -30,6 +30,7 @@ const trabajando = ref(false);
 const cotizando = ref(false);
 const rechazando = ref(false);
 const rechazandoDoc = ref(null);
+const rechazandoRecinto = ref(null);
 const contrato = ref(null);
 const firmaUrl = ref('');
 
@@ -39,6 +40,20 @@ const puedeCotizar = computed(() => ['pendiente_cotizacion', 'cotizada'].include
 const requeridos = computed(() => s.value?.documentos_requeridos ?? []);
 const verificados = computed(() => requeridos.value.filter((d) => d.estatus === 'verificado').length);
 const listoParaCotizar = computed(() => s.value?.puede_cotizar === true);
+// RN-26/RN-27: una ampliación hereda el expediente legal del alta aprobada.
+const heredados = computed(() => s.value?.documentos_heredados === true);
+// RN-30: primero se dictamina cada recinto; solo después se cotiza (y solo lo aprobado).
+const dictaminable = computed(() => s.value?.estatus === 'pendiente_cotizacion');
+const sinDictamen = computed(() => (s.value?.recintos ?? []).filter((r) => r.estatus_revision === 'pendiente').length);
+const aprobadosN = computed(() => (s.value?.recintos ?? []).filter((r) => r.estatus_revision === 'aprobado').length);
+const faltaParaCotizar = computed(() => {
+  const falta = [];
+  if (!heredados.value && verificados.value < requeridos.value.length) falta.push(`verifica los ${requeridos.value.length} documentos requeridos`);
+  if (sinDictamen.value) falta.push(`aprueba o rechaza ${sinDictamen.value === 1 ? 'el recinto pendiente' : `los ${sinDictamen.value} recintos pendientes`}`);
+  else if (!aprobadosN.value) falta.push('aprueba al menos un recinto');
+
+  return falta;
+});
 const firmaDoc = computed(() => s.value?.documentos?.find((d) => d.tipo === 'firma_digital') ?? null);
 const enEspera = computed(() => s.value?.estatus === 'en_espera_pago');
 const abierta = computed(() => ['pendiente_cotizacion', 'cotizada', 'en_espera_pago'].includes(s.value?.estatus));
@@ -92,6 +107,30 @@ const rechazarDocumento = (motivo) => {
   rechazandoDoc.value = null;
   return accion(() => api.put(`/api/admin/solicitud-documentos/${doc.id}/rechazar`, { motivo: motivo || undefined }, { silencioso: true }));
 };
+// RN-30: el dictamen se guarda al instante y la pantalla refleja el estado sin recargar (se conserva el plano ya cargado).
+const dictaminar = async (recinto, decision, motivo) => {
+  errorAccion.value = '';
+  aviso.value = '';
+  trabajando.value = true;
+  try {
+    const r = await api.put(`${base}/recintos/${recinto.id}/dictamen`, { decision, motivo: motivo || undefined }, { silencioso: true });
+    for (const nuevo of r.solicitud.recintos) {
+      const actual = s.value.recintos.find((x) => x.id === nuevo.id);
+      if (actual) Object.assign(actual, { estatus_revision: nuevo.estatus_revision, motivo_rechazo: nuevo.motivo_rechazo, renta_anual_cotizada: nuevo.renta_anual_cotizada });
+    }
+    s.value.puede_cotizar = r.solicitud.puede_cotizar;
+    s.value.recintos_sin_dictamen = r.solicitud.recintos_sin_dictamen;
+  } catch (e) {
+    errorAccion.value = e.message;
+  } finally {
+    trabajando.value = false;
+  }
+};
+const rechazarRecinto = (motivo) => {
+  const r = rechazandoRecinto.value;
+  rechazandoRecinto.value = null;
+  return dictaminar(r, 'rechazado', motivo);
+};
 const confirmarPago = () => accion(() => api.put(`${base}/confirmar-pago`, {}, { silencioso: true }));
 const rechazar = (motivo) => {
   rechazando.value = false;
@@ -144,7 +183,15 @@ onMounted(cargar);
         </dl>
       </section>
 
-      <section v-if="puedeCotizar && requeridos.length" class="card p-6" aria-labelledby="t-req" data-testid="requisitos-cotizar">
+      <section v-if="puedeCotizar && heredados" class="card flex items-start gap-3 p-6" data-testid="documentos-heredados">
+        <Info class="mt-0.5 size-5 shrink-0 text-brand-text" aria-hidden="true" />
+        <div>
+          <h2 class="text-sm font-bold text-ink">Documentos legales cubiertos por alta de organizador aprobada</h2>
+          <p class="mt-1 text-xs text-ink-muted">Esta es una ampliación: el solicitante ya fue dictaminado en su alta. Dictamina los recintos solicitados y cotiza.</p>
+        </div>
+      </section>
+
+      <section v-else-if="puedeCotizar && requeridos.length" class="card p-6" aria-labelledby="t-req" data-testid="requisitos-cotizar">
         <h2 id="t-req" class="mb-1 flex items-center justify-between gap-2 text-sm font-bold text-ink">Requisitos para cotizar <span data-testid="contador-requisitos" class="badge-brand">{{ verificados }} de {{ requeridos.length }}</span></h2>
         <p class="mb-3 text-xs text-ink-muted">{{ s.rfc?.length === 12 ? 'Persona moral: constancia fiscal, identificación oficial y acta constitutiva.' : 'Persona física: constancia fiscal e identificación oficial.' }} Verifica cada documento para habilitar la cotización.</p>
         <ul class="space-y-1.5 text-sm">
@@ -157,7 +204,7 @@ onMounted(cargar);
         </ul>
       </section>
 
-      <section class="card p-6" aria-labelledby="t-docs">
+      <section v-if="!heredados || s.documentos?.length" class="card p-6" aria-labelledby="t-docs">
         <h2 id="t-docs" class="mb-3 text-sm font-bold text-ink">Documentos</h2>
         <p v-if="!s.documentos?.length" class="text-sm text-ink-muted">El solicitante no ha subido documentos.</p>
         <ul v-else class="divide-y divide-line/50">
@@ -166,15 +213,23 @@ onMounted(cargar);
       </section>
 
       <section class="space-y-4" aria-labelledby="t-recintos">
-        <h2 id="t-recintos" class="text-sm font-bold text-ink">Recintos solicitados</h2>
+        <h2 id="t-recintos" class="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-ink">Recintos solicitados
+          <span v-if="dictaminable" data-testid="contador-dictamen" class="badge-brand">{{ s.recintos.length - sinDictamen }} de {{ s.recintos.length }} dictaminados</span>
+        </h2>
+        <p v-if="dictaminable" class="text-xs text-ink-muted">Aprueba o rechaza cada recinto antes de cotizar: la cotización y el cobro se calculan solo sobre los aprobados.</p>
         <article v-for="r in s.recintos" :key="r.id" data-testid="recinto" class="card space-y-3 p-6">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="font-bold text-ink">{{ r.nombre }}</h3>
               <p class="text-xs text-ink-muted">{{ r.ubicacion }} · {{ r.tipo_escenario === 'centro' ? 'Arena 360°' : 'Frontal 2D' }} · aforo declarado {{ r.capacidad_declarada }}<template v-if="asientos(r) !== null"> · {{ asientos(r) }} asientos en el plano</template></p>
             </div>
-            <span class="inline-flex items-center gap-2"><MoneyText v-if="r.renta_anual_cotizada" :valor="r.renta_anual_cotizada" class="text-sm font-semibold text-ink" /><StatusBadge dominio="revision" :valor="r.estatus_revision" /></span>
+            <span class="inline-flex flex-wrap items-center gap-2"><MoneyText v-if="r.renta_anual_cotizada" :valor="r.renta_anual_cotizada" class="text-sm font-semibold text-ink" /><StatusBadge dominio="revision" :valor="r.estatus_revision" /></span>
           </div>
+          <div v-if="dictaminable" class="flex flex-wrap items-center gap-2" role="group" :aria-label="`Dictamen de ${r.nombre}`" data-testid="dictamen">
+            <button type="button" data-testid="aprobar-recinto" :aria-pressed="r.estatus_revision === 'aprobado'" :disabled="trabajando" :class="['rounded-lg border-2 px-3 py-1.5 text-xs font-bold', r.estatus_revision === 'aprobado' ? 'border-cta bg-cta text-white' : 'border-line text-ink hover:border-cta']" @click="dictaminar(r, 'aprobado')">Aprobar recinto</button>
+            <button type="button" data-testid="rechazar-recinto" :aria-pressed="r.estatus_revision === 'rechazado'" :disabled="trabajando" :class="['rounded-lg border-2 px-3 py-1.5 text-xs font-bold', r.estatus_revision === 'rechazado' ? 'border-danger bg-danger text-white' : 'border-line text-ink hover:border-danger']" @click="rechazandoRecinto = r">Rechazar recinto</button>
+          </div>
+          <p v-if="r.estatus_revision === 'rechazado' && r.motivo_rechazo" data-testid="motivo-recinto" class="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger dark:text-rose-200"><strong>Motivo:</strong> {{ r.motivo_rechazo }}</p>
           <PlanoCanvas v-if="r.layout_json" :celdas="r.layout_json" :columnas="r.columnas" solo-lectura :etiqueta="`Plano de ${r.nombre}`" />
         </article>
       </section>
@@ -228,12 +283,13 @@ onMounted(cargar);
       <div v-if="abierta" class="flex flex-wrap justify-end gap-3">
         <button type="button" class="btn-danger px-4 py-2 text-sm" :disabled="trabajando" @click="rechazando = true">Rechazar solicitud</button>
         <button v-if="puedeCotizar" type="button" data-testid="cotizar" class="btn-primary px-5 py-2 text-sm" :disabled="trabajando || !listoParaCotizar" :aria-describedby="!listoParaCotizar ? 'motivo-cotizar' : undefined" @click="cotizando = true">{{ s.estatus === 'cotizada' ? 'Volver a cotizar' : 'Cotizar' }}</button>
-        <p v-if="puedeCotizar && !listoParaCotizar" id="motivo-cotizar" data-testid="motivo-cotizar" class="basis-full text-right text-xs text-ink-muted">Verifica los {{ requeridos.length }} documentos requeridos para cotizar.</p>
+        <p v-if="puedeCotizar && !listoParaCotizar" id="motivo-cotizar" data-testid="motivo-cotizar" class="basis-full text-right text-xs text-ink-muted">Para cotizar: {{ faltaParaCotizar.join(' y ') }}.</p>
       </div>
 
       <AclaracionesPanel :solicitud-id="s.id" autor="admin" />
 
       <CotizadorModal v-model="cotizando" :solicitud="s" @cotizada="(r) => { aviso = r.message; cargar(); }" />
+      <ConfirmModal :model-value="!!rechazandoRecinto" :titulo="`¿Rechazar «${rechazandoRecinto?.nombre ?? ''}»?`" mensaje="El recinto no se cotiza ni se cobra. El solicitante verá tu motivo." confirmar="Rechazar recinto" tono="danger" pedir-motivo motivo-requerido motivo-etiqueta="Motivo del rechazo" @update:model-value="(v) => { if (!v) rechazandoRecinto = null; }" @confirm="rechazarRecinto" />
       <ConfirmModal :model-value="!!rechazandoDoc" titulo="¿Rechazar este documento?" mensaje="El solicitante recibe tu motivo por correo y en la plataforma, y podrá volver a subirlo." confirmar="Rechazar documento" tono="danger" pedir-motivo motivo-requerido motivo-etiqueta="Motivo (mínimo 10 caracteres)" @update:model-value="(v) => { if (!v) rechazandoDoc = null; }" @confirm="rechazarDocumento" />
       <ConfirmModal v-model="rechazando" titulo="¿Rechazar la solicitud?" mensaje="Los recintos pendientes se rechazarán y se notificará al solicitante." confirmar="Rechazar" tono="danger" pedir-motivo motivo-requerido motivo-etiqueta="Motivo del rechazo" @confirm="rechazar" />
     </template>

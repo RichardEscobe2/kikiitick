@@ -28,6 +28,7 @@ class SolicitudFlujoB2BTest extends TestCase
         $rentas ??= $s->recintos->mapWithKeys(fn ($r, $i) => [$r->id => 10000 * ($i + 1)])->all();
 
         $this->verificarRequeridos($s);
+        $this->dictaminarTodos($s);
 
         return $this->actingAs($this->admin)->putJson("/api/admin/solicitudes-organizador/{$s->id}/cotizar", $this->payloadCotizacion($rentas, array_merge(['comision_porcentaje' => 12], $extra)));
     }

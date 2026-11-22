@@ -75,7 +75,10 @@ final class SolicitudResource extends JsonResource
             ], fn ($v) => $v !== null) : null,
             // RN-27: requisitos para cotizar (el servidor es la puerta; el cliente solo lo muestra).
             'documentos_requeridos' => $this->whenLoaded('documentos', fn () => $this->documentosRequeridos()),
-            'puede_cotizar' => $this->whenLoaded('documentos', fn () => $this->puedeCotizar()),
+            'documentos_heredados' => $this->esAmpliacion(),
+            'puede_cotizar' => $this->whenLoaded('documentos', fn () => $this->whenLoaded('recintos', fn () => $this->puedeCotizar())),
+            // RN-30: el dictamen de recintos precede a la cotización.
+            'recintos_sin_dictamen' => $this->whenLoaded('recintos', fn () => $this->recintosSinDictamen()),
             // Pago y contrato
             'datos_bancarios_pago' => $this->datos_bancarios_pago,
             'pago_reportado_at' => $this->pago_reportado_at?->toIso8601String(),

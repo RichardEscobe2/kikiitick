@@ -25,13 +25,13 @@ const deltaLectura = computed(() => {
 
 <template>
   <article
-    class="card flex flex-col gap-2 p-5"
-    :class="ancho === 2 ? 'sm:col-span-2' : ''"
+    class="card flex min-w-0 flex-col gap-2 p-5"
+    :class="ancho === 2 ? 'min-[480px]:col-span-2' : ''"
     :aria-label="etiqueta"
     :aria-busy="cargando ? 'true' : undefined"
   >
     <div class="flex items-center justify-between gap-2">
-      <h3 class="text-sm font-semibold text-ink-muted">{{ etiqueta }}</h3>
+      <h3 class="min-w-0 break-words text-sm font-semibold text-ink-muted">{{ etiqueta }}</h3>
       <component
         :is="icono"
         v-if="icono"
@@ -43,7 +43,7 @@ const deltaLectura = computed(() => {
 
     <div v-if="cargando" class="h-8 w-2/3 animate-pulse rounded-lg bg-surface-low" aria-hidden="true" />
     <template v-else>
-      <p class="tabular text-2xl font-extrabold tracking-tight text-ink">{{ valor }}</p>
+      <p class="tabular break-words text-xl font-extrabold tracking-tight text-ink sm:text-2xl" :title="String(valor)">{{ valor }}</p>
       <p v-if="delta !== null" class="text-xs font-semibold" :class="delta > 0 ? 'text-cta dark:text-emerald-300' : delta < 0 ? 'text-danger dark:text-rose-300' : 'text-ink-muted'">
         <span aria-hidden="true">{{ deltaTexto }}</span>
         <span class="sr-only">{{ deltaLectura }}</span>

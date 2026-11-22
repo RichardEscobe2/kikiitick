@@ -154,6 +154,7 @@ def solicitante(browser):
     errores.clear()
     revisar(page, errores, "7-paso-recintos", "claro", 1440, "onboarding")
     page.get_by_role("button", name="Enviar solicitud").click()
+    page.locator('[data-testid="confirmar-envio-si"]').click()   # RN-30/UX: confirmación con el resumen antes de enviar
     try:
         page.wait_for_url(re.compile(r"/mis-solicitudes/\d+"), timeout=10000)
     except Exception:

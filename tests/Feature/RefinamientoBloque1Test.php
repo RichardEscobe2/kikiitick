@@ -162,7 +162,7 @@ class RefinamientoBloque1Test extends TestCase
         $recinto = $s->recintos->first();
         $recinto->update(['ciudad' => 'Nezahualcóyotl']);
 
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$s->id}/aprobar", ['recintos_aprobados' => [$recinto->id]])->assertOk();
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$s->id}/aprobar")->assertOk();
 
         $this->assertSame('Nezahualcóyotl', Teatro::where('usuario_id', $cliente->id)->firstOrFail()->ciudad);
     }

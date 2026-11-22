@@ -101,7 +101,7 @@ def flujo(browser):
     ok(adm.locator('[data-testid="contador-requisitos"]').inner_text() == "0 de 3", "Expediente: requisitos 0 de 3")
     boton = adm.locator('[data-testid="cotizar"]')
     ok(boton.is_disabled(), "Expediente: «Cotizar» bloqueado sin documentos verificados")
-    ok("Verifica los 3 documentos" in adm.locator("#motivo-cotizar").inner_text(), "Expediente: explica por qué está bloqueado")
+    ok("verifica los 3 documentos" in adm.locator("#motivo-cotizar").inner_text(), "Expediente: explica por qué está bloqueado")
     fila_doc(adm, "Constancia fiscal").locator('[data-testid="verificar"]').click()
     adm.wait_for_function("() => document.querySelector('[data-testid=contador-requisitos]').innerText === '1 de 3'")
     fila_doc(adm, "Identificación oficial").locator('[data-testid="verificar"]').click()
@@ -141,7 +141,11 @@ def flujo(browser):
     adm.reload(wait_until="networkidle")
     fila_doc(adm, "Acta constitutiva").locator('[data-testid="verificar"]').click()
     adm.wait_for_function("() => document.querySelector('[data-testid=contador-requisitos]').innerText === '3 de 3'")
-    ok(adm.locator('[data-testid="cotizar"]').is_enabled(), "Expediente: con 3 de 3 se habilita «Cotizar»")
+    ok(adm.locator('[data-testid="cotizar"]').is_disabled(), "Expediente: con 3 de 3 documentos pero recintos sin dictaminar sigue bloqueado (RN-30)")
+    ok("aprueba o rechaza" in adm.locator("#motivo-cotizar").inner_text(), "Expediente: pide dictaminar los recintos")
+    adm.locator('[data-testid="aprobar-recinto"]').first.click()
+    adm.wait_for_function("() => !document.querySelector('[data-testid=cotizar]').disabled")
+    ok(adm.locator('[data-testid="cotizar"]').is_enabled(), "Expediente: documentos verificados y recintos dictaminados habilitan «Cotizar»")
 
     # ── A-03: cotizador profesional ──
     adm.locator('[data-testid="cotizar"]').click()

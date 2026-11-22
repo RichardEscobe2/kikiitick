@@ -97,6 +97,7 @@ Route::prefix('api')->group(function () {
         Route::post('/solicitudes-organizador/{id}/comentarios', [SolicitudComentarioController::class, 'store'])->name('admin.solicitudes.comentarios.store')->middleware('throttle:aclaraciones');
         Route::put('/solicitud-documentos/{id}/verificar', [SolicitudDocumentoController::class, 'verificar']);
         Route::put('/solicitud-documentos/{id}/rechazar', [SolicitudDocumentoController::class, 'rechazar']);
+        Route::put('/solicitudes-organizador/{id}/recintos/{recinto}/dictamen', [AdminSolicitudController::class, 'dictaminarRecinto'])->name('admin.solicitudes.recintos.dictamen');
         Route::put('/solicitudes-organizador/{id}/aprobar', [AdminSolicitudController::class, 'aprobar']);
         Route::put('/solicitudes-organizador/{id}/rechazar', [AdminSolicitudController::class, 'rechazar']);
 
@@ -133,6 +134,7 @@ Route::prefix('api')->group(function () {
         Route::post('/solicitud-organizador', [SolicitudOrganizadorController::class, 'store']);
         Route::get('/solicitudes-organizador', [SolicitudOrganizadorController::class, 'index']);
         Route::get('/solicitudes-organizador/vigente', [SolicitudOrganizadorController::class, 'vigente']);
+        Route::get('/solicitudes-organizador/datos-fiscales-vigentes', [SolicitudOrganizadorController::class, 'datosFiscalesVigentes']);
         Route::get('/solicitudes-organizador/{id}', [SolicitudOrganizadorController::class, 'show']);
         Route::post('/solicitudes-organizador/{id}/aceptar-cotizacion', [SolicitudOrganizadorController::class, 'aceptarCotizacion']);
         Route::post('/solicitudes-organizador/{id}/declinar-cotizacion', [SolicitudOrganizadorController::class, 'declinarCotizacion']);

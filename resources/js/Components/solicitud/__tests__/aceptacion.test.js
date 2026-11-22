@@ -31,7 +31,8 @@ describe('AceptacionCotizacion (RN-28)', () => {
         expect(resumen).toContain('8 % del precio');
         expect(resumen).toContain('18 meses');
         expect(resumen).toContain('$55,680.00');
-        expect(w.find('a[href="/terminos-organizadores"]').exists()).toBe(true);
+        expect(w.find('[data-testid="texto-contrato"]').text()).toContain('Comisión por boleto');   // el contrato se lee aquí mismo
+        expect(w.text()).toContain('Al continuar podrás firmar el contrato');
         expect(w.text()).toContain('versión 2026-11');
         expect(siguiente(w).attributes('disabled')).toBeDefined();
         await w.find('[data-testid="acepto-terminos"]').setValue(true);

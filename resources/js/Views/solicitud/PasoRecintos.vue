@@ -2,25 +2,28 @@
 import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ArrowLeft, Plus } from 'lucide-vue-next';
+import ConfirmarEnvioSolicitud from '../../Components/solicitud/ConfirmarEnvioSolicitud.vue';
 import RecintoCard from '../../Components/solicitud/RecintoCard.vue';
 import { useApi } from '../../composables/useApi';
-import { useAuth } from '../../composables/useAuth';
 import { MAX_RECINTOS, TIPOS_DOCUMENTO, armarPayload, useSolicitudWizard, validarDatos, validarRecinto } from '../../composables/useSolicitudWizard';
 
 const router = useRouter();
 const api = useApi();
-const { user } = useAuth();
 const w = useSolicitudWizard();
 const { estado, archivos } = w;
 
 const errores = reactive({}); // por uid de recinto
 const errorGeneral = ref('');
 const enviando = ref(false);
+const confirmando = ref(false);
 
-const enviar = async () => {
+/** Enter dentro de un campo NO envía (ni valida): solo el botón «Enviar solicitud» abre la confirmación. */
+const ignorarEnter = (e) => { if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') e.preventDefault(); };
+
+/** Valida el borrador y, si está completo, pide la confirmación con el resumen antes de enviar. */
+const pedirConfirmacion = () => {
   errorGeneral.value = '';
-  const amplia = user.value?.rol === 'organizador';
-  if (!amplia && Object.keys(validarDatos(estado.datos)).length) {
+  if (!estado.hereda && Object.keys(validarDatos(estado.datos)).length) {
     router.replace({ name: 'SolicitudNueva' });
     return;
   }
@@ -34,11 +37,15 @@ const enviar = async () => {
     errores[r.uid] = e;
     if (Object.keys(e).length) hayError = true;
   }
-  if (hayError) return;
+  if (!hayError) confirmando.value = true;
+};
 
+/** Solo se llama tras la confirmación: el borrador ya se validó en `pedirConfirmacion`. */
+const enviar = async () => {
+  errorGeneral.value = '';
   enviando.value = true;
   try {
-    const { solicitud } = await api.post('/api/solicitud-organizador', armarPayload(estado.datos, estado.recintos, { incluirFiscales: !amplia }), { silencioso: true });
+    const { solicitud } = await api.post('/api/solicitud-organizador', armarPayload(estado.datos, estado.recintos, { incluirFiscales: !estado.hereda }), { silencioso: true });
     // Los documentos van aparte (multipart): si alguno falla la solicitud ya existe y se reintenta desde «Mi solicitud».
     let fallaron = 0;
     for (const tipo of TIPOS_DOCUMENTO) {
@@ -51,7 +58,10 @@ const enviar = async () => {
     w.reiniciar();
     router.push({ name: 'MiSolicitud', params: { id: solicitud.id }, query: fallaron ? { docs: String(fallaron) } : {} });
   } catch (e) {
+    confirmando.value = false;
     errorGeneral.value = e.message;
+    // Un 422 por datos fiscales faltantes (ampliación sin datos previos) se corrige en el paso 1.
+    if (['razon_social', 'rfc', 'telefono_contacto'].some((c) => e.errores?.[c])) { router.replace({ name: 'SolicitudNueva', query: { faltan: Object.keys(e.errores).join(',') } }); return; }
     for (const [campo, msgs] of Object.entries(e.errores ?? {})) {
       const m = campo.match(/^recintos\.(\d+)\./);
       const r = m && estado.recintos[Number(m[1])];
@@ -64,13 +74,13 @@ const enviar = async () => {
 
 onMounted(() => {
   // Sin datos del paso 1 no se puede llegar aquí (salvo organizador que amplía).
-  if (!estado.datosListos && user.value?.rol !== 'organizador') router.replace({ name: 'SolicitudNueva' });
+  if (!estado.datosListos && !estado.hereda) router.replace({ name: 'SolicitudNueva' });
   else if (!estado.recintos.length) w.agregarRecinto();
 });
 </script>
 
 <template>
-  <form class="mx-auto w-full max-w-4xl space-y-6" novalidate @submit.prevent="enviar">
+  <form class="mx-auto w-full max-w-4xl space-y-6" novalidate @keydown.enter="ignorarEnter" @submit.prevent="pedirConfirmacion">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 class="text-2xl font-black text-ink">Recintos y planos</h1>
@@ -89,5 +99,7 @@ onMounted(() => {
       <router-link :to="{ name: 'SolicitudNueva' }" class="btn-secondary px-5 py-3 text-sm"><ArrowLeft class="size-4" aria-hidden="true" /> Volver a datos fiscales</router-link>
       <button type="submit" class="btn-cta px-6 py-3 text-sm" :disabled="enviando">{{ enviando ? 'Enviando…' : 'Enviar solicitud' }}</button>
     </div>
+
+    <ConfirmarEnvioSolicitud v-model="confirmando" :recintos="estado.recintos" :enviando="enviando" @confirmar="enviar" />
   </form>
 </template>

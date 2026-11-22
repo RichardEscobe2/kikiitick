@@ -85,6 +85,12 @@ describe('MoneyText', () => {
 });
 
 describe('BentoKpiCard / BentoGrid', () => {
+    it('O-02: la tarjeta y la rejilla pueden encogerse (min-w-0) para no desbordar la página', () => {
+        const w = mount(BentoKpiCard, { props: { etiqueta: 'Ingresos', valor: '$12,345,678.90' } });
+        expect(w.classes()).toContain('min-w-0');
+        expect(w.find('p').classes()).toContain('break-words');
+    });
+
     it('muestra etiqueta, valor y ayuda dentro de un artículo con nombre', () => {
         const w = mount(BentoKpiCard, { props: { etiqueta: 'Ingresos brutos', valor: '$320.00', ayuda: '2 órdenes' } });
         expect(w.find('article').attributes('aria-label')).toBe('Ingresos brutos');
@@ -112,7 +118,7 @@ describe('BentoKpiCard / BentoGrid', () => {
         const w = mount(BentoGrid, { slots: { default: '<div class="x">1</div>' } });
         expect(w.find('.x').exists()).toBe(true);
         const k = mount(BentoKpiCard, { props: { etiqueta: 'A', valor: '1', icono: Inbox, ancho: 2 } });
-        expect(k.classes().join(' ')).toContain('sm:col-span-2');
+        expect(k.classes().join(' ')).toContain('min-[480px]:col-span-2');
         expect(k.find('svg').exists()).toBe(true);
     });
 });

@@ -142,6 +142,15 @@ class ConfiguracionComercialEventoTest extends TestCase
             ->assertJsonPath('layout.tipo_escenario', 'frontal');
     }
 
+    public function test_el_orden_en_el_mapa_se_fija_al_crear_y_se_edita_sin_recrear_la_zona(): void
+    {
+        $id = $this->actingAs($this->org)->postJson("/api/organizador/eventos/{$this->evento->id}/zonas", ['nombre' => 'Platea', 'precio_base' => 300, 'orden' => 3])
+            ->assertCreated()->assertJsonPath('zona.orden', 3)->json('zona.id');
+        $this->actingAs($this->org)->putJson("/api/organizador/zonas-evento/{$id}", ['nombre' => 'Platea alta', 'orden' => 1])
+            ->assertOk()->assertJsonPath('zona.nombre', 'Platea alta')->assertJsonPath('zona.orden', 1)->assertJsonPath('zona.id', $id);
+        $this->actingAs($this->org)->putJson("/api/organizador/zonas-evento/{$id}", ['orden' => -1])->assertStatus(422)->assertJsonValidationErrors('orden');
+    }
+
     public function test_nombre_de_zona_unico_por_evento_pero_reutilizable_en_otro_evento(): void
     {
         $this->zona('General', 100)->assertCreated();

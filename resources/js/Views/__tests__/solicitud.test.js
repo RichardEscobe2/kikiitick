@@ -49,12 +49,28 @@ describe('PasoDatosFiscales', () => {
         expect(estado.datosListos).toBe(true);
     });
 
-    it('un organizador que amplía puede continuar sin fiscales', async () => {
+    it('un organizador con datos vigentes los ve en solo lectura y continúa sin capturarlos (RN-26)', async () => {
         user.value = { id: 1, rol: 'organizador' };
+        api.get.mockImplementation(async (url) => (url.includes('datos-fiscales-vigentes') ? { data: { datos: { razon_social: 'Eventos SA', rfc: 'EVE010101AB1' }, origen: {} } } : { regimenes_fiscales: [] }));
         const w = mount(PasoDatosFiscales, { global: { stubs } });
         await flushPromises();
+        expect(w.find('[data-testid="datos-vigentes"]').text()).toContain('EVE010101AB1');
+        expect(w.find('[data-testid="docs-heredados"]').text()).toContain('Documentos legales cubiertos');
+        expect(w.find('input.field').exists()).toBe(false);
         await w.find('form').trigger('submit');
         expect(push).toHaveBeenCalledWith({ name: 'SolicitudRecintos' });
+        expect(useSolicitudWizard().estado.hereda).toBe(true);
+    });
+
+    it('un organizador sin datos fiscales los captura (requeridos) y nunca llega al paso 2 vacío', async () => {
+        user.value = { id: 1, rol: 'organizador' };
+        api.get.mockImplementation(async (url) => (url.includes('datos-fiscales-vigentes') ? { data: null } : { regimenes_fiscales: [] }));
+        const w = mount(PasoDatosFiscales, { global: { stubs } });
+        await flushPromises();
+        expect(w.find('[data-testid="sin-datos-fiscales"]').text()).toContain('No encontramos tus datos fiscales');
+        await w.find('form').trigger('submit');
+        expect(push).not.toHaveBeenCalled();
+        expect(w.text()).toContain('Escribe la razón social');
     });
 });
 
@@ -158,6 +174,11 @@ describe('PasoRecintos', () => {
         await flushPromises();
         await w.find('form').trigger('submit');
         await flushPromises();
+        expect(api.post).not.toHaveBeenCalled();   // primero la confirmación con el resumen
+        expect(w.find('[data-testid="n-recintos"]').text()).toBe('1 recinto');
+        expect(w.find('[data-testid="total-asientos"]').text()).toBe('50');
+        await w.find('[data-testid="confirmar-envio-si"]').trigger('click');
+        await flushPromises();
         const [url, cuerpo] = api.post.mock.calls[0];
         expect(url).toBe('/api/solicitud-organizador');
         expect(cuerpo.rfc).toBe('EVE010101AB1');
@@ -174,6 +195,8 @@ describe('PasoRecintos', () => {
         const w = mount(PasoRecintos, { global: { stubs } });
         await flushPromises();
         await w.find('form').trigger('submit');
+        await flushPromises();
+        await w.find('[data-testid="confirmar-envio-si"]').trigger('click');
         await flushPromises();
         expect(w.find('[role="alert"]').text()).toBe('El RFC ya existe.');
         expect(useSolicitudWizard().estado.recintos).toHaveLength(1);

@@ -36,6 +36,12 @@ class SolicitudOrganizadorController extends Controller
         return response()->json(['data' => $s ? ['id' => $s->id, 'estatus' => $s->estatus, 'tipo_solicitud' => $s->tipo_solicitud] : null]);
     }
 
+    /** GET /solicitudes-organizador/datos-fiscales-vigentes — RN-26: lo que una ampliación hereda (con su origen) o `data: null`. */
+    public function datosFiscalesVigentes(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->solicitudes->datosFiscalesVigentes($request->user())]);
+    }
+
     public function show(Request $request, $id): JsonResponse
     {
         $s = $this->propia($request, $id);

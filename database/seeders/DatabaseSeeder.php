@@ -113,6 +113,17 @@ class DatabaseSeeder extends Seeder
         ]);
         Teatro::where('usuario_id', $organizador->id)->update(['suscripcion_id' => $suscripcion->id]);
 
+        // El organizador sembrado tiene datos fiscales en su perfil: una ampliación los hereda sin recapturar (RN-26).
+        DatosFiscales::create([
+            'usuario_id' => $organizador->id,
+            'rfc' => 'PMO010101AB1',
+            'razon_social' => 'Producciones Metropólitan SA de CV',
+            'regimen_fiscal' => '601',
+            'codigo_postal' => '06000',
+            'uso_cfdi' => 'G03',
+            'correo_facturacion' => 'facturacion@kikiitick.com',
+        ]);
+
         DatosFiscales::create([
             'usuario_id' => $cliente->id,
             'rfc' => 'XAXX010101000',
@@ -274,7 +285,7 @@ class DatabaseSeeder extends Seeder
 
         return [
             $crear(0),
-            $crear(1, ['estatus_organizador' => 'aprobado']),
+            $crear(1, ['estatus_organizador' => 'aprobado', 'telefono' => '5555123456']),
             $crear(2),
             $crear(3),
             $crear(4),

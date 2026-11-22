@@ -32,7 +32,9 @@ trait CreaSolicitudesSaaS
             SolicitudRecinto::create([
                 'solicitud_id' => $s->id, 'nombre' => 'Recinto '.($i + 1), 'ubicacion' => 'CDMX', 'capacidad_declarada' => 12,
                 'filas' => 3, 'columnas' => 4, 'tipo_escenario' => 'frontal', 'layout_json' => [],
-                'renta_anual_cotizada' => $renta, 'estatus_revision' => 'pendiente',
+                'renta_anual_cotizada' => $renta,
+                // RN-30: pasada la revisión (cualquier estado posterior a pendiente_cotizacion) los recintos ya están dictaminados.
+                'estatus_revision' => $estatus === 'pendiente_cotizacion' ? 'pendiente' : 'aprobado',
             ]);
         }
 

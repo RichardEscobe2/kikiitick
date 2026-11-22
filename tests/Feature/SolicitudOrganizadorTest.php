@@ -51,10 +51,12 @@ class SolicitudOrganizadorTest extends TestCase
         ], $overrides);
     }
 
-    private function cotizar(SolicitudOrganizador $s, User $admin): void
+    /** @param  list<int>  $rechazados  recintos que el admin rechaza en la revisión (RN-30); el resto se aprueba y se cotiza */
+    private function cotizar(SolicitudOrganizador $s, User $admin, array $rechazados = []): void
     {
-        // 120,000 repartidos en partes iguales entre los recintos de la solicitud (última pieza absorbe el residuo).
-        $ids = $s->recintos()->orderBy('id')->pluck('id');
+        $this->dictaminarTodos($s, $rechazados);
+        // 120,000 repartidos en partes iguales entre los recintos APROBADOS (la última pieza absorbe el residuo).
+        $ids = $s->recintos()->where('estatus_revision', 'aprobado')->orderBy('id')->pluck('id');
         $parte = intdiv(120000, $ids->count());
         $rentas = $ids->mapWithKeys(fn ($id, $i) => [$id => $i === $ids->count() - 1 ? 120000 - $parte * ($ids->count() - 1) : $parte])->all();
 
@@ -200,8 +202,9 @@ class SolicitudOrganizadorTest extends TestCase
         $s = SolicitudOrganizador::findOrFail($id);
         $this->assertSame('pendiente_cotizacion', $s->estatus);
 
-        // 1. El admin cotiza.
-        $this->cotizar($s, $admin);
+        // 1. El admin dictamina (rechaza el 4.º recinto) y cotiza SOLO los aprobados.
+        $ids = $s->recintos()->orderBy('id')->pluck('id')->all();
+        $this->cotizar($s, $admin, [$ids[3]]);
         $s->refresh();
         $this->assertEquals(120000, $s->monto_anual_cotizado);
         $this->assertEquals(10.5, $s->comision_porcentaje);
@@ -221,10 +224,7 @@ class SolicitudOrganizadorTest extends TestCase
 
         // 4. El admin confirma la transferencia y aprueba de forma selectiva: 3 de los 4 recintos.
         $this->confirmarPago($id, $admin);
-        $ids = $s->recintos()->orderBy('id')->pluck('id')->all();
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", [
-            'recintos_aprobados' => [$ids[0], $ids[1], $ids[2]], 'motivos' => [$ids[3] => 'Aforo no verificable.'],
-        ])->assertOk()->assertJsonPath('solicitud.estatus', 'aprobada');
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar")->assertOk()->assertJsonPath('solicitud.estatus', 'aprobada');
 
         $cliente->refresh();
         $this->assertSame(['organizador', 'aprobado'], [$cliente->rol, $cliente->estatus_organizador]);
@@ -242,7 +242,7 @@ class SolicitudOrganizadorTest extends TestCase
             $this->assertSame(12, Asiento::where('layout_id', $layout->id)->where('tipo', 'asiento')->count());
         }
         $rechazado = $s->recintos()->findOrFail($ids[3]);
-        $this->assertSame(['rechazado', 'Aforo no verificable.', null], [$rechazado->estatus_revision, $rechazado->motivo_rechazo, $rechazado->teatro_generado_id]);
+        $this->assertSame(['rechazado', 'Aforo no conforme', null], [$rechazado->estatus_revision, $rechazado->motivo_rechazo, $rechazado->teatro_generado_id]);
         $this->assertSame(3, LayoutRecinto::count());
 
         Mail::assertSent(OrganizadorAprobadoMail::class, 1);
@@ -296,7 +296,7 @@ class SolicitudOrganizadorTest extends TestCase
 
         // Sin cotizar no se puede aceptar ni aprobar.
         $this->aceptarFormal($cliente, $id)->assertStatus(409);
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertStatus(409);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar")->assertStatus(409);
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/contrato", ['datos_bancarios_pago' => 'BBVA CLABE 012345678901234567'])->assertStatus(409);
 
         // La cotización exige montos válidos.
@@ -307,18 +307,21 @@ class SolicitudOrganizadorTest extends TestCase
         $this->aceptarFormal($cliente, $id)->assertOk();
 
         // Aprobación: exige el pago confirmado, al menos un recinto y solo de esta solicitud.
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertStatus(409);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar")->assertStatus(409);
         $this->confirmarPago($id, $admin);
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => []])->assertStatus(422);
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [999999]])
-            ->assertStatus(422)->assertJsonValidationErrors(['recintos_aprobados']);
+        // RN-30: con un recinto sin dictaminar no se aprueba, y sin ninguno aprobado tampoco.
+        $s->recintos()->update(['estatus_revision' => 'pendiente']);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar")->assertStatus(422);
+        $s->recintos()->update(['estatus_revision' => 'rechazado']);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar")->assertStatus(422);
         $this->assertSame(0, Teatro::count());
+        $s->recintos()->update(['estatus_revision' => 'aprobado']);
 
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertOk();
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar")->assertOk();
         // Una solicitud aprobada ya no se puede volver a aprobar ni rechazar.
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertStatus(409);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar")->assertStatus(409);
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/rechazar", ['motivo' => 'Ya estaba aprobada la solicitud.'])->assertStatus(409);
-        $this->assertSame(1, Teatro::count());
+        $this->assertSame(2, Teatro::count(), 'se materializan los dos recintos aprobados en la revisión');
     }
 
     public function test_solo_el_admin_gestiona_cotizaciones_y_solo_el_dueno_ve_su_solicitud(): void
@@ -365,7 +368,7 @@ class SolicitudOrganizadorTest extends TestCase
         $this->aceptarFormal($cliente, $id1);
         $this->confirmarPago($id1, $admin);
         $rid = SolicitudOrganizador::findOrFail($id1)->recintos()->value('id');
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id1}/aprobar", ['recintos_aprobados' => [$rid]])->assertOk();
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id1}/aprobar")->assertOk();
         $this->assertSame(1, Teatro::where('usuario_id', $cliente->id)->count());
 
         // Ampliación: sin datos fiscales (se reutilizan los aprobados), con 2 recintos nuevos.
@@ -381,9 +384,7 @@ class SolicitudOrganizadorTest extends TestCase
         $this->cotizar(SolicitudOrganizador::findOrFail($id2), $admin);
         $this->aceptarFormal($cliente, $id2)->assertOk();
         $this->confirmarPago($id2, $admin);
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id2}/aprobar", [
-            'recintos_aprobados' => SolicitudOrganizador::findOrFail($id2)->recintos()->pluck('id')->all(),
-        ])->assertOk();
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id2}/aprobar")->assertOk();
 
         $this->assertSame(3, Teatro::where('usuario_id', $cliente->id)->count());
         Mail::assertSent(OrganizadorAprobadoMail::class, 1);   // el correo de bienvenida solo se envía al promover

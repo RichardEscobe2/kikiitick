@@ -47,6 +47,7 @@ class EventoComercialController extends Controller
             'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'precio_base' => 'required|numeric|gt:0|max:9999999',
             'comision_unitaria' => 'nullable|numeric|min:0|max:99999',
+            'orden' => 'nullable|integer|min:0|max:99',
         ], [
             'precio_base.gt' => 'La tarifa de la zona debe ser mayor a 0.',
         ]);
@@ -70,6 +71,7 @@ class EventoComercialController extends Controller
             'color' => ['sometimes', 'nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'precio_base' => 'sometimes|required|numeric|gt:0|max:9999999',
             'comision_unitaria' => 'sometimes|nullable|numeric|min:0|max:99999',
+            'orden' => 'sometimes|integer|min:0|max:99',
         ], [
             'precio_base.gt' => 'La tarifa de la zona debe ser mayor a 0.',
         ]);

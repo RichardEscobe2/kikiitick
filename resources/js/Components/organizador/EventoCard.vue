@@ -1,0 +1,34 @@
+<script setup>
+import { BarChart3, MapPin, Pencil, Settings2, Trash2 } from 'lucide-vue-next';
+import StatusBadge from '../ui/StatusBadge.vue';
+
+/** Un evento en la lista del organizador: fila (`vista="lista"`) o tarjeta vertical con portada (`vista="cuadricula"`). */
+defineProps({
+  evento: { type: Object, required: true },
+  vista: { type: String, default: 'lista', validator: (v) => ['lista', 'cuadricula'].includes(v) },
+});
+const emit = defineEmits(['eliminar', 'finalizar']);
+
+const fecha = (f) => new Date(f).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+// RN-14: con butacas reservadas o vendidas no se elimina (y el servidor lo vuelve a verificar).
+const bloqueado = (e) => (e.resumen?.butacas_comprometidas ?? 0) > 0;
+</script>
+
+<template>
+  <li data-testid="evento" :data-vista="vista" :class="['card min-w-0', vista === 'lista' ? 'flex flex-wrap items-center justify-between gap-4 p-5' : 'flex flex-col overflow-hidden']">
+    <img v-if="vista === 'cuadricula'" :src="evento.imagen_url" :alt="`Portada de ${evento.titulo}`" loading="lazy" class="h-36 w-full bg-surface-low object-cover" />
+    <div :class="['min-w-0', vista === 'cuadricula' ? 'flex-1 space-y-1 p-4' : '']">
+      <p class="flex flex-wrap items-center gap-2 font-bold text-ink"><span class="min-w-0 break-words">{{ evento.titulo }}</span> <StatusBadge dominio="evento" :valor="evento.estatus" /></p>
+      <p class="flex items-center gap-1 text-xs text-ink-muted"><MapPin class="size-3.5 shrink-0" aria-hidden="true" /> {{ evento.teatro?.nombre }}</p>
+      <p class="text-xs text-ink-muted">{{ fecha(evento.fecha_hora) }} · {{ evento.resumen.zonas }} zona(s) · {{ evento.resumen.butacas }} butacas<template v-if="evento.resumen.butacas_sin_zona"> ({{ evento.resumen.butacas_sin_zona }} sin zona)</template></p>
+      <p v-if="bloqueado(evento)" data-testid="bloqueo" class="text-xs font-semibold text-amber-700 dark:text-amber-300">{{ evento.resumen.butacas_comprometidas }} butacas reservadas o vendidas: no se puede eliminar.</p>
+    </div>
+    <div :class="['flex flex-wrap gap-2', vista === 'cuadricula' ? 'border-t border-line p-3' : '']">
+      <router-link v-if="evento.estatus === 'borrador'" :to="{ name: 'EventoZonas', params: { id: evento.id } }" class="btn-ghost px-3 py-1.5 text-xs"><Settings2 class="size-4" aria-hidden="true" /> Configurar</router-link>
+      <router-link v-if="evento.estatus !== 'finalizado'" :to="{ name: 'EventoEditar', params: { id: evento.id } }" class="btn-ghost px-3 py-1.5 text-xs" :aria-label="`Editar ${evento.titulo}`"><Pencil class="size-4" aria-hidden="true" /> Editar</router-link>
+      <router-link :to="{ name: 'OrganizadorVentasEvento', params: { id: evento.id } }" class="btn-ghost px-3 py-1.5 text-xs"><BarChart3 class="size-4" aria-hidden="true" /> Ventas</router-link>
+      <button v-if="evento.estatus === 'activo'" type="button" class="btn-ghost px-3 py-1.5 text-xs" @click="emit('finalizar', evento)">Finalizar</button>
+      <button type="button" class="btn-ghost px-3 py-1.5 text-xs" :disabled="bloqueado(evento)" :aria-label="`Eliminar ${evento.titulo}`" @click="emit('eliminar', evento)"><Trash2 class="size-4" aria-hidden="true" /></button>
+    </div>
+  </li>
+</template>

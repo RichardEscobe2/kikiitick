@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import EventoPasos from '../../../Components/organizador/EventoPasos.vue';
+import ImagenEventoField from '../../../Components/organizador/ImagenEventoField.vue';
 import FormField from '../../../Components/ui/FormField.vue';
 import { useApi } from '../../../composables/useApi';
 
@@ -11,7 +12,8 @@ const api = useApi();
 
 const editando = computed(() => !!route.params.id);
 const TOPE = 7; // R-06
-const f = reactive({ teatro_id: '', titulo: '', subtitulo: '', duracion_minutos: '', clasificacion: '', descripcion: '', categoria: '', fecha_hora: '', apertura_puertas_minutos: 60, max_boletos_por_orden: TOPE, imagen_url: '' });
+const f = reactive({ teatro_id: '', titulo: '', subtitulo: '', duracion_minutos: '', clasificacion: '', descripcion: '', categoria: '', fecha_hora: '', apertura_puertas_minutos: 60, max_boletos_por_orden: TOPE });
+const imagen = ref({ modo: 'archivo', archivo: null, url: '' });
 const teatros = ref([]);
 const categorias = ref([]);
 const clasificaciones = ref([]);
@@ -19,6 +21,7 @@ const errores = ref({});
 const error = ref('');
 const enviando = ref(false);
 const estatusActual = ref('borrador');
+const imagenActual = ref('');   // la portada ya guardada (se conserva si no se cambia)
 
 // Solo recintos con plano publicado pueden recibir eventos.
 const teatrosDisponibles = computed(() => teatros.value.filter((t) => t.layout_activo));
@@ -47,11 +50,23 @@ const guardar = async () => {
     const cuerpo = {
       teatro_id: Number(f.teatro_id), titulo: f.titulo.trim(), subtitulo: f.subtitulo.trim() || null, duracion_minutos: f.duracion_minutos === '' ? null : Number(f.duracion_minutos), clasificacion: f.clasificacion || null, descripcion: f.descripcion.trim() || null, categoria: f.categoria,
       fecha_hora: f.fecha_hora, apertura_puertas_minutos: Number(f.apertura_puertas_minutos), max_boletos_por_orden: Number(f.max_boletos_por_orden),
-      imagen_url: f.imagen_url.trim() || null,
     };
-    const r = editando.value
-      ? await api.put(`/api/organizador/eventos/${route.params.id}`, { ...cuerpo, estatus: estatusActual.value }, { silencioso: true })
-      : await api.post('/api/organizador/eventos', cuerpo, { silencioso: true });
+    // Con archivo viaja multipart (la edición lleva `_method=PUT`); con enlace, JSON. `imagen` e `imagen_url` son excluyentes.
+    const conArchivo = imagen.value.modo === 'archivo' && imagen.value.archivo;
+    if (!conArchivo && imagen.value.modo === 'url') cuerpo.imagen_url = imagen.value.url.trim() || null;
+    if (!conArchivo && imagen.value.modo === 'archivo' && imagenActual.value) cuerpo.imagen_url = imagenActual.value;
+    const url = editando.value ? `/api/organizador/eventos/${route.params.id}` : '/api/organizador/eventos';
+    const extra = editando.value ? { estatus: estatusActual.value } : {};
+    let r;
+    if (conArchivo) {
+      const fd = new FormData();
+      for (const [k, v] of Object.entries({ ...cuerpo, ...extra })) if (v !== null && v !== undefined) fd.append(k, v);
+      fd.append('imagen', imagen.value.archivo);
+      if (editando.value) fd.append('_method', 'PUT');
+      r = await api.post(url, fd, { silencioso: true });
+    } else {
+      r = editando.value ? await api.put(url, { ...cuerpo, ...extra }, { silencioso: true }) : await api.post(url, cuerpo, { silencioso: true });
+    }
     router.push({ name: 'EventoZonas', params: { id: r.evento.id } });
   } catch (e) {
     error.value = e.message;
@@ -74,7 +89,9 @@ onMounted(async () => {
   if (editando.value && e.status === 'fulfilled') {
     const ev = e.value.find((x) => String(x.id) === String(route.params.id));
     if (ev) {
-      Object.assign(f, { teatro_id: ev.teatro_id, titulo: ev.titulo, subtitulo: ev.subtitulo ?? '', duracion_minutos: ev.duracion_minutos ?? '', clasificacion: ev.clasificacion ?? '', descripcion: ev.descripcion ?? '', categoria: ev.categoria, fecha_hora: aLocal(ev.fecha_hora), apertura_puertas_minutos: ev.apertura_puertas_minutos ?? 60, max_boletos_por_orden: ev.max_boletos_por_orden ?? TOPE, imagen_url: ev.imagen_url ?? '' });
+      Object.assign(f, { teatro_id: ev.teatro_id, titulo: ev.titulo, subtitulo: ev.subtitulo ?? '', duracion_minutos: ev.duracion_minutos ?? '', clasificacion: ev.clasificacion ?? '', descripcion: ev.descripcion ?? '', categoria: ev.categoria, fecha_hora: aLocal(ev.fecha_hora), apertura_puertas_minutos: ev.apertura_puertas_minutos ?? 60, max_boletos_por_orden: ev.max_boletos_por_orden ?? TOPE });
+      imagenActual.value = ev.imagen_url ?? '';
+      if (/^https?:\/\//.test(imagenActual.value)) imagen.value = { modo: 'url', archivo: null, url: imagenActual.value };
       estatusActual.value = ev.estatus;
     } else error.value = 'No encontramos ese evento.';
   }
@@ -129,9 +146,10 @@ const TOPE_LIMITE = ref(TOPE);
       <FormField v-slot="{ id, describedby }" label="Descripción" ayuda="Opcional." class="sm:col-span-2">
         <textarea :id="id" v-model="f.descripcion" class="field min-h-24" :aria-describedby="describedby" />
       </FormField>
-      <FormField v-slot="{ id, describedby }" label="URL de la imagen" ayuda="Opcional. Si la dejas vacía se usa una ilustración por defecto." class="sm:col-span-2">
-        <input :id="id" v-model="f.imagen_url" type="url" class="field" maxlength="500" :aria-describedby="describedby" />
-      </FormField>
+      <fieldset class="space-y-2 sm:col-span-2">
+        <legend class="text-sm font-semibold text-ink">Imagen de portada <span class="font-normal text-ink-muted">(opcional)</span></legend>
+        <ImagenEventoField v-model="imagen" :error="errores.imagen?.[0] || errores.imagen_url?.[0] || ''" />
+      </fieldset>
     </section>
 
     <div class="flex justify-between">

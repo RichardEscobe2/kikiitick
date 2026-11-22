@@ -26,6 +26,8 @@ const bancos = ref([]);
 const COMISIONES = [6, 8, 10, 12];
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 
+// RN-30: solo se cotizan (y se cobran) los recintos APROBADOS en la revisión del expediente.
+const recintos = computed(() => props.solicitud.recintos.filter((r) => r.estatus_revision === 'aprobado'));
 const rentas = reactive({});
 const f = reactive({
   comisionOpcion: '6', comisionOtro: '', mesesOpcion: '12', mesesOtro: '', vigencia: 15, notas: '',
@@ -42,7 +44,7 @@ watch(() => props.modelValue, async (abierto) => {
   error.value = '';
   errores.value = {};
   for (const k of Object.keys(rentas)) delete rentas[k];
-  for (const r of props.solicitud.recintos) rentas[r.id] = r.renta_anual_cotizada ?? null;
+  for (const r of recintos.value) rentas[r.id] = r.renta_anual_cotizada ?? null;
 
   try {
     const c = await api.get('/api/catalogos', { silencioso: true });
@@ -88,7 +90,7 @@ watch(() => f.clabe, (v) => {
 });
 const alEscribirClabe = (e) => { f.clabe = formatearClabe(e.target.value); e.target.value = f.clabe; };
 
-const subtotal = computed(() => props.solicitud.recintos.reduce((a, r) => a + (Number(rentas[r.id]) || 0), 0));
+const subtotal = computed(() => recintos.value.reduce((a, r) => a + (Number(rentas[r.id]) || 0), 0));
 const iva = computed(() => Math.round(subtotal.value * IVA * 100) / 100);
 const total = computed(() => subtotal.value + iva.value);
 const periodo = computed(() => {
@@ -100,7 +102,7 @@ const periodo = computed(() => {
   return `${fmt(ini)} al ${fmt(fin)}`;
 });
 
-const rentasValidas = computed(() => props.solicitud.recintos.every((r) => Number(rentas[r.id]) > 0));
+const rentasValidas = computed(() => recintos.value.every((r) => Number(rentas[r.id]) > 0));
 const completo = computed(() => rentasValidas.value && !errorComision.value && !errorMeses.value && clabeValida.value && f.banco.trim() !== '' && f.beneficiario.trim() !== '');
 const referencia = computed(() => props.solicitud.referencia_pago ?? `KT-${String(props.solicitud.id).padStart(6, '0')}`);
 
@@ -112,7 +114,7 @@ const enviar = async () => {
   enviando.value = true;
   try {
     const cuerpo = {
-      rentas_por_recinto: Object.fromEntries(props.solicitud.recintos.map((r) => [r.id, Number(rentas[r.id])])),
+      rentas_por_recinto: Object.fromEntries(recintos.value.map((r) => [r.id, Number(rentas[r.id])])),
       comision_porcentaje: comision.value,
       meses_contrato: meses.value,
       vigencia_dias: Number(f.vigencia) || undefined,
@@ -138,7 +140,7 @@ const enviar = async () => {
 
       <fieldset class="space-y-3">
         <legend class="text-sm font-bold text-ink">Renta anual por recinto</legend>
-        <FormField v-for="r in solicitud.recintos" :key="r.id" v-slot="{ id, describedby, invalid }" :label="`${r.nombre} · aforo ${r.capacidad_declarada}`" :error="errores[`rentas_por_recinto.${r.id}`]?.[0] || (intento && !(Number(rentas[r.id]) > 0) ? 'Indica una renta mayor a 0.' : '')">
+        <FormField v-for="r in recintos" :key="r.id" v-slot="{ id, describedby, invalid }" :label="`${r.nombre} · aforo ${r.capacidad_declarada}`" :error="errores[`rentas_por_recinto.${r.id}`]?.[0] || (intento && !(Number(rentas[r.id]) > 0) ? 'Indica una renta mayor a 0.' : '')">
           <InputMoneda :id="id" v-model="rentas[r.id]" data-testid="renta" :aria-invalid="invalid" :aria-describedby="describedby" />
         </FormField>
       </fieldset>

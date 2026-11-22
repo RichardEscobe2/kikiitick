@@ -1,73 +1,33 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { Trash2 } from 'lucide-vue-next';
+import AsignadorFilas from '../../../Components/organizador/AsignadorFilas.vue';
+import CoberturaZonas from '../../../Components/organizador/CoberturaZonas.vue';
 import EventoPasos from '../../../Components/organizador/EventoPasos.vue';
-import FormField from '../../../Components/ui/FormField.vue';
-import MoneyText from '../../../Components/ui/MoneyText.vue';
+import ZonaCard from '../../../Components/organizador/ZonaCard.vue';
+import ZonaForm from '../../../Components/organizador/ZonaForm.vue';
+import ConfirmModal from '../../../Components/ui/ConfirmModal.vue';
 import { useApi } from '../../../composables/useApi';
+import { useConfiguracionZonas } from '../../../composables/useConfiguracionZonas';
 
+/** «Zonas y tarifas»: cobertura → zonas (crear/editar/eliminar) → asignación de filas con la zona activa. El estado vive en `useConfiguracionZonas`. */
 const route = useRoute();
-const api = useApi();
-const base = `/api/organizador/eventos/${route.params.id}`;
+const z = useConfiguracionZonas(useApi(), route.params.id);
+const { cfg, cargando, trabajando, error, errores, aviso, zonas, filas, cobertura } = z;
 
-const NIVELES = [['0x', 'Cercanía máxima (0x)'], ['1x', '1x'], ['2x', '2x'], ['3x', '3x'], ['4x', 'Lejana (4x)']];
-const cfg = ref(null);
-const cargando = ref(true);
-const error = ref('');
-const aviso = ref('');
-const trabajando = ref(false);
-const nueva = reactive({ nombre: '', nivel_proximidad: '2x', color: '#4f46e5', precio_base: '', comision_unitaria: '' });
-const errores = ref({});
-const filasPorZona = reactive({}); // zona id -> [rótulos]
+const editando = ref(null);       // zona en edición, o 'nueva'
+const activaId = ref(null);
+const aEliminar = ref(null);
+const zonaActiva = computed(() => zonas.value.find((x) => x.id === activaId.value) ?? zonas.value[0] ?? null);
+const siguienteOrden = computed(() => (zonas.value.length ? Math.max(...zonas.value.map((x) => x.orden ?? 0)) + 2 : 1));
 
-// Filas (A, B, C…) con su número de butacas, tomadas del plano que fijó el evento.
-const filas = computed(() => {
-  const m = new Map();
-  for (const c of cfg.value?.celdas ?? []) if (c.tipo === 'asiento') m.set(c.rotulo_fila, (m.get(c.rotulo_fila) ?? 0) + 1);
-  return [...m].map(([rotulo, butacas]) => ({ rotulo, butacas }));
-});
-const sinZona = computed(() => (cfg.value?.celdas ?? []).filter((c) => c.tipo === 'asiento' && !c.zona_evento_id).length);
-
-const cargar = async () => {
-  cfg.value = await api.get(`${base}/configuracion`, { silencioso: true });
-  for (const z of cfg.value.zonas) {
-    filasPorZona[z.id] = [...new Set(cfg.value.celdas.filter((c) => c.tipo === 'asiento' && c.zona_evento_id === z.id).map((c) => c.rotulo_fila))];
-  }
+const guardar = async (datos) => {
+  const ok = editando.value === 'nueva' ? await z.crear(datos) : await z.actualizar(editando.value.id, datos);
+  if (ok) { editando.value = null; if (!activaId.value && zonas.value.length) activaId.value = zonas.value.at(-1).id; }
 };
-const accion = async (fn) => {
-  error.value = '';
-  aviso.value = '';
-  errores.value = {};
-  trabajando.value = true;
-  try { await fn(); await cargar(); } catch (e) { error.value = e.message; errores.value = e.errores ?? {}; } finally { trabajando.value = false; }
-};
+const eliminar = async () => { const zona = aEliminar.value; aEliminar.value = null; if (await z.eliminar(zona) && activaId.value === zona.id) activaId.value = null; };
 
-const crearZona = () => accion(async () => {
-  if (!nueva.nombre.trim() || !(Number(nueva.precio_base) > 0)) throw Object.assign(new Error('Indica el nombre y una tarifa mayor a 0.'), {});
-  await api.post(`${base}/zonas`, {
-    nombre: nueva.nombre.trim(), nivel_proximidad: nueva.nivel_proximidad, color: nueva.color, precio_base: Number(nueva.precio_base),
-    comision_unitaria: nueva.comision_unitaria === '' ? undefined : Number(nueva.comision_unitaria),
-  }, { silencioso: true });
-  Object.assign(nueva, { nombre: '', precio_base: '', comision_unitaria: '' });
-  aviso.value = 'Zona creada.';
-});
-const quitarZona = (z) => accion(() => api.del(`/api/organizador/zonas-evento/${z.id}`, { silencioso: true }));
-const alternarFila = (zonaId, rotulo) => {
-  const a = filasPorZona[zonaId];
-  const marcar = !a.includes(rotulo);
-  filasPorZona[zonaId] = marcar ? [...a, rotulo] : a.filter((x) => x !== rotulo);
-  // Una fila pertenece a una sola zona: al marcarla aquí se libera de las demás.
-  if (marcar) for (const z of cfg.value.zonas) if (z.id !== zonaId) filasPorZona[z.id] = filasPorZona[z.id].filter((x) => x !== rotulo);
-};
-const guardarAsignacion = () => accion(async () => {
-  await api.put(`${base}/zonas/asignacion`, { asignaciones: cfg.value.zonas.map((z) => ({ zona_evento_id: z.id, filas: filasPorZona[z.id] })) }, { silencioso: true });
-  aviso.value = 'Asignación guardada.';
-});
-
-onMounted(async () => {
-  try { await cargar(); } catch (e) { error.value = e.message; } finally { cargando.value = false; }
-});
+onMounted(z.iniciar);
 </script>
 
 <template>
@@ -76,44 +36,34 @@ onMounted(async () => {
     <EventoPasos actual="zonas" />
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
-    <p v-if="aviso" role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{{ aviso }}</p>
+    <p role="status" aria-live="polite" data-testid="aviso-zonas" :class="aviso ? 'rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'sr-only'">{{ aviso }}</p>
     <p v-if="cargando" role="status" class="py-10 text-center text-sm text-ink-muted">Cargando configuración…</p>
 
     <template v-else-if="cfg">
-      <form class="card grid gap-4 p-6 sm:grid-cols-6" novalidate aria-label="Nueva zona" @submit.prevent="crearZona">
-        <h2 class="text-sm font-bold text-ink sm:col-span-6">Nueva zona</h2>
-        <FormField v-slot="{ id }" label="Nombre" requerido class="sm:col-span-2" :error="errores.nombre?.[0]"><input :id="id" v-model="nueva.nombre" class="field" maxlength="100" /></FormField>
-        <FormField v-slot="{ id }" label="Cercanía" class="sm:col-span-2"><select :id="id" v-model="nueva.nivel_proximidad" class="field"><option v-for="[v, l] in NIVELES" :key="v" :value="v">{{ l }}</option></select></FormField>
-        <FormField v-slot="{ id }" label="Color" class="sm:col-span-2"><input :id="id" v-model="nueva.color" type="color" class="field h-10 p-1" /></FormField>
-        <FormField v-slot="{ id }" label="Tarifa por boleto (MXN)" requerido class="sm:col-span-3" :error="errores.precio_base?.[0]"><input :id="id" v-model="nueva.precio_base" type="number" min="0" step="0.01" class="field" /></FormField>
-        <FormField v-slot="{ id }" label="Cargo por servicio (MXN)" ayuda="Opcional." class="sm:col-span-3"><input :id="id" v-model="nueva.comision_unitaria" type="number" min="0" step="0.01" class="field" /></FormField>
-        <div class="sm:col-span-6"><button type="submit" data-testid="crear-zona" class="btn-primary px-4 py-2 text-sm" :disabled="trabajando">Agregar zona</button></div>
-      </form>
+      <CoberturaZonas :total="cobertura.total" :asignadas="cobertura.asignadas" />
 
-      <section class="card space-y-4 p-6" aria-labelledby="t-asig">
-        <h2 id="t-asig" class="text-sm font-bold text-ink">Asignar filas a zonas</h2>
-        <p v-if="!cfg.zonas.length" class="text-sm text-ink-muted">Crea al menos una zona para asignar filas.</p>
-        <div v-for="z in cfg.zonas" :key="z.id" data-testid="zona" class="rounded-xl border border-line p-4">
-          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <p class="flex items-center gap-2 text-sm font-semibold text-ink"><span class="size-3 rounded-full" :style="{ background: z.color }" aria-hidden="true" /> {{ z.nombre }} · <MoneyText :valor="z.precio_base" /> · {{ z.asientos }} butacas</p>
-            <button type="button" class="btn-ghost px-2 py-1 text-xs" :aria-label="`Eliminar zona ${z.nombre}`" :disabled="trabajando" @click="quitarZona(z)"><Trash2 class="size-4" aria-hidden="true" /></button>
-          </div>
-          <div class="flex flex-wrap gap-2" role="group" :aria-label="`Filas de ${z.nombre}`">
-            <label v-for="fila in filas" :key="fila.rotulo" class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold" :class="filasPorZona[z.id]?.includes(fila.rotulo) ? 'border-brand bg-brand-soft text-brand-text' : 'border-line text-ink-muted'">
-              <input type="checkbox" class="sr-only" :checked="filasPorZona[z.id]?.includes(fila.rotulo)" @change="alternarFila(z.id, fila.rotulo)" /> Fila {{ fila.rotulo }} ({{ fila.butacas }})
-            </label>
-          </div>
+      <section class="card space-y-4 p-6" aria-labelledby="t-zonas">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="t-zonas" class="text-sm font-bold text-ink">Zonas y tarifas</h2>
+          <button v-if="!editando" type="button" data-testid="agregar-zona" class="btn-primary px-4 py-2 text-sm" @click="editando = 'nueva'">Agregar zona</button>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <p data-testid="sin-zona" class="text-sm text-ink-muted">{{ sinZona }} butacas sin zona</p>
-          <button type="button" data-testid="guardar-asignacion" class="btn-ghost px-4 py-2 text-sm" :disabled="trabajando || !cfg.zonas.length" @click="guardarAsignacion">Guardar asignación</button>
-        </div>
+        <p v-if="!zonas.length && !editando" class="text-sm text-ink-muted">Crea tu primera zona (por ejemplo «General» o «VIP») con su tarifa por boleto.</p>
+        <ZonaForm v-if="editando" :zona="editando === 'nueva' ? null : editando" :siguiente-orden="siguienteOrden" :errores="errores" :trabajando="trabajando" class="rounded-xl border border-line p-4" @guardar="guardar" @cancelar="editando = null" />
+        <ZonaCard v-for="zona in zonas" :key="zona.id" :zona="zona" :activa="zonaActiva?.id === zona.id" :trabajando="trabajando" @elegir="(x) => (activaId = x.id)" @editar="(x) => (editando = x)" @eliminar="(x) => (aEliminar = x)" />
       </section>
 
-      <div class="flex justify-between">
+      <section v-if="zonas.length" class="card space-y-3 p-6" aria-labelledby="t-asig">
+        <h2 id="t-asig" class="text-sm font-bold text-ink">Asignar filas a zonas</h2>
+        <AsignadorFilas :filas="filas" :zonas="zonas" :zona-activa="zonaActiva" :trabajando="trabajando" @asignar="(r) => z.asignarFila(r, zonaActiva.id)" @quitar="z.quitarFila" @asignar-pendientes="(zona) => z.asignarPendientes(zona.id)" />
+      </section>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <router-link :to="{ name: 'EventoEditar', params: { id: route.params.id } }" class="btn-ghost px-4 py-2 text-sm">Volver a datos</router-link>
-        <router-link :to="{ name: 'EventoPublicacion', params: { id: route.params.id } }" class="btn-primary px-6 py-2 text-sm">Continuar a publicación</router-link>
+        <router-link :to="{ name: 'EventoPublicacion', params: { id: route.params.id } }" data-testid="continuar" :class="[cobertura.completa ? 'btn-cta' : 'btn-primary', 'px-6 py-2 text-sm']">Continuar a publicación</router-link>
       </div>
+      <p v-if="!cobertura.completa" class="text-right text-xs text-ink-muted" data-testid="aviso-pendientes">Para publicar, todas las butacas deben tener zona. Aún hay {{ cobertura.pendientes }} pendientes.</p>
     </template>
+
+    <ConfirmModal :model-value="!!aEliminar" :titulo="`¿Eliminar la zona «${aEliminar?.nombre ?? ''}»?`" :mensaje="aEliminar?.asientos ? `Sus ${aEliminar.asientos} butacas quedarán pendientes por asignar.` : 'Esta zona no tiene butacas asignadas.'" confirmar="Eliminar zona" tono="danger" @update:model-value="(v) => { if (!v) aEliminar = null; }" @confirm="eliminar" />
   </div>
 </template>

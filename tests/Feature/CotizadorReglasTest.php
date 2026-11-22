@@ -42,6 +42,8 @@ class CotizadorReglasTest extends TestCase
     {
         $rentas = $s->recintos->mapWithKeys(fn ($r) => [$r->id => 10000])->all();
 
+        $this->dictaminarTodos($s);
+
         return $this->actingAs($this->admin)->putJson("/api/admin/solicitudes-organizador/{$s->id}/cotizar", $this->payloadCotizacion($rentas, $extra));
     }
 
@@ -65,6 +67,7 @@ class CotizadorReglasTest extends TestCase
         $s = $this->pendiente('PEPJ800101ABC');   // 13 caracteres
         $this->documentoDe($s, 'constancia_fiscal', 'verificado');
         $this->documentoDe($s, 'identificacion_oficial', 'verificado');
+        $this->dictaminarTodos($s);
 
         $this->actingAs($this->admin)->getJson("/api/admin/solicitudes-organizador/{$s->id}")->assertJsonPath('puede_cotizar', true)->assertJsonCount(2, 'documentos_requeridos');
         $this->cotizar($s)->assertOk()->assertJsonPath('solicitud.estatus', 'cotizada');

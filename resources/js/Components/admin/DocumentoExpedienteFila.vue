@@ -24,7 +24,7 @@ const estatus = computed(() => props.documento.estatus ?? (props.documento.verif
       <span class="min-w-0"><span class="font-semibold text-ink">{{ nombre }}</span> <span class="text-ink-muted">· {{ documento.nombre_original }}</span></span>
       <span class="inline-flex flex-wrap items-center gap-2">
         <span v-if="estatus === 'verificado'" class="badge-ok" data-testid="estatus-documento"><ShieldCheck class="size-3.5" aria-hidden="true" /> Verificado</span>
-        <span v-else-if="estatus === 'rechazado'" class="badge-danger" data-testid="estatus-documento"><Ban class="size-3.5" aria-hidden="true" /> Rechazado</span>
+        <span v-else-if="estatus === 'rechazado'" class="badge-danger" data-testid="estatus-documento"><Ban class="size-3.5" aria-hidden="true" /> Devuelto / Rechazado</span>
         <span v-else class="badge-warn" data-testid="estatus-documento"><CircleHelp class="size-3.5" aria-hidden="true" /> Pendiente</span>
         <template v-if="esRevisable">
           <button v-if="estatus !== 'verificado'" type="button" data-testid="verificar" class="btn-ghost px-3 py-1 text-xs" :disabled="trabajando" :aria-label="`Verificar ${nombre}`" @click="emit('verificar', documento)">Verificar</button>
@@ -33,6 +33,7 @@ const estatus = computed(() => props.documento.estatus ?? (props.documento.verif
         <button type="button" class="btn-ghost px-3 py-1 text-xs" :disabled="trabajando" :aria-label="`Descargar ${documento.nombre_original}`" @click="emit('descargar', documento)"><Download class="size-3.5" aria-hidden="true" /> Descargar</button>
       </span>
     </div>
-    <p v-if="estatus === 'rechazado' && documento.motivo_rechazo" data-testid="motivo-documento" class="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger dark:text-rose-200"><strong>Motivo:</strong> {{ documento.motivo_rechazo }}</p>
+    <p v-if="estatus === 'rechazado' && documento.motivo_rechazo" data-testid="motivo-documento" class="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger dark:text-rose-200"><strong>Motivo:</strong> {{ documento.motivo_rechazo }} <span class="block opacity-80">El solicitante debe volver a subir este documento.</span></p>
+    <p v-else-if="estatus === 'rechazado'" data-testid="motivo-documento" class="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger dark:text-rose-200">El solicitante debe volver a subir este documento.</p>
   </li>
 </template>

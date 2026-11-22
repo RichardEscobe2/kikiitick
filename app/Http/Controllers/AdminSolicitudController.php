@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\SolicitudOrganizadorException;
-use App\Http\Requests\AprobarSolicitudRequest;
 use App\Http\Requests\CotizarSolicitudRequest;
 use App\Http\Resources\SolicitudResource;
 use App\Models\SolicitudOrganizador;
@@ -55,11 +54,17 @@ class AdminSolicitudController extends Controller
         return $this->ejecutar($id, fn ($s) => $this->solicitudes->registrarContrato($s, $d['datos_bancarios_pago'] ?? null), 'Datos de pago registrados.');
     }
 
-    public function aprobar(AprobarSolicitudRequest $request, $id): JsonResponse
+    public function aprobar(Request $request, $id): JsonResponse
     {
-        $d = $request->validated();
+        return $this->ejecutar($id, fn ($s) => $this->solicitudes->aprobar($s), 'Solicitud aprobada: los recintos aceptados ya están disponibles para el organizador.');
+    }
 
-        return $this->ejecutar($id, fn ($s) => $this->solicitudes->aprobar($s, $d['recintos_aprobados'], $d['motivos'] ?? []), 'Solicitud aprobada: los recintos aceptados ya están disponibles para el organizador.');
+    /** RN-30 · dictamen de un recinto en la revisión del expediente (antes de cotizar). */
+    public function dictaminarRecinto(Request $request, $id, $recinto): JsonResponse
+    {
+        $d = $request->validate(['decision' => 'required|in:aprobado,rechazado', 'motivo' => 'nullable|string|max:1000'], ['decision.required' => 'Indica si apruebas o rechazas el recinto.']);
+
+        return $this->ejecutar($id, fn ($s) => $this->solicitudes->dictaminarRecinto($s, (int) $recinto, $d['decision'] === 'aprobado', $d['motivo'] ?? null, $request->user()), 'Dictamen del recinto guardado.');
     }
 
     /** El admin confirma que la transferencia llegó; sin esto no se puede aprobar. */

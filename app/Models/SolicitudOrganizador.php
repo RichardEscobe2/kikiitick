@@ -110,6 +110,32 @@ class SolicitudOrganizador extends Model
         return $this->hasMany(SolicitudComentario::class, 'solicitud_id')->orderBy('created_at')->orderBy('id');
     }
 
+    public function esAmpliacion(): bool
+    {
+        return $this->tipo_solicitud === self::TIPO_AMPLIACION;
+    }
+
+    /** RN-30 · recintos que el administrador aún no dictamina (aprobado o rechazado). */
+    public function recintosSinDictamen(): int
+    {
+        $r = $this->relationLoaded('recintos') ? $this->recintos : $this->recintos()->get();
+
+        return $r->where('estatus_revision', 'pendiente')->count();
+    }
+
+    public function recintosAprobadosCount(): int
+    {
+        $r = $this->relationLoaded('recintos') ? $this->recintos : $this->recintos()->get();
+
+        return $r->where('estatus_revision', 'aprobado')->count();
+    }
+
+    /** RN-30: se cotiza solo con todos los recintos dictaminados y al menos uno aprobado. */
+    public function dictamenCompleto(): bool
+    {
+        return $this->recintosSinDictamen() === 0 && $this->recintosAprobadosCount() > 0;
+    }
+
     /** Persona moral = RFC de 12 caracteres (la física lleva 13). */
     public function esPersonaMoral(): bool
     {
@@ -124,6 +150,11 @@ class SolicitudOrganizador extends Model
      */
     public function tiposRequeridos(): array
     {
+        // RN-26/RN-27: una ampliación hereda el expediente legal aprobado en el alta; no se vuelve a pedir ningún documento.
+        if ($this->esAmpliacion()) {
+            return [];
+        }
+
         $tipos = [TipoDocumento::ConstanciaFiscal, TipoDocumento::IdentificacionOficial];
         if ($this->esPersonaMoral()) {
             $tipos[] = TipoDocumento::ActaConstitutiva;
@@ -152,7 +183,7 @@ class SolicitudOrganizador extends Model
 
     public function puedeCotizar(): bool
     {
-        return $this->documentosPendientes() === [];
+        return $this->documentosPendientes() === [] && $this->dictamenCompleto();
     }
 
     /** Referencia de pago estable derivada del folio (no se guarda ni se edita): KT-000123. */

@@ -81,16 +81,21 @@ class SolicitudOrganizadorService
         // transacción con el usuario bloqueado: así dos envíos simultáneos del mismo usuario se serializan (RN-25).
         $this->exigirSinSolicitudAbierta($usuario);
 
-        // La ampliación reutiliza los datos fiscales ya aprobados si no se vuelven a enviar.
+        // RN-26: la ampliación hereda los datos fiscales vigentes (última solicitud aprobada + perfil) y los congela en la solicitud.
         if ($tipo === SolicitudOrganizador::TIPO_AMPLIACION) {
-            $previa = SolicitudOrganizador::where('usuario_id', $usuario->id)->where('estatus', SolicitudOrganizador::APROBADA)->orderByDesc('id')->first();
+            $vigentes = $this->datosFiscalesVigentes($usuario)['datos'] ?? [];
             foreach (self::CAMPOS_FISCALES as $campo) {
-                if (empty($data[$campo]) && $previa) {
-                    $data[$campo] = $previa->{$campo};
+                if (empty($data[$campo]) && ! empty($vigentes[$campo])) {
+                    $data[$campo] = $vigentes[$campo];
                 }
             }
-            if (empty($data['rfc']) || empty($data['razon_social'])) {
-                throw new SolicitudOrganizadorException('Faltan los datos fiscales de la solicitud.', 422, ['razon_social' => ['Los datos fiscales son obligatorios.']]);
+            $faltan = array_values(array_filter(['razon_social', 'rfc', 'telefono_contacto'], fn ($c) => empty($data[$c])));
+            if ($faltan) {
+                throw new SolicitudOrganizadorException(
+                    'Captura tus datos fiscales en el paso 1: no encontramos datos previos para reutilizar.',
+                    422,
+                    collect($faltan)->mapWithKeys(fn ($c) => [$c => ['Este dato fiscal es obligatorio.']])->all(),
+                );
             }
         }
 
@@ -135,6 +140,37 @@ class SolicitudOrganizadorService
         $this->auditar('Solicitud enviada', $solicitud, ['tipo' => $tipo, 'recintos' => $solicitud->recintos->count()], $usuario);
 
         return $solicitud;
+    }
+
+    /**
+     * RN-26 · única fuente de «datos fiscales vigentes» de un organizador: la última solicitud aprobada (8 campos) y, campo a
+     * campo, lo que falte se toma del perfil (`datos_fiscales_usuario`). Devuelve también el origen de cada dato.
+     *
+     * @return array{datos:array<string,?string>, origen:array<string,string>}|null `null` si no hay ningún dato fiscal
+     */
+    public function datosFiscalesVigentes(User $usuario): ?array
+    {
+        $previa = SolicitudOrganizador::where('usuario_id', $usuario->id)->where('estatus', SolicitudOrganizador::APROBADA)->orderByDesc('id')->first();
+        $perfil = $usuario->datosFiscales;
+        $delPerfil = $perfil ? [
+            'razon_social' => $perfil->razon_social, 'rfc' => $perfil->rfc, 'regimen_fiscal' => $perfil->regimen_fiscal,
+            'codigo_postal_fiscal' => $perfil->codigo_postal, 'correo_facturacion' => $perfil->correo_facturacion,
+        ] : [];
+        $delPerfil['telefono_contacto'] = preg_replace('/\D/', '', (string) $usuario->telefono) ?: null;   // el teléfono vive en el usuario, no en datos_fiscales
+
+        $datos = [];
+        $origen = [];
+        foreach (self::CAMPOS_FISCALES as $campo) {
+            if ($previa && filled($previa->{$campo})) {
+                $datos[$campo] = $previa->{$campo};
+                $origen[$campo] = "solicitud #{$previa->id}";
+            } elseif (filled($delPerfil[$campo] ?? null)) {
+                $datos[$campo] = $delPerfil[$campo];
+                $origen[$campo] = 'perfil';
+            }
+        }
+
+        return filled($datos['rfc'] ?? null) && filled($datos['razon_social'] ?? null) && filled($datos['telefono_contacto'] ?? null) ? ['datos' => $datos, 'origen' => $origen] : null;
     }
 
     /**
@@ -196,12 +232,14 @@ class SolicitudOrganizadorService
             $s = $this->bloquear($solicitud);
             $this->exigirTransicion($s, EstatusSolicitud::Cotizada, 'cotizar');
             $this->exigirDocumentosVerificados($s);
+            $this->exigirDictamenCompleto($s);
 
-            $recintos = $s->recintos()->get();
+            // RN-30: solo se cotizan (y se cobran) los recintos aprobados; los rechazados no llevan renta.
+            $recintos = $s->recintos()->where('estatus_revision', 'aprobado')->get();
             $rentas = collect($d['rentas_por_recinto'])->mapWithKeys(fn ($monto, $id) => [(int) $id => round((float) $monto, 2)]);
             if ($rentas->keys()->sort()->values()->all() !== $recintos->pluck('id')->sort()->values()->all()) {
-                throw new SolicitudOrganizadorException('Indica la renta anual de cada recinto de la solicitud, ni más ni menos.', 422, [
-                    'rentas_por_recinto' => ['Debe cotizarse exactamente cada recinto de la solicitud.'],
+                throw new SolicitudOrganizadorException('Indica la renta anual de cada recinto aprobado, ni más ni menos.', 422, [
+                    'rentas_por_recinto' => ['Debe cotizarse exactamente cada recinto aprobado de la solicitud.'],
                 ]);
             }
 
@@ -249,6 +287,46 @@ class SolicitudOrganizadorService
         }
     }
 
+    /** RN-30: no se cotiza con recintos sin dictaminar ni sin ningún recinto aprobado. */
+    private function exigirDictamenCompleto(SolicitudOrganizador $s): void
+    {
+        $s->load('recintos');
+        if ($s->recintosSinDictamen() > 0) {
+            throw new SolicitudOrganizadorException('Aprueba o rechaza cada recinto antes de cotizar.', 422, ['recintos' => ['Hay recintos sin dictaminar.']]);
+        }
+        if ($s->recintosAprobadosCount() === 0) {
+            throw new SolicitudOrganizadorException('Aprueba al menos un recinto o rechaza la solicitud.', 422, ['recintos' => ['Ningún recinto aprobado.']]);
+        }
+    }
+
+    /**
+     * RN-30 · dictamen de un recinto durante la revisión del expediente (antes de cotizar): aprobado, o rechazado con motivo.
+     * Solo mientras la solicitud espera cotización; después, la renta y el total ya descansan en esos recintos.
+     */
+    public function dictaminarRecinto(SolicitudOrganizador $solicitud, int $recintoId, bool $aprobar, ?string $motivo, ?User $admin = null): SolicitudOrganizador
+    {
+        $s = DB::transaction(function () use ($solicitud, $recintoId, $aprobar, $motivo) {
+            $s = $this->bloquear($solicitud);
+            $this->exigirEstado($s, [SolicitudOrganizador::PENDIENTE_COTIZACION], 'dictaminar los recintos de');
+            $recinto = $s->recintos()->whereKey($recintoId)->first();
+            if (! $recinto) {
+                throw new SolicitudOrganizadorException('Ese recinto no pertenece a la solicitud.', 404);
+            }
+            if (! $aprobar && ! filled($motivo)) {
+                throw new SolicitudOrganizadorException('Escribe el motivo del rechazo del recinto.', 422, ['motivo' => ['El motivo es obligatorio al rechazar un recinto.']]);
+            }
+            $recinto->update($aprobar
+                ? ['estatus_revision' => 'aprobado', 'motivo_rechazo' => null]
+                : ['estatus_revision' => 'rechazado', 'motivo_rechazo' => trim((string) $motivo), 'renta_anual_cotizada' => null]);
+
+            return $s->fresh('recintos');
+        }, attempts: 3);
+
+        $this->auditar($aprobar ? 'Recinto aprobado en la revisión' : 'Recinto rechazado en la revisión', $s, ['recinto_id' => $recintoId, 'motivo' => $motivo], $admin);
+
+        return $s;
+    }
+
     /** RN-27: no se cotiza mientras falte un documento requerido o no esté verificado. */
     private function exigirDocumentosVerificados(SolicitudOrganizador $s): void
     {
@@ -287,7 +365,8 @@ class SolicitudOrganizadorService
             }
 
             $s->load('documentos', 'recintos');
-            $ineVerificada = $s->documentos->contains(fn ($d) => $d->tipo === TipoDocumento::IdentificacionOficial->value && $d->estaVerificado());
+            // Una ampliación hereda la identificación verificada en el alta (RN-26/RN-27).
+            $ineVerificada = $s->esAmpliacion() || $s->documentos->contains(fn ($d) => $d->tipo === TipoDocumento::IdentificacionOficial->value && $d->estaVerificado());
             if (! $ineVerificada && ! $identificacion) {
                 throw new SolicitudOrganizadorException('Adjunta tu identificación oficial vigente.', 422, ['identificacion' => ['Adjunta tu identificación oficial vigente.']]);
             }
@@ -348,7 +427,11 @@ class SolicitudOrganizadorService
             // RN-28: sin aceptación formal (términos + firma) e identificación verificada no se activa el contrato.
             $s->load('documentos');
             $firma = $s->documentos->contains(fn ($d) => $d->tipo === TipoDocumento::FirmaDigital->value);
-            $ine = $s->documentos->contains(fn ($d) => $d->tipo === TipoDocumento::IdentificacionOficial->value && $d->estaVerificado());
+            $ine = $s->esAmpliacion() || $s->documentos->contains(fn ($d) => $d->tipo === TipoDocumento::IdentificacionOficial->value && $d->estaVerificado());
+            $s->load('recintos');
+            if ($s->recintosSinDictamen() > 0) {
+                throw new SolicitudOrganizadorException('Hay recintos sin dictaminar: no se puede confirmar el pago.', 422, ['recintos' => ['Hay recintos sin dictaminar.']]);
+            }
             if (! $s->terminos_aceptados_at || ! $firma || ! $ine) {
                 throw new SolicitudOrganizadorException('Falta la firma o la identificación verificada del solicitante.', 422, ['aceptacion' => ['Falta la firma o la identificación verificada del solicitante.']]);
             }
@@ -370,6 +453,8 @@ class SolicitudOrganizadorService
             $this->exigirTransicion($s, EstatusSolicitud::Rechazada, 'rechazar');
             $s->update(['estatus' => SolicitudOrganizador::RECHAZADA, 'motivo_rechazo' => $motivo, 'resuelta_at' => now(), 'cerrada_por' => $cerradaPor]);
             $s->recintos()->where('estatus_revision', 'pendiente')->update(['estatus_revision' => 'rechazado', 'motivo_rechazo' => $motivo]);
+            // Un recinto aprobado en la revisión que aún no se materializó no queda como «aprobado» en una solicitud cerrada.
+            $s->recintos()->where('estatus_revision', 'aprobado')->whereNull('teatro_generado_id')->update(['estatus_revision' => 'rechazado', 'motivo_rechazo' => $motivo]);
 
             // Un cliente conserva su rol y puede volver a solicitar; un organizador activo no se toca.
             if ($s->tipo_solicitud === SolicitudOrganizador::TIPO_ALTA) {
@@ -392,17 +477,12 @@ class SolicitudOrganizadorService
     // ── Aprobación selectiva y materialización ───────────────────────────────────
 
     /**
-     * Confirma contrato y pago, aprueba solo los recintos indicados (el resto queda rechazado) y los
-     * materializa. Promueve a `organizador` a un cliente.
-     *
-     * @param  array<int,int|string>  $recintosAprobados  ids de solicitud_recintos
-     * @param  array<int|string,string>  $motivos  motivo de rechazo por id de recinto no aprobado
+     * Cierra la solicitud: materializa los recintos que el admin YA aprobó en la revisión (RN-30) y activa la suscripción.
+     * Exige el pago confirmado y ningún recinto sin dictaminar. Promueve a `organizador` a un cliente.
      */
-    public function aprobar(SolicitudOrganizador $solicitud, array $recintosAprobados, array $motivos = []): SolicitudOrganizador
+    public function aprobar(SolicitudOrganizador $solicitud): SolicitudOrganizador
     {
-        $aprobados = array_map('intval', $recintosAprobados);
-
-        $resultado = DB::transaction(function () use ($solicitud, $aprobados, $motivos) {
+        $resultado = DB::transaction(function () use ($solicitud) {
             $s = $this->bloquear($solicitud);
             $this->exigirTransicion($s, EstatusSolicitud::Aprobada, 'aprobar');
             if (! $s->pago_confirmado_at) {
@@ -410,22 +490,18 @@ class SolicitudOrganizadorService
             }
 
             $recintos = $s->recintos()->get();
-            $desconocidos = array_diff($aprobados, $recintos->pluck('id')->all());
-            if ($desconocidos) {
-                throw new SolicitudOrganizadorException('Hay recintos que no pertenecen a esta solicitud.', 422, ['recintos_aprobados' => ['Recintos inválidos: '.implode(', ', $desconocidos)]]);
+            if ($recintos->where('estatus_revision', 'pendiente')->isNotEmpty()) {
+                throw new SolicitudOrganizadorException('Hay recintos sin dictaminar.', 422, ['recintos' => ['Aprueba o rechaza cada recinto.']]);
             }
+            $aprobados = $recintos->where('estatus_revision', 'aprobado')->pluck('id')->all();
             if (! $aprobados) {
-                throw new SolicitudOrganizadorException('Aprueba al menos un recinto o rechaza la solicitud.', 422, ['recintos_aprobados' => ['Debes aprobar al menos un recinto.']]);
+                throw new SolicitudOrganizadorException('Aprueba al menos un recinto o rechaza la solicitud.', 422, ['recintos' => ['Debes aprobar al menos un recinto.']]);
             }
 
             $dueno = User::findOrFail($s->usuario_id);
             $teatros = collect();
-            foreach ($recintos as $recinto) {
-                if (in_array($recinto->id, $aprobados, true)) {
-                    $teatros->push($this->materializar($recinto, $dueno));
-                } else {
-                    $recinto->update(['estatus_revision' => 'rechazado', 'motivo_rechazo' => $motivos[$recinto->id] ?? null]);
-                }
+            foreach ($recintos->whereIn('id', $aprobados) as $recinto) {
+                $teatros->push($this->materializar($recinto, $dueno));
             }
 
             $this->suscripciones->crearDesdeSolicitud($s, $recintos->whereIn('id', $aprobados), $teatros);

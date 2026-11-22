@@ -83,7 +83,8 @@ describe('CotizadorModal', () => {
     const REGLAS = { reglas: { comision_defecto: 6, comision_maxima: 12, contrato_meses_defecto: 12, contrato_meses_maximo: 30, pago: { banco: 'BBVA México', beneficiario: 'KikiiTick SA', clabe: '012180001234567899' } }, bancos: [{ clave: '012', descripcion: 'BBVA México' }, { clave: '072', descripcion: 'Banorte' }] };
     // Se vuelve a consultar el DOM en cada paso: el formulario se re-renderiza al teclear.
     const llenarRentas = async (w, valor = '1000') => { for (let i = 0; i < 2; i++) await w.findAll('[data-testid="renta"]')[i].setValue(valor); };
-    const abrir = async (sol = SOL()) => {
+    const APROBADOS = () => SOL({ recintos: [REC(1, { estatus_revision: 'aprobado' }), REC(2, { estatus_revision: 'aprobado' })] });
+    const abrir = async (sol = APROBADOS()) => {
         api.get.mockResolvedValue(REGLAS);
         const w = mount(CotizadorModal, { props: { modelValue: false, solicitud: sol }, global: { stubs }, attachTo: document.body });
         await w.setProps({ modelValue: true });
@@ -169,7 +170,7 @@ describe('CotizadorModal', () => {
 });
 
 describe('AprobarRecintos', () => {
-    const cot = (extra = {}) => SOL({ estatus: 'en_espera_pago', recintos: [REC(1, { renta_anual_cotizada: 1000 }), REC(2, { renta_anual_cotizada: 500 })], ...extra });
+    const cot = (extra = {}) => SOL({ estatus: 'en_espera_pago', recintos: [REC(1, { renta_anual_cotizada: 1000, estatus_revision: 'aprobado' }), REC(2, { renta_anual_cotizada: 500, estatus_revision: 'aprobado' })], ...extra });
 
     it('exige el pago confirmado antes de aprobar', async () => {
         const w = mount(AprobarRecintos, { props: { solicitud: cot() }, global: { stubs } });
@@ -177,18 +178,22 @@ describe('AprobarRecintos', () => {
         expect(w.find('[data-testid="aprobar"]').attributes('disabled')).toBeDefined();
     });
 
-    it('rechazar un recinto exige motivo, recalcula el total y envía aprobados + motivos', async () => {
+    it('solo cuenta los recintos aprobados en la revisión (RN-30) y envía la aprobación sin lista', async () => {
         api.put.mockResolvedValue({ message: 'ok' });
-        const w = mount(AprobarRecintos, { props: { solicitud: cot({ pago_confirmado_at: '2030-02-01T00:00:00Z' }) }, global: { stubs } });
-        expect(w.find('[data-testid="total-aprobado"]').text()).toBe('$1,740.00 MXN');
-        await w.findAll('[role="radio"]')[3].trigger('click'); // rechazar recinto 2
+        const sol = cot({ pago_confirmado_at: '2030-02-01T00:00:00Z', recintos: [REC(1, { renta_anual_cotizada: 1000, estatus_revision: 'aprobado' }), REC(2, { renta_anual_cotizada: null, estatus_revision: 'rechazado', motivo_rechazo: 'Plano incompleto' })] });
+        const w = mount(AprobarRecintos, { props: { solicitud: sol }, global: { stubs } });
         expect(w.find('[data-testid="total-aprobado"]').text()).toBe('$1,160.00 MXN');
-        expect(w.find('[data-testid="aprobar"]').attributes('disabled')).toBeDefined(); // falta motivo
-        await w.find('#m-2').setValue('Plano incompleto');
+        expect(w.text()).toContain('Plano incompleto');
         await w.find('[data-testid="aprobar"]').trigger('click');
         await flushPromises();
-        expect(api.put).toHaveBeenCalledWith('/api/admin/solicitudes-organizador/5/aprobar', { recintos_aprobados: [1], motivos: { 2: 'Plano incompleto' } }, { silencioso: true });
+        expect(api.put).toHaveBeenCalledWith('/api/admin/solicitudes-organizador/5/aprobar', {}, { silencioso: true });
         expect(w.emitted('aprobada')).toBeTruthy();
+    });
+
+    it('con recintos sin dictaminar no se puede aprobar', async () => {
+        const w = mount(AprobarRecintos, { props: { solicitud: cot({ pago_confirmado_at: '2030-02-01T00:00:00Z', recintos: [REC(1, { estatus_revision: 'pendiente' })] }) }, global: { stubs } });
+        expect(w.find('[data-testid="sin-dictamen"]').exists()).toBe(true);
+        expect(w.find('[data-testid="aprobar"]').attributes('disabled')).toBeDefined();
     });
 });
 
@@ -214,7 +219,7 @@ describe('Expediente · revisión de documentos y cotizador (RN-27)', () => {
         const boton = w.find('[data-testid="cotizar"]');
         expect(boton.attributes('disabled')).toBeDefined();
         expect(boton.attributes('aria-describedby')).toBe('motivo-cotizar');
-        expect(w.find('#motivo-cotizar').text()).toContain('Verifica los 3 documentos');
+        expect(w.find('#motivo-cotizar').text()).toContain('verifica los 3 documentos');
     });
 
     it('con los requeridos verificados habilita Cotizar', async () => {
@@ -226,7 +231,7 @@ describe('Expediente · revisión de documentos y cotizador (RN-27)', () => {
     it('cada documento muestra su estatus con texto y el motivo de un rechazo', async () => {
         const { w } = await montar();
         const filas = w.findAll('[data-testid="documento"]');
-        expect(filas.map((f) => f.find('[data-testid="estatus-documento"]').text())).toEqual(['Verificado', 'Pendiente', 'Rechazado']);
+        expect(filas.map((f) => f.find('[data-testid="estatus-documento"]').text())).toEqual(['Verificado', 'Pendiente', 'Devuelto / Rechazado']);
         expect(filas[2].find('[data-testid="motivo-documento"]').text()).toContain('Está incompleta.');
         expect(filas[0].find('[data-testid="verificar"]').exists()).toBe(false);
         expect(filas[1].find('[data-testid="verificar"]').exists()).toBe(true);
@@ -249,6 +254,18 @@ describe('Expediente · revisión de documentos y cotizador (RN-27)', () => {
         confirmar.click();
         await flushPromises();
         expect(api.put).toHaveBeenCalledWith('/api/admin/solicitud-documentos/4/rechazar', { motivo: 'La identificación está vencida.' }, { silencioso: true });
+    });
+
+    it('RN-30: aprobar/rechazar un recinto actualiza la pantalla al instante y habilita Cotizar', async () => {
+        const { w } = await montar({ documentos_heredados: true, documentos_requeridos: [], recintos: [REC(1), REC(2)], puede_cotizar: false, recintos_sin_dictamen: 2 });
+        expect(w.find('[data-testid="documentos-heredados"]').text()).toContain('Documentos legales cubiertos por alta de organizador aprobada');
+        expect(w.find('#motivo-cotizar').text()).toContain('aprueba o rechaza los 2 recintos pendientes');
+        api.put.mockResolvedValue({ solicitud: { recintos: [{ id: 1, estatus_revision: 'aprobado', motivo_rechazo: null, renta_anual_cotizada: null }, { id: 2, estatus_revision: 'pendiente' }], puede_cotizar: false, recintos_sin_dictamen: 1 } });
+        await w.findAll('[data-testid="aprobar-recinto"]')[0].trigger('click');
+        await flushPromises();
+        expect(api.put).toHaveBeenCalledWith('/api/admin/solicitudes-organizador/5/recintos/1/dictamen', { decision: 'aprobado', motivo: undefined }, { silencioso: true });
+        expect(w.findAll('[data-testid="aprobar-recinto"]')[0].attributes('aria-pressed')).toBe('true');
+        expect(w.find('[data-testid="contador-dictamen"]').text()).toBe('1 de 2 dictaminados');
     });
 
     it('una solicitud cerrada solo permite descargar', async () => {

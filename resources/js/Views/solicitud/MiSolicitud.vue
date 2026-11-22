@@ -41,6 +41,9 @@ const docsFaltantes = Number(route.query.docs ?? 0);
 const aceptando = ref(false);
 const terminosVersion = ref('');
 const devueltos = computed(() => s.value?.documentos?.filter((d) => d.estatus === 'rechazado') ?? []);
+// RN-30: lo que se cotiza y se cobra son SOLO los recintos aprobados en la revisión.
+const contratados = computed(() => (s.value?.recintos ?? []).filter((r) => r.estatus_revision !== 'rechazado'));
+const noAprobados = computed(() => (s.value?.recintos ?? []).filter((r) => r.estatus_revision === 'rechazado'));
 const enProceso = computed(() => route.query.aviso === 'en-proceso');
 
 const cargar = async () => {
@@ -150,7 +153,10 @@ onMounted(cargar);
       <section v-else-if="s.estatus === 'cotizada'" data-testid="panel-cotizada" class="card space-y-4 p-6">
         <h2 class="font-bold text-ink">Tu cotización</h2>
         <ul class="divide-y divide-line/50 text-sm">
-          <li v-for="r in s.recintos" :key="r.id" class="flex justify-between gap-3 py-2"><span class="text-ink">{{ r.nombre }}</span><MoneyText :valor="r.renta_anual_cotizada" class="font-semibold text-ink" /></li>
+          <li v-for="r in contratados" :key="r.id" class="flex justify-between gap-3 py-2"><span class="text-ink">{{ r.nombre }}</span><MoneyText :valor="r.renta_anual_cotizada" class="font-semibold text-ink" /></li>
+        </ul>
+        <ul v-if="noAprobados.length" data-testid="recintos-no-aprobados" class="space-y-1 rounded-xl bg-surface-low p-3 text-xs text-ink-muted">
+          <li v-for="r in noAprobados" :key="r.id"><strong class="text-ink">{{ r.nombre }}</strong> no se incluye en esta cotización: {{ r.motivo_rechazo || 'rechazado en la revisión' }}.</li>
         </ul>
         <dl class="space-y-1.5 border-t border-line pt-3 text-sm">
           <div class="flex justify-between text-ink-muted"><dt>Renta anual</dt><dd data-testid="monto"><MoneyText :valor="s.monto_anual_cotizado" /></dd></div>

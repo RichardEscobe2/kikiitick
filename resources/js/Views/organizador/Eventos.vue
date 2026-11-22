@@ -1,21 +1,26 @@
 <script setup>
 import { onMounted, ref } from 'vue';
-import { BarChart3, Pencil, Plus, Settings2, Trash2 } from 'lucide-vue-next';
+import { useRoute, useRouter } from 'vue-router';
+import { LayoutGrid, List, MapPin, Plus, Search } from 'lucide-vue-next';
+import EventoCard from '../../Components/organizador/EventoCard.vue';
 import ConfirmModal from '../../Components/ui/ConfirmModal.vue';
 import EmptyState from '../../Components/ui/EmptyState.vue';
-import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { useApi } from '../../composables/useApi';
+import { ESTATUS_FILTRO, useFiltroEventos } from '../../composables/useFiltroEventos';
 import { useToast } from '../../composables/useToast';
 
 const api = useApi();
 const toast = useToast();
+const route = useRoute();
+const router = useRouter();
 const eventos = ref([]);
 const cargando = ref(true);
 const error = ref('');
 const aEliminar = ref(null);
 const aFinalizar = ref(null);
 const trabajando = ref(false);
-const fecha = (f) => new Date(f).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+// Búsqueda y estatus viven en la URL (se conservan al volver de editar); la vista, en localStorage.
+const { q, estatus, vista, filtrados, grupos, hayFiltros, limpiar } = useFiltroEventos(eventos, { query: route.query, reemplazar: (query) => router.replace({ query }) });
 
 const cargar = async () => {
   try { eventos.value = await api.get('/api/organizador/eventos', { silencioso: true }); } catch (e) { error.value = e.message; } finally { cargando.value = false; }
@@ -26,8 +31,6 @@ const ejecutar = async (fn, ok) => {
 };
 const eliminar = () => ejecutar(() => api.del(`/api/organizador/eventos/${aEliminar.value.id}`, { silencioso: true }), 'Evento eliminado.');
 const finalizar = () => ejecutar(() => api.patch(`/api/organizador/eventos/${aFinalizar.value.id}/estatus`, { estatus: 'finalizado' }, { silencioso: true }), 'Evento finalizado.');
-// RN-14: con butacas reservadas o vendidas no se elimina (y el servidor lo vuelve a verificar).
-const bloqueado = (e) => (e.resumen?.butacas_comprometidas ?? 0) > 0;
 
 onMounted(cargar);
 </script>
@@ -43,22 +46,36 @@ onMounted(cargar);
     <p v-if="cargando" role="status" class="py-10 text-center text-sm text-ink-muted">Cargando eventos…</p>
     <div v-else-if="!eventos.length && !error" class="card"><EmptyState titulo="Aún no tienes eventos" descripcion="Crea tu primer evento sobre uno de tus recintos." /></div>
 
-    <ul v-else class="space-y-3">
-      <li v-for="e in eventos" :key="e.id" data-testid="evento" class="card flex flex-wrap items-center justify-between gap-4 p-5">
-        <div class="min-w-0">
-          <p class="flex items-center gap-2 font-bold text-ink"><span class="truncate">{{ e.titulo }}</span> <StatusBadge dominio="evento" :valor="e.estatus" /></p>
-          <p class="text-xs text-ink-muted">{{ e.teatro?.nombre }} · {{ fecha(e.fecha_hora) }} · {{ e.resumen.zonas }} zona(s) · {{ e.resumen.butacas }} butacas<template v-if="e.resumen.butacas_sin_zona"> ({{ e.resumen.butacas_sin_zona }} sin zona)</template></p>
-          <p v-if="bloqueado(e)" data-testid="bloqueo" class="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">{{ e.resumen.butacas_comprometidas }} butacas reservadas o vendidas: no se puede eliminar.</p>
+    <template v-else-if="eventos.length">
+      <div class="flex flex-wrap items-end gap-3" role="search" data-testid="barra-eventos">
+        <div class="relative min-w-0 flex-1 basis-56">
+          <label for="ev-q" class="sr-only">Buscar por título o recinto</label>
+          <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+          <input id="ev-q" v-model="q" type="search" class="field pl-9" placeholder="Buscar por título o recinto" maxlength="80" data-testid="buscar-eventos" />
         </div>
-        <div class="flex flex-wrap gap-2">
-          <router-link v-if="e.estatus === 'borrador'" :to="{ name: 'EventoZonas', params: { id: e.id } }" class="btn-ghost px-3 py-1.5 text-xs"><Settings2 class="size-4" aria-hidden="true" /> Configurar</router-link>
-          <router-link v-if="e.estatus !== 'finalizado'" :to="{ name: 'EventoEditar', params: { id: e.id } }" class="btn-ghost px-3 py-1.5 text-xs" :aria-label="`Editar ${e.titulo}`"><Pencil class="size-4" aria-hidden="true" /> Editar</router-link>
-          <router-link :to="{ name: 'OrganizadorVentasEvento', params: { id: e.id } }" class="btn-ghost px-3 py-1.5 text-xs"><BarChart3 class="size-4" aria-hidden="true" /> Ventas</router-link>
-          <button v-if="e.estatus === 'activo'" type="button" class="btn-ghost px-3 py-1.5 text-xs" @click="aFinalizar = e">Finalizar</button>
-          <button type="button" class="btn-ghost px-3 py-1.5 text-xs" :disabled="bloqueado(e)" :aria-label="`Eliminar ${e.titulo}`" @click="aEliminar = e"><Trash2 class="size-4" aria-hidden="true" /></button>
+        <div class="inline-flex rounded-xl border border-line p-1" role="group" aria-label="Filtrar por estatus">
+          <button v-for="[v, etiqueta] in ESTATUS_FILTRO" :key="v" type="button" :aria-pressed="estatus === v" :data-testid="`estatus-${v || 'todos'}`" :class="['rounded-lg px-3 py-1.5 text-xs font-semibold', estatus === v ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink']" @click="estatus = v">{{ etiqueta }}</button>
         </div>
-      </li>
-    </ul>
+        <div class="inline-flex rounded-xl border border-line p-1" role="radiogroup" aria-label="Vista">
+          <button type="button" role="radio" :aria-checked="vista === 'lista'" aria-label="Vista de lista" data-testid="vista-lista" :class="['rounded-lg px-2.5 py-1.5', vista === 'lista' ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink']" @click="vista = 'lista'"><List class="size-4" aria-hidden="true" /></button>
+          <button type="button" role="radio" :aria-checked="vista === 'cuadricula'" aria-label="Vista de cuadrícula" data-testid="vista-cuadricula" :class="['rounded-lg px-2.5 py-1.5', vista === 'cuadricula' ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink']" @click="vista = 'cuadricula'"><LayoutGrid class="size-4" aria-hidden="true" /></button>
+        </div>
+      </div>
+      <p role="status" class="sr-only" data-testid="n-eventos">{{ filtrados.length }} {{ filtrados.length === 1 ? 'evento' : 'eventos' }}</p>
+
+      <div v-if="!filtrados.length" class="card" data-testid="sin-resultados">
+        <EmptyState titulo="Ningún evento coincide" descripcion="Prueba con otra búsqueda o quita los filtros.">
+          <template #acciones><button v-if="hayFiltros" type="button" class="btn-primary px-4 py-2 text-sm" @click="limpiar">Limpiar filtros</button></template>
+        </EmptyState>
+      </div>
+
+      <section v-for="g in grupos" :key="g.recinto" class="space-y-3" data-testid="grupo-recinto" :aria-label="`Eventos en ${g.recinto}`">
+        <h2 class="flex items-center gap-2 text-sm font-bold text-ink"><MapPin class="size-4 text-brand-text" aria-hidden="true" /> {{ g.recinto }} <span class="font-normal text-ink-muted" data-testid="contador-grupo">· {{ g.eventos.length }} {{ g.eventos.length === 1 ? 'evento' : 'eventos' }}</span></h2>
+        <ul :class="vista === 'lista' ? 'space-y-3' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'">
+          <EventoCard v-for="e in g.eventos" :key="e.id" :evento="e" :vista="vista" @eliminar="(ev) => (aEliminar = ev)" @finalizar="(ev) => (aFinalizar = ev)" />
+        </ul>
+      </section>
+    </template>
 
     <ConfirmModal :model-value="!!aEliminar" titulo="¿Eliminar evento?" :mensaje="`Se eliminará «${aEliminar?.titulo}» y su configuración.`" confirmar="Eliminar" tono="danger" :cargando="trabajando" @update:model-value="(v) => { if (!v) aEliminar = null; }" @confirm="eliminar" />
     <ConfirmModal :model-value="!!aFinalizar" titulo="¿Finalizar evento?" mensaje="Dejará de estar a la venta." confirmar="Finalizar" :cargando="trabajando" @update:model-value="(v) => { if (!v) aFinalizar = null; }" @confirm="finalizar" />

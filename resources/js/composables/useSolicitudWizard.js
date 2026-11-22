@@ -15,15 +15,16 @@ const datosVacios = () => ({
     representante_legal: '', telefono_contacto: '', correo_facturacion: '', descripcion: '',
 });
 
-const estado = reactive({ datos: datosVacios(), recintos: [], datosListos: false });
+// `hereda`: una ampliación con datos fiscales vigentes en el servidor (RN-26) no los captura ni los envía.
+const estado = reactive({ datos: datosVacios(), recintos: [], datosListos: false, hereda: false });
 const archivos = reactive({ constancia_fiscal: null, identificacion_oficial: null, acta_constitutiva: null });
 
 const persistir = () => {
-    try { sessionStorage.setItem(CLAVE, JSON.stringify({ datos: estado.datos, recintos: estado.recintos, datosListos: estado.datosListos })); } catch { /* modo privado */ }
+    try { sessionStorage.setItem(CLAVE, JSON.stringify({ datos: estado.datos, recintos: estado.recintos, datosListos: estado.datosListos, hereda: estado.hereda })); } catch { /* modo privado */ }
 };
 try {
     const previo = JSON.parse(sessionStorage.getItem(CLAVE) || 'null');
-    if (previo?.datos) Object.assign(estado, { datos: { ...datosVacios(), ...previo.datos }, recintos: previo.recintos ?? [], datosListos: !!previo.datosListos });
+    if (previo?.datos) Object.assign(estado, { datos: { ...datosVacios(), ...previo.datos }, recintos: previo.recintos ?? [], datosListos: !!previo.datosListos, hereda: !!previo.hereda });
 } catch { /* sin storage */ }
 
 export function validarDatos(d, { exigirFiscales = true } = {}) {
@@ -96,6 +97,7 @@ export function useSolicitudWizard() {
         precargarDesde: (solicitud) => {
             estado.datos = { ...datosVacios(), ...Object.fromEntries(Object.keys(datosVacios()).map((k) => [k, solicitud[k] ?? ''])) };
             estado.datosListos = !!solicitud.rfc;
+            estado.hereda = false;
             estado.recintos = (solicitud.recintos ?? []).slice(0, MAX_RECINTOS).map((r) => ({
                 ...nuevoRecinto(),
                 tipo: r.tipo_escenario ?? 'frontal',
@@ -109,7 +111,7 @@ export function useSolicitudWizard() {
             persistir();
         },
         reiniciar: () => {
-            estado.datos = datosVacios(); estado.recintos = []; estado.datosListos = false;
+            estado.datos = datosVacios(); estado.recintos = []; estado.datosListos = false; estado.hereda = false;
             for (const k of TIPOS_DOCUMENTO) archivos[k] = null;
             try { sessionStorage.removeItem(CLAVE); } catch { /* */ }
         },

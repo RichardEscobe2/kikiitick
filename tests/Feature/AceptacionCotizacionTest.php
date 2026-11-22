@@ -105,6 +105,7 @@ class AceptacionCotizacionTest extends TestCase
     {
         $this->aceptarFormal($this->cliente, $this->s)->assertOk();
         $this->verificarRequeridos($this->s->fresh());
+        $this->dictaminarTodos($this->s);
         SolicitudOrganizador::whereKey($this->s->id)->update(['estatus' => 'cotizada']);
 
         $rentas = $this->s->recintos->mapWithKeys(fn ($r) => [$r->id => 12000])->all();

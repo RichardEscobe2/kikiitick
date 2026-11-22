@@ -59,8 +59,9 @@ class EventoComercialService
         $this->exigirComisionValida($datos['comision_unitaria'] ?? 0);
         $this->exigirNombreLibre($evento, $datos['nombre']);
 
-        $orden = (int) ZonaEvento::where('evento_id', $evento->id)->max('orden');
-        $orden = ZonaEvento::where('evento_id', $evento->id)->exists() ? $orden + 1 : 0;
+        // «Orden en el mapa» (O-D3): el que indique el organizador o, si no, el siguiente libre.
+        $siguiente = ZonaEvento::where('evento_id', $evento->id)->exists() ? (int) ZonaEvento::where('evento_id', $evento->id)->max('orden') + 1 : 0;
+        $orden = isset($datos['orden']) ? (int) $datos['orden'] : $siguiente;
 
         return ZonaEvento::create([
             'evento_id' => $evento->id,
@@ -93,6 +94,7 @@ class EventoComercialService
             'color' => $datos['color'] ?? null,
             'precio_base' => $datos['precio_base'] ?? null,
             'comision_unitaria' => $datos['comision_unitaria'] ?? null,
+            'orden' => $datos['orden'] ?? null,
         ], fn ($v) => $v !== null));
 
         return $zona->fresh();

@@ -6,6 +6,7 @@ import FirmaCanvas from '../ui/FirmaCanvas.vue';
 import ModalBase from '../ui/ModalBase.vue';
 import MoneyText from '../ui/MoneyText.vue';
 import StepperHorizontal from '../ui/StepperHorizontal.vue';
+import TextoTerminos from './TextoTerminos.vue';
 import { useApi } from '../../composables/useApi';
 
 /**
@@ -30,7 +31,10 @@ const error = ref('');
 const errores = ref({});
 const enviando = ref(false);
 
-const ineVerificada = computed(() => props.solicitud.documentos?.some((d) => d.tipo === 'identificacion_oficial' && d.estatus === 'verificado') ?? false);
+// Una ampliación hereda la identificación verificada en el alta (RN-26/RN-27); RN-30: solo se contratan los recintos aprobados.
+const heredada = computed(() => props.solicitud.documentos_heredados === true);
+const recintos = computed(() => (props.solicitud.recintos ?? []).filter((r) => r.estatus_revision !== 'rechazado'));
+const ineVerificada = computed(() => heredada.value || (props.solicitud.documentos?.some((d) => d.tipo === 'identificacion_oficial' && d.estatus === 'verificado') ?? false));
 const PASOS = computed(() => [
   { clave: 'terminos', label: 'Términos' },
   { clave: 'firma', label: 'Firma' },
@@ -90,19 +94,23 @@ async function enviar() {
       <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
 
       <section v-show="paso === 'terminos'" class="space-y-4" aria-labelledby="t-acept-terminos">
-        <h3 id="t-acept-terminos" class="text-sm font-bold text-ink">Esto es lo que aceptas</h3>
+        <h3 id="t-acept-terminos" class="text-sm font-bold text-ink">Revisa el contrato y lo que aceptas</h3>
         <dl class="space-y-1.5 rounded-xl bg-surface-low p-4 text-sm" data-testid="resumen-aceptacion">
-          <div v-for="r in solicitud.recintos" :key="r.id" class="flex justify-between gap-3"><dt class="text-ink">{{ r.nombre }}</dt><dd><MoneyText :valor="r.renta_anual_cotizada" class="font-semibold text-ink" /></dd></div>
+          <div v-for="r in recintos" :key="r.id" class="flex justify-between gap-3"><dt class="text-ink">{{ r.nombre }}</dt><dd><MoneyText :valor="r.renta_anual_cotizada" class="font-semibold text-ink" /></dd></div>
           <div class="flex justify-between gap-3 border-t border-line pt-1.5 text-ink-muted"><dt>Comisión por boleto</dt><dd>{{ solicitud.comision_porcentaje }} % del precio</dd></div>
           <div class="flex justify-between gap-3 text-ink-muted"><dt>Duración del contrato</dt><dd>{{ solicitud.meses_contrato }} {{ solicitud.meses_contrato === 1 ? 'mes' : 'meses' }}</dd></div>
           <div class="flex justify-between gap-3 font-black text-ink"><dt>Total con IVA</dt><dd class="text-brand-text"><MoneyText :valor="solicitud.total_con_iva" /></dd></div>
         </dl>
+        <!-- RN-28: primero se LEE el contrato aquí mismo; la firma solo se habilita después de aceptarlo. -->
+        <div role="region" tabindex="0" aria-label="Contrato y términos y condiciones" data-testid="texto-contrato" class="max-h-56 overflow-y-auto rounded-xl border border-line bg-surface p-4 focus-visible:outline-2 focus-visible:outline-brand">
+          <p v-if="terminosVersion" class="mb-2 text-xs font-semibold text-ink-muted">Versión {{ terminosVersion }}</p>
+          <TextoTerminos compacto />
+        </div>
         <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3 text-sm text-ink">
           <input v-model="acepta" data-testid="acepto-terminos" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-brand" />
-          <span>He leído y acepto los
-            <router-link to="/terminos-organizadores" target="_blank" class="font-bold text-brand-text underline">Términos y Condiciones y el Contrato de Servicio</router-link>
-            <span v-if="terminosVersion" class="text-ink-muted"> (versión {{ terminosVersion }})</span>.</span>
+          <span>He leído y acepto el contrato, los términos y condiciones<span v-if="terminosVersion" class="text-ink-muted"> (versión {{ terminosVersion }})</span>.</span>
         </label>
+        <p class="text-xs text-ink-muted">Al continuar podrás firmar el contrato que acabas de revisar.</p>
         <p v-if="errores.acepta_terminos" role="alert" class="text-xs font-semibold text-danger dark:text-rose-300">{{ errores.acepta_terminos[0] }}</p>
       </section>
 
@@ -118,7 +126,7 @@ async function enviar() {
         <p class="text-xs text-ink-muted">INE o pasaporte vigente del representante legal. Un administrador la contrasta con tu firma antes de confirmar el pago.</p>
         <DocumentoUploader v-model="identificacion" etiqueta="Identificación oficial" descripcion="PDF, JPG o PNG de hasta 5 MB." :error="errores.identificacion?.[0] ?? ''" />
       </section>
-      <p v-if="ineVerificada" class="flex items-center gap-2 text-xs text-cta dark:text-emerald-300"><ShieldCheck class="size-4" aria-hidden="true" /> Tu identificación oficial ya está verificada: no hace falta adjuntarla otra vez.</p>
+      <p v-if="ineVerificada" class="flex items-center gap-2 text-xs text-cta dark:text-emerald-300"><ShieldCheck class="size-4" aria-hidden="true" /> {{ heredada ? 'Tu expediente legal ya fue aprobado en tu alta: no hace falta adjuntar tu identificación otra vez.' : 'Tu identificación oficial ya está verificada: no hace falta adjuntarla otra vez.' }}</p>
     </div>
     <template #footer>
       <button v-if="indice > 0" type="button" class="btn-secondary px-4 py-2 text-sm" :disabled="enviando" @click="anterior"><ArrowLeft class="size-4" aria-hidden="true" /> Atrás</button>

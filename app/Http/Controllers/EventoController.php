@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\CategoriaEvento;
 use App\Exceptions\ConfiguracionComercialException;
+use App\Http\Requests\GuardarEventoRequest;
 use App\Models\Asiento;
 use App\Models\AsientoEvento;
 use App\Models\Evento;
@@ -12,10 +12,10 @@ use App\Models\Teatro;
 use App\Models\ZonaEvento;
 use App\Services\CompraService;
 use App\Services\EventoComercialService;
+use App\Services\ImagenEventoService;
 use App\Services\SuscripcionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class EventoController extends Controller
 {
@@ -67,30 +67,11 @@ class EventoController extends Controller
         return $evento && $usuario->can('view', $evento) ? $evento : null;
     }
 
-    public function store(Request $request)
+    public function store(GuardarEventoRequest $request)
     {
         $usuario = $request->user();
 
-        $validated = $request->validate([
-            'teatro_id' => 'required|exists:teatros,id',
-            'titulo' => 'required|string|max:255',
-            'subtitulo' => 'nullable|string|max:160',
-            'descripcion' => 'nullable|string',
-            'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
-            'imagen_url' => 'nullable|string|max:500',
-            'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
-            'fecha_hora' => 'required|date|after:now',
-            'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
-            'duracion_minutos' => 'nullable|integer|min:1|max:1440',
-            'clasificacion' => ['nullable', 'string', Rule::in(Evento::CLASIFICACIONES)],
-            'max_boletos_por_orden' => 'nullable|integer|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN,
-            'estatus' => 'nullable|in:borrador,activo,finalizado',
-        ], [
-            'fecha_hora.after' => 'La fecha y hora del evento debe ser posterior a la fecha actual.',
-            'teatro_id.exists' => 'El recinto seleccionado no existe.',
-            'imagen.image' => 'El archivo debe ser una imagen válida (jpg, png, webp).',
-            'imagen.max' => 'La imagen no puede pesar más de 4MB.',
-        ]);
+        $validated = $request->validated();
 
         // 🛡️ RN-02 / RN-17: solo el dueño aprobado del recinto (o un admin) crea eventos en él (TeatroPolicy).
         $teatro = Teatro::findOrFail($validated['teatro_id']);
@@ -112,7 +93,7 @@ class EventoController extends Controller
         }
 
         // La columna es obligatoria: un evento sin imagen usa la ilustración por defecto en vez de fallar con 500.
-        $urlFinalImagen = $this->handleImageUpload($request) ?? ($validated['imagen_url'] ?? null) ?: '/images/evento-placeholder.svg';
+        $urlFinalImagen = ($request->hasFile('imagen') ? app(ImagenEventoService::class)->guardar($request->file('imagen')) : ($validated['imagen_url'] ?? null)) ?: '/images/evento-placeholder.svg';
 
         $evento = Evento::create([
             'teatro_id' => $validated['teatro_id'],
@@ -145,7 +126,7 @@ class EventoController extends Controller
     /**
      * Actualizar datos de un evento
      */
-    public function update(Request $request, $id)
+    public function update(GuardarEventoRequest $request, $id)
     {
         $usuario = $request->user();
 
@@ -155,25 +136,18 @@ class EventoController extends Controller
             return response()->json(['message' => 'Evento no encontrado o no autorizado.'], 404);
         }
 
-        $validated = $request->validate([
-            'teatro_id' => 'required|exists:teatros,id',
-            'titulo' => 'required|string|max:255',
-            'subtitulo' => 'nullable|string|max:160',
-            'descripcion' => 'nullable|string',
-            'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
-            'imagen_url' => 'nullable|string|max:500',
-            'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
-            'fecha_hora' => 'required|date',
-            'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
-            'duracion_minutos' => 'nullable|integer|min:1|max:1440',
-            'clasificacion' => ['nullable', 'string', Rule::in(Evento::CLASIFICACIONES)],
-            'max_boletos_por_orden' => 'nullable|integer|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN,
-            'estatus' => 'required|in:borrador,activo,finalizado',
-        ]);
+        $validated = $request->validated();
 
-        $imagenSubida = $this->handleImageUpload($request);
-        if ($imagenSubida) {
-            $validated['imagen_url'] = $imagenSubida;
+        $imagenes = app(ImagenEventoService::class);
+        $anterior = $evento->imagen_url;
+        if ($request->hasFile('imagen')) {
+            $validated['imagen_url'] = $imagenes->guardar($request->file('imagen'));
+        }
+        if (isset($validated['imagen_url']) && $validated['imagen_url'] !== $anterior) {
+            $imagenes->borrarSiEsPropia($anterior);   // al reemplazar no quedan huérfanos en storage
+        }
+        if (empty($validated['imagen_url'])) {
+            unset($validated['imagen_url']);          // sin dato nuevo se conserva la actual (la columna no admite NULL)
         }
 
         unset($validated['imagen']);
@@ -368,19 +342,5 @@ class EventoController extends Controller
             ])->values(),
             'asientos' => $asientos,
         ], 200);
-    }
-
-    /**
-     * Sube la imagen del evento (si se envió una) y retorna su URL pública.
-     */
-    private function handleImageUpload(Request $request): ?string
-    {
-        if (! $request->hasFile('imagen')) {
-            return null;
-        }
-
-        $path = $request->file('imagen')->store('eventos', 'public');
-
-        return asset('storage/'.$path);
     }
 }

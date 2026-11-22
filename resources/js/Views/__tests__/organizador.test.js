@@ -190,28 +190,6 @@ describe('Wizard de evento', () => {
     });
 
     const CFG = (zonas = [], celdas = null) => ({ evento: { titulo: 'Torneo' }, zonas, celdas: celdas ?? [{ tipo: 'asiento', rotulo_fila: 'A', zona_evento_id: null }, { tipo: 'asiento', rotulo_fila: 'A', zona_evento_id: null }, { tipo: 'asiento', rotulo_fila: 'B', zona_evento_id: null }] });
-    it('PasoZonasTarifas crea zonas, asigna filas (una sola zona por fila) y cuenta butacas sin zona', async () => {
-        api.get.mockResolvedValue(CFG([{ id: 1, nombre: 'Ring', color: '#111111', precio_base: 300, asientos: 0 }, { id: 2, nombre: 'Lejos', color: '#222222', precio_base: 100, asientos: 0 }]));
-        const w = mount(PasoZonasTarifas, { global: { stubs } });
-        await flushPromises();
-        expect(w.find('[data-testid="sin-zona"]').text()).toContain('3 butacas sin zona');
-        const [z1, z2] = w.findAll('[data-testid="zona"]');
-        await z1.findAll('input[type="checkbox"]')[0].setValue(true);
-        await z2.findAll('input[type="checkbox"]')[0].setValue(true); // fila A pasa a la segunda zona
-        api.put.mockResolvedValue({});
-        await w.find('[data-testid="guardar-asignacion"]').trigger('click');
-        await flushPromises();
-        expect(api.put).toHaveBeenCalledWith('/api/organizador/eventos/7/zonas/asignacion', { asignaciones: [{ zona_evento_id: 1, filas: [] }, { zona_evento_id: 2, filas: ['A'] }] }, { silencioso: true });
-        api.post.mockResolvedValue({});
-        const form = w.find('form[aria-label="Nueva zona"]');
-        await form.findAll('input')[0].setValue('Palco');
-        await form.find('input[type="number"]').setValue('450');
-        await form.trigger('submit');
-        await flushPromises();
-        expect(api.post.mock.calls[0][0]).toBe('/api/organizador/eventos/7/zonas');
-        expect(api.post.mock.calls[0][1]).toMatchObject({ nombre: 'Palco', precio_base: 450 });
-    });
-
     it('PasoPublicacion deshabilita publicar con requisitos pendientes y publica cuando se cumplen', async () => {
         api.get.mockResolvedValue({ publicable: false, items: [{ clave: 'zonas', titulo: 'Zonas', ok: true, detalle: 'ok' }, { clave: 'sin_zona', titulo: 'Butacas', ok: false, detalle: 'Faltan 3' }] });
         const w = mount(PasoPublicacion, { global: { stubs } });
