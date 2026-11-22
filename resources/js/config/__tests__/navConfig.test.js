@@ -53,10 +53,17 @@ describe('navConfig', () => {
             expect(etiquetas('cliente')).toEqual(['Mis boletos', 'Mi perfil', 'Solicitar ser organizador', 'Mis solicitudes']);
         });
 
-        it('admin: administración, operación y supervisión, y cuenta (en tres grupos)', () => {
-            expect(menuCuentaPara('admin')).toHaveLength(3);
-            expect(etiquetas('admin')).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Taquilla POS', 'Control de acceso', 'Explorar cartelera', 'Mis boletos', 'Mi perfil']);
-            expect(menuCuentaPara('admin')[2].map((i) => i.to)).toEqual(['/', '/mis-boletos', '/perfil']);
+        it('admin: solo gobierno de la plataforma (Administración) y Cuenta; nada de operar recintos', () => {
+            expect(menuCuentaPara('admin')).toHaveLength(2);
+            expect(etiquetas('admin')).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Explorar cartelera', 'Mi perfil']);
+            expect(menuCuentaPara('admin')[1].map((i) => i.to)).toEqual(['/', '/perfil']);
+            const rutas = menuCuentaPara('admin').flat().map((i) => i.to);
+            expect(rutas.some((r) => /^\/(organizador|pos|puerta|mis-boletos)/.test(r))).toBe(false);
+        });
+
+        it('menú ≠ permiso: el admin sigue pudiendo entrar por URL a las áreas del organizador y de sitio (O-D5)', () => {
+            expect(puedeEntrarAArea('organizador', 'admin')).toBe(true);
+            expect(puedeEntrarAArea('sitio', 'admin')).toBe(true);
         });
 
         it('organizador: su operación, taquillas y personal, herramientas de sitio y cuenta', () => {

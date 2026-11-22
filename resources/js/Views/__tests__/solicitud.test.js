@@ -13,6 +13,7 @@ vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '9' }, query: ru
 
 import { useSolicitudWizard } from '../../composables/useSolicitudWizard';
 import { generarPlano } from '../../utils/plano';
+import AceptacionCotizacion from '../../Components/solicitud/AceptacionCotizacion.vue';
 import MiSolicitud from '../solicitud/MiSolicitud.vue';
 import PasoDatosFiscales from '../solicitud/PasoDatosFiscales.vue';
 import PasoRecintos from '../solicitud/PasoRecintos.vue';
@@ -247,10 +248,13 @@ describe('MiSolicitud', () => {
         expect(w.find('[data-testid="iva"]').text()).toBe('$8,000.00 MXN');
         expect(w.find('[data-testid="total"]').text()).toBe('$58,000.00 MXN');
         expect(w.text()).toContain('Arena Norte');
-        api.post.mockResolvedValue({ message: 'Cotización aceptada.', solicitud: SOL({ estatus: 'en_espera_pago', total_con_iva: 58000 }) });
+        // Aceptar ya no es un clic: abre la aceptación formal (términos + firma + identificación).
         await w.find('[data-testid="aceptar"]').trigger('click');
+        const modal = w.findComponent(AceptacionCotizacion);
+        expect(modal.props('modelValue')).toBe(true);
+        expect(api.post).not.toHaveBeenCalled();
+        modal.vm.$emit('aceptada', { message: 'Cotización aceptada.', solicitud: SOL({ estatus: 'en_espera_pago', total_con_iva: 58000 }) });
         await flushPromises();
-        expect(api.post).toHaveBeenCalledWith('/api/solicitudes-organizador/9/aceptar-cotizacion', {}, { silencioso: true });
         expect(w.find('[data-testid="panel-pago"]').exists()).toBe(true);
     });
 
@@ -281,7 +285,41 @@ describe('MiSolicitud', () => {
         expect(a.text()).toContain('Aprobado');
         expect(a.text()).toContain('Plano incompleto');
         const r = await montar(SOL({ estatus: 'rechazada', motivo_rechazo: 'Documentación ilegible', cerrada_por: 'admin' }));
-        expect(r.find('[data-testid="motivo"]').text()).toBe('Documentación ilegible');
+        expect(r.find('[data-testid="motivo"]').text()).toBe('Motivo: Documentación ilegible');
+    });
+
+    it('cotizada muestra la comisión en porcentaje y la duración del contrato en meses', async () => {
+        const w = await montar(SOL({ estatus: 'cotizada', monto_anual_cotizado: 50000, iva: 8000, total_con_iva: 58000, comision_porcentaje: 8, meses_contrato: 18, cotizacion_vigente_hasta: '2099-01-01T00:00:00Z' }));
+        expect(w.find('[data-testid="comision"]').text()).toBe('8 % del precio');
+        expect(w.find('[data-testid="meses"]').text()).toBe('18 meses');
+    });
+
+    it('en espera de pago: la cuenta estructurada con copiar por dato y la referencia', async () => {
+        const w = await montar(SOL({ estatus: 'en_espera_pago', total_con_iva: 58000, referencia_pago: 'KT-000009', datos_bancarios: { banco: 'BBVA México', beneficiario: 'KikiiTick SA', clabe: '012180001234567899' } }));
+        const cuenta = w.find('[data-testid="cuenta-pago"]');
+        expect(cuenta.find('[data-testid="cuenta-clabe"]').text()).toContain('012 180 00123456789 9');
+        expect(cuenta.find('[data-testid="cuenta-referencia"]').text()).toContain('KT-000009');
+        expect(cuenta.findAll('button[aria-label^="Copiar"]').length).toBeGreaterThanOrEqual(5);   // 4 datos + «todo»
+        expect(cuenta.text()).toContain('$58,000.00');
+    });
+
+    it('un documento devuelto muestra el motivo y deja volver a subirlo', async () => {
+        const w = await montar(SOL({ documentos: [{ id: 3, tipo: 'constancia_fiscal', nombre_original: 'c.pdf', tamano_bytes: 2048, estatus: 'rechazado', motivo_rechazo: 'La constancia está cortada.' }] }));
+        const caja = w.find('[data-testid="documento-devuelto"]');
+        expect(caja.text()).toContain('constancia de situación fiscal fue devuelto');
+        expect(caja.text()).toContain('La constancia está cortada.');
+        expect(caja.find('[data-testid="resubir"]').attributes('disabled')).toBeDefined();
+        expect(w.find('[data-testid="resumen-documento"]').text()).toContain('Devuelto');
+    });
+
+    it('la solicitud rechazada ofrece «Volver a aplicar» con el borrador precargado', async () => {
+        const w = await montar(SOL({ estatus: 'rechazada', motivo_rechazo: 'Aforo no verificable', razon_social: 'Eventos SA', rfc: 'EVE010101AB1', recintos: [{ id: 1, nombre: 'Arena Norte', ubicacion: 'CDMX', capacidad_declarada: 100, filas: 6, columnas: 20, tipo_escenario: 'frontal', estatus_revision: 'rechazado', layout_json: [{ fila: 0, columna: 0, tipo: 'escenario' }, { fila: 1, columna: 0, tipo: 'asiento' }] }] }));
+        await w.find('[data-testid="volver-a-aplicar"]').trigger('click');
+        const { estado } = useSolicitudWizard();
+        expect(push).toHaveBeenCalledWith({ name: 'SolicitudNueva' });
+        expect(estado.datos.razon_social).toBe('Eventos SA');
+        expect(estado.recintos[0]).toMatchObject({ nombre: 'Arena Norte', capacidad_declarada: 100, filas: 5, asientosPorFila: 20 });
+        expect(estado.recintos[0].plano.celdas).toHaveLength(2);
     });
 
     it('error de carga se anuncia', async () => {

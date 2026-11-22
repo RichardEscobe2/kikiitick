@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\FlujoLegalSolicitud;
 use Tests\TestCase;
 
 /**
@@ -21,7 +22,7 @@ use Tests\TestCase;
  */
 class SolicitudOrganizadorTest extends TestCase
 {
-    use RefreshDatabase;
+    use FlujoLegalSolicitud, RefreshDatabase;
 
     private const NOMBRES = ['Recinto Alfa', 'Recinto Beta', 'Recinto Gamma', 'Recinto Delta', 'Recinto Epsilon'];
 
@@ -57,13 +58,13 @@ class SolicitudOrganizadorTest extends TestCase
         $parte = intdiv(120000, $ids->count());
         $rentas = $ids->mapWithKeys(fn ($id, $i) => [$id => $i === $ids->count() - 1 ? 120000 - $parte * ($ids->count() - 1) : $parte])->all();
 
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$s->id}/cotizar", [
-            'rentas_por_recinto' => $rentas, 'comision_por_boleto_cotizada' => 12.5, 'notas_cotizacion' => 'Renta anual por 3 recintos.',
-        ])->assertOk()->assertJsonPath('solicitud.estatus', 'cotizada');
+        $this->verificarRequeridos($s);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$s->id}/cotizar", $this->payloadCotizacion($rentas, ['comision_porcentaje' => 10.5, 'notas_cotizacion' => 'Renta anual por 3 recintos.']))->assertOk()->assertJsonPath('solicitud.estatus', 'cotizada');
     }
 
     private function confirmarPago(int $id, User $admin): void
     {
+        $this->verificarIdentificacion($id);   // RN-28: el admin verifica la identificación antes de confirmar el pago
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/confirmar-pago")->assertOk();
     }
 
@@ -203,12 +204,13 @@ class SolicitudOrganizadorTest extends TestCase
         $this->cotizar($s, $admin);
         $s->refresh();
         $this->assertEquals(120000, $s->monto_anual_cotizado);
-        $this->assertEquals(12.5, $s->comision_por_boleto_cotizada);
+        $this->assertEquals(10.5, $s->comision_porcentaje);
+        $this->assertSame(12, (int) $s->meses_contrato);
         $this->assertNotNull($s->cotizada_at);
 
         // 2. El solicitante ve la cotización y la acepta → en espera de pago.
         $this->actingAs($cliente)->getJson("/api/solicitudes-organizador/{$id}")->assertOk()->assertJsonPath('estatus', 'cotizada');
-        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id}/aceptar-cotizacion")
+        $this->aceptarFormal($cliente, $id)
             ->assertOk()->assertJsonPath('solicitud.estatus', 'en_espera_pago');
         $this->assertNotNull($s->fresh()->aceptada_cliente_at);
 
@@ -293,16 +295,16 @@ class SolicitudOrganizadorTest extends TestCase
         $rid = $s->recintos()->value('id');
 
         // Sin cotizar no se puede aceptar ni aprobar.
-        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id}/aceptar-cotizacion")->assertStatus(409);
+        $this->aceptarFormal($cliente, $id)->assertStatus(409);
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertStatus(409);
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/contrato", ['datos_bancarios_pago' => 'BBVA CLABE 012345678901234567'])->assertStatus(409);
 
         // La cotización exige montos válidos.
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/cotizar", ['rentas_por_recinto' => [$rid => 0], 'comision_por_boleto_cotizada' => -1])
-            ->assertStatus(422)->assertJsonValidationErrors(['rentas_por_recinto.'.$rid, 'comision_por_boleto_cotizada']);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/cotizar", ['rentas_por_recinto' => [$rid => 0], 'comision_porcentaje' => -1])
+            ->assertStatus(422)->assertJsonValidationErrors(['rentas_por_recinto.'.$rid, 'comision_porcentaje']);
 
         $this->cotizar($s, $admin);
-        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id}/aceptar-cotizacion")->assertOk();
+        $this->aceptarFormal($cliente, $id)->assertOk();
 
         // Aprobación: exige el pago confirmado, al menos un recinto y solo de esta solicitud.
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertStatus(409);
@@ -315,7 +317,7 @@ class SolicitudOrganizadorTest extends TestCase
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertOk();
         // Una solicitud aprobada ya no se puede volver a aprobar ni rechazar.
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/aprobar", ['recintos_aprobados' => [$rid]])->assertStatus(409);
-        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/rechazar")->assertStatus(409);
+        $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id}/rechazar", ['motivo' => 'Ya estaba aprobada la solicitud.'])->assertStatus(409);
         $this->assertSame(1, Teatro::count());
     }
 
@@ -360,7 +362,7 @@ class SolicitudOrganizadorTest extends TestCase
         $cliente = User::factory()->create();
         $id1 = $this->actingAs($cliente)->postJson('/api/solicitud-organizador', $this->payload())->json('solicitud.id');
         $this->cotizar(SolicitudOrganizador::findOrFail($id1), $admin);
-        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id1}/aceptar-cotizacion");
+        $this->aceptarFormal($cliente, $id1);
         $this->confirmarPago($id1, $admin);
         $rid = SolicitudOrganizador::findOrFail($id1)->recintos()->value('id');
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id1}/aprobar", ['recintos_aprobados' => [$rid]])->assertOk();
@@ -377,7 +379,7 @@ class SolicitudOrganizadorTest extends TestCase
         $this->actingAs($cliente->fresh())->getJson('/api/organizador/teatros')->assertOk()->assertJsonCount(1);
 
         $this->cotizar(SolicitudOrganizador::findOrFail($id2), $admin);
-        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$id2}/aceptar-cotizacion")->assertOk();
+        $this->aceptarFormal($cliente, $id2)->assertOk();
         $this->confirmarPago($id2, $admin);
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id2}/aprobar", [
             'recintos_aprobados' => SolicitudOrganizador::findOrFail($id2)->recintos()->pluck('id')->all(),

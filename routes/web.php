@@ -13,8 +13,10 @@ use App\Http\Controllers\EventoComercialController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\EventoPublicoController;
 use App\Http\Controllers\LayoutRecintoController;
-use App\Http\Controllers\PersonalAccesoController; // <--- Controlador de Eventos
+use App\Http\Controllers\NotificacionController; // <--- Controlador de Eventos
+use App\Http\Controllers\PersonalAccesoController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\SolicitudComentarioController;
 use App\Http\Controllers\SolicitudDocumentoController;
 use App\Http\Controllers\SolicitudOrganizadorController;
 use App\Http\Controllers\SuscripcionController;
@@ -91,7 +93,10 @@ Route::prefix('api')->group(function () {
         Route::put('/solicitudes-organizador/{id}/contrato', [AdminSolicitudController::class, 'contrato']);
         Route::put('/solicitudes-organizador/{id}/confirmar-pago', [AdminSolicitudController::class, 'confirmarPago']);
         Route::post('/solicitudes-organizador/{id}/documentos', [SolicitudDocumentoController::class, 'storeAdmin'])->name('admin.solicitudes.documentos.store');
+        Route::get('/solicitudes-organizador/{id}/comentarios', [SolicitudComentarioController::class, 'index'])->name('admin.solicitudes.comentarios.index');
+        Route::post('/solicitudes-organizador/{id}/comentarios', [SolicitudComentarioController::class, 'store'])->name('admin.solicitudes.comentarios.store')->middleware('throttle:aclaraciones');
         Route::put('/solicitud-documentos/{id}/verificar', [SolicitudDocumentoController::class, 'verificar']);
+        Route::put('/solicitud-documentos/{id}/rechazar', [SolicitudDocumentoController::class, 'rechazar']);
         Route::put('/solicitudes-organizador/{id}/aprobar', [AdminSolicitudController::class, 'aprobar']);
         Route::put('/solicitudes-organizador/{id}/rechazar', [AdminSolicitudController::class, 'rechazar']);
 
@@ -132,11 +137,18 @@ Route::prefix('api')->group(function () {
         Route::post('/solicitudes-organizador/{id}/aceptar-cotizacion', [SolicitudOrganizadorController::class, 'aceptarCotizacion']);
         Route::post('/solicitudes-organizador/{id}/declinar-cotizacion', [SolicitudOrganizadorController::class, 'declinarCotizacion']);
         Route::post('/solicitudes-organizador/{id}/reportar-pago', [SolicitudOrganizadorController::class, 'reportarPago']);
+        Route::get('/solicitudes-organizador/{id}/comentarios', [SolicitudComentarioController::class, 'index']);
+        Route::post('/solicitudes-organizador/{id}/comentarios', [SolicitudComentarioController::class, 'store'])->middleware('throttle:aclaraciones');
         Route::get('/solicitudes-organizador/{id}/documentos', [SolicitudDocumentoController::class, 'index']);
         Route::post('/solicitudes-organizador/{id}/documentos', [SolicitudDocumentoController::class, 'store']);
         Route::get('/solicitudes-organizador/{id}/documentos/{documento}/enlace', [SolicitudDocumentoController::class, 'enlace']);
 
         // 🎫 Compra/reserva de boletos: acción de cualquier cliente autenticado
+        // 🔔 Campana de notificaciones (RF-25): cada usuario solo ve las suyas
+        Route::get('/notificaciones', [NotificacionController::class, 'index']);
+        Route::post('/notificaciones/leer-todas', [NotificacionController::class, 'leerTodas']);
+        Route::post('/notificaciones/{id}/leida', [NotificacionController::class, 'leida']);
+
         Route::get('/boletos/reserva-activa', [CompraController::class, 'reservaActiva']);
         Route::post('/boletos/reservar', [CompraController::class, 'reservarAsientos']);
         Route::post('/boletos/comprar', [CompraController::class, 'procesarCompra']);

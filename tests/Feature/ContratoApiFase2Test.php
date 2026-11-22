@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\Concerns\CreaSolicitudesSaaS;
+use Tests\Concerns\FlujoLegalSolicitud;
 use Tests\TestCase;
 
 /**
@@ -15,12 +16,12 @@ use Tests\TestCase;
  */
 class ContratoApiFase2Test extends TestCase
 {
-    use CreaEventosModeloNuevo, CreaSolicitudesSaaS, RefreshDatabase;
+    use CreaEventosModeloNuevo, CreaSolicitudesSaaS, FlujoLegalSolicitud, RefreshDatabase;
 
     private const SOLICITUD = [
         'id', 'tipo_solicitud', 'estatus', 'created_at', 'solicitante' => ['id', 'nombre', 'correo', 'rol', 'estatus_organizador'],
         'razon_social', 'rfc', 'regimen_fiscal', 'domicilio_fiscal', 'codigo_postal_fiscal', 'representante_legal', 'telefono_contacto',
-        'correo_facturacion', 'descripcion', 'monto_anual_cotizado', 'iva', 'total_con_iva', 'comision_por_boleto_cotizada',
+        'correo_facturacion', 'descripcion', 'monto_anual_cotizado', 'iva', 'total_con_iva', 'comision_por_boleto_cotizada', 'comision_porcentaje', 'meses_contrato', 'datos_bancarios', 'referencia_pago',
         'notas_cotizacion', 'cotizada_at', 'cotizacion_vigente_hasta', 'cotizacion_vencida', 'aceptada_cliente_at',
         'datos_bancarios_pago', 'pago_reportado_at', 'pago_confirmado_at', 'motivo_rechazo', 'cerrada_por',
         'resuelta_at', 'sla', 'recintos', 'documentos',
@@ -45,7 +46,7 @@ class ContratoApiFase2Test extends TestCase
         $cliente = User::factory()->create();
         $s = $this->solicitudEnEsperaPago($cliente, [1000], 5, 'cotizada');
 
-        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$s->id}/aceptar-cotizacion")
+        $this->aceptarFormal($cliente, $s)
             ->assertOk()->assertJsonStructure(['message', 'solicitud' => self::SOLICITUD]);
     }
 

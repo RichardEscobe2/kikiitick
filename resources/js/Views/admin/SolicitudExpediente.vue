@@ -1,10 +1,13 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { Download, ShieldCheck, TriangleAlert } from 'lucide-vue-next';
+import { Check, Circle, FileSignature, TriangleAlert } from 'lucide-vue-next';
 import AprobarRecintos from '../../Components/admin/AprobarRecintos.vue';
 import CotizadorModal from '../../Components/admin/CotizadorModal.vue';
+import DocumentoExpedienteFila from '../../Components/admin/DocumentoExpedienteFila.vue';
 import PlanoCanvas from '../../Components/PlanoCanvas.vue';
+import AclaracionesPanel from '../../Components/solicitud/AclaracionesPanel.vue';
+import CuentaPagoCard from '../../Components/solicitud/CuentaPagoCard.vue';
 import ConfirmModal from '../../Components/ui/ConfirmModal.vue';
 import DocumentoUploader from '../../Components/ui/DocumentoUploader.vue';
 import MoneyText from '../../Components/ui/MoneyText.vue';
@@ -16,7 +19,7 @@ const route = useRoute();
 const api = useApi();
 const base = `/api/admin/solicitudes-organizador/${route.params.id}`;
 
-const TIPOS_DOC = { constancia_fiscal: 'Constancia fiscal', identificacion_oficial: 'Identificación oficial', acta_constitutiva: 'Acta constitutiva', contrato: 'Contrato', comprobante_pago: 'Comprobante de pago' };
+const TIPOS_DOC = { constancia_fiscal: 'Constancia fiscal', identificacion_oficial: 'Identificación oficial', acta_constitutiva: 'Acta constitutiva' };
 
 const cargando = ref(true);
 const error = ref('');
@@ -26,11 +29,17 @@ const errorAccion = ref('');
 const trabajando = ref(false);
 const cotizando = ref(false);
 const rechazando = ref(false);
+const rechazandoDoc = ref(null);
 const contrato = ref(null);
-const bancarios = ref('');
+const firmaUrl = ref('');
 
 const fecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
 const puedeCotizar = computed(() => ['pendiente_cotizacion', 'cotizada'].includes(s.value?.estatus));
+// RN-27: el servidor decide; aquí solo se muestra qué falta.
+const requeridos = computed(() => s.value?.documentos_requeridos ?? []);
+const verificados = computed(() => requeridos.value.filter((d) => d.estatus === 'verificado').length);
+const listoParaCotizar = computed(() => s.value?.puede_cotizar === true);
+const firmaDoc = computed(() => s.value?.documentos?.find((d) => d.tipo === 'firma_digital') ?? null);
 const enEspera = computed(() => s.value?.estatus === 'en_espera_pago');
 const abierta = computed(() => ['pendiente_cotizacion', 'cotizada', 'en_espera_pago'].includes(s.value?.estatus));
 const asientos = (r) => (r.layout_json ? contarCeldas(r.layout_json).asiento : null);
@@ -38,12 +47,18 @@ const asientos = (r) => (r.layout_json ? contarCeldas(r.layout_json).asiento : n
 const cargar = async () => {
   try {
     s.value = await api.get(base, { params: { plano: 1 }, silencioso: true });
-    bancarios.value ||= s.value.datos_bancarios_pago ?? '';
+    cargarFirma();
   } catch (e) {
     error.value = e.message;
   } finally {
     cargando.value = false;
   }
+};
+
+const cargarFirma = async () => {
+  firmaUrl.value = '';
+  if (!firmaDoc.value) return;
+  try { firmaUrl.value = (await api.get(`/api/solicitudes-organizador/${s.value.id}/documentos/${firmaDoc.value.id}/enlace`, { silencioso: true })).url; } catch { /* la vista previa es opcional */ }
 };
 
 const accion = async (fn, ok) => {
@@ -72,22 +87,25 @@ const descargar = async (doc) => {
   }
 };
 const verificar = (doc) => accion(() => api.put(`/api/admin/solicitud-documentos/${doc.id}/verificar`, {}, { silencioso: true }));
+const rechazarDocumento = (motivo) => {
+  const doc = rechazandoDoc.value;
+  rechazandoDoc.value = null;
+  return accion(() => api.put(`/api/admin/solicitud-documentos/${doc.id}/rechazar`, { motivo: motivo || undefined }, { silencioso: true }));
+};
 const confirmarPago = () => accion(() => api.put(`${base}/confirmar-pago`, {}, { silencioso: true }));
 const rechazar = (motivo) => {
   rechazando.value = false;
   return accion(() => api.put(`${base}/rechazar`, { motivo: motivo || undefined }, { silencioso: true }));
 };
-const guardarContrato = () => accion(async () => {
-  if (contrato.value) {
-    const fd = new FormData();
-    fd.append('tipo', 'contrato');
-    fd.append('archivo', contrato.value);
-    await api.post(`${base}/documentos`, fd, { silencioso: true });
-    contrato.value = null;
-  }
+const subirContrato = () => accion(async () => {
+  const fd = new FormData();
+  fd.append('tipo', 'contrato');
+  fd.append('archivo', contrato.value);
+  const r = await api.post(`${base}/documentos`, fd, { silencioso: true });
+  contrato.value = null;
 
-  return api.put(`${base}/contrato`, { datos_bancarios_pago: bancarios.value.trim() || undefined }, { silencioso: true });
-}, 'Contrato y datos de pago registrados.');
+  return { message: r?.message ?? 'Contrato guardado.' };
+});
 
 onMounted(cargar);
 </script>
@@ -126,18 +144,24 @@ onMounted(cargar);
         </dl>
       </section>
 
+      <section v-if="puedeCotizar && requeridos.length" class="card p-6" aria-labelledby="t-req" data-testid="requisitos-cotizar">
+        <h2 id="t-req" class="mb-1 flex items-center justify-between gap-2 text-sm font-bold text-ink">Requisitos para cotizar <span data-testid="contador-requisitos" class="badge-brand">{{ verificados }} de {{ requeridos.length }}</span></h2>
+        <p class="mb-3 text-xs text-ink-muted">{{ s.rfc?.length === 12 ? 'Persona moral: constancia fiscal, identificación oficial y acta constitutiva.' : 'Persona física: constancia fiscal e identificación oficial.' }} Verifica cada documento para habilitar la cotización.</p>
+        <ul class="space-y-1.5 text-sm">
+          <li v-for="d in requeridos" :key="d.tipo" class="flex items-center gap-2" :class="d.estatus === 'verificado' ? 'font-semibold text-cta dark:text-emerald-300' : 'text-ink-muted'">
+            <Check v-if="d.estatus === 'verificado'" class="size-4" aria-hidden="true" />
+            <Circle v-else class="size-4" aria-hidden="true" />
+            {{ TIPOS_DOC[d.tipo] }}
+            <span class="text-xs font-normal">({{ d.estatus === 'faltante' ? 'no entregado' : d.estatus === 'verificado' ? 'verificado' : d.estatus === 'rechazado' ? 'rechazado, espera nueva versión' : 'pendiente de revisión' }})</span>
+          </li>
+        </ul>
+      </section>
+
       <section class="card p-6" aria-labelledby="t-docs">
         <h2 id="t-docs" class="mb-3 text-sm font-bold text-ink">Documentos</h2>
         <p v-if="!s.documentos?.length" class="text-sm text-ink-muted">El solicitante no ha subido documentos.</p>
         <ul v-else class="divide-y divide-line/50">
-          <li v-for="d in s.documentos" :key="d.id" data-testid="documento" class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-            <span><span class="font-semibold text-ink">{{ TIPOS_DOC[d.tipo] ?? d.tipo }}</span> <span class="text-ink-muted">· {{ d.nombre_original }}</span></span>
-            <span class="inline-flex items-center gap-2">
-              <span v-if="d.verificado_at" class="badge-ok"><ShieldCheck class="size-3.5" aria-hidden="true" /> Verificado</span>
-              <button v-else type="button" class="btn-ghost px-3 py-1 text-xs" :disabled="trabajando" @click="verificar(d)">Marcar verificado</button>
-              <button type="button" class="btn-ghost px-3 py-1 text-xs" :disabled="trabajando" :aria-label="`Descargar ${d.nombre_original}`" @click="descargar(d)"><Download class="size-3.5" aria-hidden="true" /> Descargar</button>
-            </span>
-          </li>
+          <DocumentoExpedienteFila v-for="d in s.documentos" :key="d.id" :documento="d" :trabajando="trabajando" :revisable="abierta" @verificar="verificar" @rechazar="(doc) => (rechazandoDoc = doc)" @descargar="descargar" />
         </ul>
       </section>
 
@@ -161,22 +185,34 @@ onMounted(cargar);
           <div class="flex justify-between text-ink-muted"><dt>Renta anual</dt><dd><MoneyText :valor="s.monto_anual_cotizado" /></dd></div>
           <div class="flex justify-between text-ink-muted"><dt>IVA</dt><dd><MoneyText :valor="s.iva" /></dd></div>
           <div class="flex justify-between font-black text-ink"><dt>Total con IVA</dt><dd><MoneyText :valor="s.total_con_iva" /></dd></div>
-          <div class="flex justify-between text-ink-muted"><dt>Comisión por boleto</dt><dd><MoneyText :valor="s.comision_por_boleto_cotizada" /></dd></div>
+          <div class="flex justify-between text-ink-muted"><dt>Comisión por boleto</dt><dd data-testid="comision-cotizada">{{ s.comision_porcentaje }} % del precio</dd></div>
+          <div class="flex justify-between text-ink-muted"><dt>Duración del contrato</dt><dd data-testid="meses-cotizados">{{ s.meses_contrato }} {{ s.meses_contrato === 1 ? 'mes' : 'meses' }}</dd></div>
         </dl>
+        <CuentaPagoCard v-if="s.datos_bancarios" class="mt-4" :cuenta="s.datos_bancarios" :referencia="s.referencia_pago" />
         <p v-if="s.cotizacion_vencida" class="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300">Venció el {{ fecha(s.cotizacion_vigente_hasta) }}.</p>
+      </section>
+
+      <section v-if="s.aceptacion" class="card space-y-3 p-6" aria-labelledby="t-acept" data-testid="aceptacion">
+        <h2 id="t-acept" class="flex items-center gap-2 text-sm font-bold text-ink"><FileSignature class="size-4 text-brand-text" aria-hidden="true" /> Aceptación formal</h2>
+        <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <div><dt class="text-xs text-ink-muted">Aceptada el</dt><dd class="text-ink">{{ fecha(s.aceptacion.aceptada_en) }}</dd></div>
+          <div><dt class="text-xs text-ink-muted">Versión de los términos</dt><dd class="text-ink">{{ s.aceptacion.terminos_version }}</dd></div>
+          <div><dt class="text-xs text-ink-muted">Huella del contenido aceptado</dt><dd class="font-mono text-ink">{{ s.aceptacion.huella }}…</dd></div>
+          <div v-if="s.aceptacion.ip"><dt class="text-xs text-ink-muted">IP de la aceptación</dt><dd class="font-mono text-ink">{{ s.aceptacion.ip }}</dd></div>
+        </dl>
+        <div v-if="firmaUrl" class="rounded-xl border border-line bg-white p-2"><img :src="firmaUrl" alt="Firma digital del solicitante" data-testid="firma-previa" class="mx-auto max-h-32" /></div>
+        <p class="text-xs text-ink-muted">Verifica la firma contra la identificación oficial antes de confirmar el pago. Es una firma electrónica simple: el sistema conserva la evidencia técnica.</p>
       </section>
 
       <section v-if="enEspera" class="card space-y-4 p-6" aria-labelledby="t-pago">
         <h2 id="t-pago" class="text-sm font-bold text-ink">Contrato y pago</h2>
-        <label class="block text-sm font-semibold text-ink" for="bancarios">Datos bancarios</label>
-        <textarea id="bancarios" v-model="bancarios" class="field min-h-20" maxlength="2000" />
         <DocumentoUploader v-model="contrato" etiqueta="Contrato firmable (PDF)" descripcion="Opcional. El solicitante lo descarga desde su solicitud." />
         <div class="flex flex-wrap items-center justify-between gap-3">
           <p v-if="s.pago_confirmado_at" data-testid="pago-confirmado" class="badge-ok">Pago confirmado el {{ fecha(s.pago_confirmado_at) }}</p>
           <p v-else-if="s.pago_reportado_at" class="text-sm text-ink-muted">El solicitante reportó su transferencia el {{ fecha(s.pago_reportado_at) }}.</p>
           <p v-else class="text-sm text-ink-muted">El solicitante aún no reporta su transferencia.</p>
           <span class="inline-flex gap-2">
-            <button type="button" class="btn-ghost px-4 py-2 text-sm" :disabled="trabajando" @click="guardarContrato">Guardar contrato y datos</button>
+            <button v-if="contrato" type="button" class="btn-ghost px-4 py-2 text-sm" :disabled="trabajando" @click="subirContrato">Subir contrato</button>
             <button v-if="!s.pago_confirmado_at" type="button" data-testid="confirmar-pago" class="btn-primary px-4 py-2 text-sm" :disabled="trabajando" @click="confirmarPago">Confirmar pago recibido</button>
           </span>
         </div>
@@ -191,10 +227,14 @@ onMounted(cargar);
 
       <div v-if="abierta" class="flex flex-wrap justify-end gap-3">
         <button type="button" class="btn-danger px-4 py-2 text-sm" :disabled="trabajando" @click="rechazando = true">Rechazar solicitud</button>
-        <button v-if="puedeCotizar" type="button" data-testid="cotizar" class="btn-primary px-5 py-2 text-sm" :disabled="trabajando" @click="cotizando = true">{{ s.estatus === 'cotizada' ? 'Volver a cotizar' : 'Cotizar' }}</button>
+        <button v-if="puedeCotizar" type="button" data-testid="cotizar" class="btn-primary px-5 py-2 text-sm" :disabled="trabajando || !listoParaCotizar" :aria-describedby="!listoParaCotizar ? 'motivo-cotizar' : undefined" @click="cotizando = true">{{ s.estatus === 'cotizada' ? 'Volver a cotizar' : 'Cotizar' }}</button>
+        <p v-if="puedeCotizar && !listoParaCotizar" id="motivo-cotizar" data-testid="motivo-cotizar" class="basis-full text-right text-xs text-ink-muted">Verifica los {{ requeridos.length }} documentos requeridos para cotizar.</p>
       </div>
 
+      <AclaracionesPanel :solicitud-id="s.id" autor="admin" />
+
       <CotizadorModal v-model="cotizando" :solicitud="s" @cotizada="(r) => { aviso = r.message; cargar(); }" />
+      <ConfirmModal :model-value="!!rechazandoDoc" titulo="¿Rechazar este documento?" mensaje="El solicitante recibe tu motivo por correo y en la plataforma, y podrá volver a subirlo." confirmar="Rechazar documento" tono="danger" pedir-motivo motivo-requerido motivo-etiqueta="Motivo (mínimo 10 caracteres)" @update:model-value="(v) => { if (!v) rechazandoDoc = null; }" @confirm="rechazarDocumento" />
       <ConfirmModal v-model="rechazando" titulo="¿Rechazar la solicitud?" mensaje="Los recintos pendientes se rechazarán y se notificará al solicitante." confirmar="Rechazar" tono="danger" pedir-motivo motivo-requerido motivo-etiqueta="Motivo del rechazo" @confirm="rechazar" />
     </template>
   </div>

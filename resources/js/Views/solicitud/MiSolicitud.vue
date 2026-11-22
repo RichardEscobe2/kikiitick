@@ -2,6 +2,11 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { ArrowLeft, Download, TriangleAlert } from 'lucide-vue-next';
+import { useRouter } from 'vue-router';
+import AceptacionCotizacion from '../../Components/solicitud/AceptacionCotizacion.vue';
+import AclaracionesPanel from '../../Components/solicitud/AclaracionesPanel.vue';
+import CuentaPagoCard from '../../Components/solicitud/CuentaPagoCard.vue';
+import DocumentoDevuelto from '../../Components/solicitud/DocumentoDevuelto.vue';
 import ResumenSolicitud from '../../Components/solicitud/ResumenSolicitud.vue';
 import ConfirmModal from '../../Components/ui/ConfirmModal.vue';
 import DocumentoUploader from '../../Components/ui/DocumentoUploader.vue';
@@ -10,8 +15,11 @@ import MoneyText from '../../Components/ui/MoneyText.vue';
 import SlaCountdown from '../../Components/ui/SlaCountdown.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { useApi } from '../../composables/useApi';
+import { useSolicitudWizard } from '../../composables/useSolicitudWizard';
 
 const route = useRoute();
+const router = useRouter();
+const wizard = useSolicitudWizard();
 const api = useApi();
 const base = `/api/solicitudes-organizador/${route.params.id}`;
 
@@ -26,14 +34,19 @@ const referencia = ref('');
 const comprobante = ref(null);
 const errorComprobante = ref('');
 
+const formatoMxn = (n) => (n === null || n === undefined ? '' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n));
 const fecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
 const contrato = computed(() => s.value?.documentos?.find((d) => d.tipo === 'contrato') ?? null);
 const docsFaltantes = Number(route.query.docs ?? 0);
+const aceptando = ref(false);
+const terminosVersion = ref('');
+const devueltos = computed(() => s.value?.documentos?.filter((d) => d.estatus === 'rechazado') ?? []);
 const enProceso = computed(() => route.query.aviso === 'en-proceso');
 
 const cargar = async () => {
   try {
     s.value = await api.get(base, { silencioso: true });
+    api.get('/api/catalogos', { silencioso: true }).then((c) => { terminosVersion.value = c.reglas?.terminos_version ?? ''; }).catch(() => {});
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -56,7 +69,16 @@ const accion = async (fn) => {
   }
 };
 
-const aceptar = () => accion(() => api.post(`${base}/aceptar-cotizacion`, {}, { silencioso: true }));
+// La aceptación formal (términos + firma + identificación) la hace AceptacionCotizacion; aquí solo se refleja el resultado.
+const alAceptar = (r) => {
+  if (r?.solicitud) s.value = r.solicitud;
+  aviso.value = r?.message ?? '';
+};
+// «Volver a aplicar»: el borrador arranca con los datos de la solicitud cerrada para corregir lo observado.
+const volverAAplicar = () => {
+  wizard.precargarDesde(s.value);
+  router.push({ name: 'SolicitudNueva' });
+};
 const declinar = (motivo) => {
   declinando.value = false;
   return accion(() => api.post(`${base}/declinar-cotizacion`, { motivo: motivo || undefined }, { silencioso: true }));
@@ -134,14 +156,15 @@ onMounted(cargar);
           <div class="flex justify-between text-ink-muted"><dt>Renta anual</dt><dd data-testid="monto"><MoneyText :valor="s.monto_anual_cotizado" /></dd></div>
           <div class="flex justify-between text-ink-muted"><dt>IVA</dt><dd data-testid="iva"><MoneyText :valor="s.iva" /></dd></div>
           <div class="flex justify-between font-black text-ink"><dt>Total con IVA</dt><dd data-testid="total" class="text-brand-text"><MoneyText :valor="s.total_con_iva" /></dd></div>
-          <div class="flex justify-between text-ink-muted"><dt>Comisión por boleto</dt><dd><MoneyText :valor="s.comision_por_boleto_cotizada" /></dd></div>
+          <div class="flex justify-between text-ink-muted"><dt>Comisión por boleto</dt><dd data-testid="comision">{{ s.comision_porcentaje }} % del precio</dd></div>
+          <div class="flex justify-between text-ink-muted"><dt>Duración del contrato</dt><dd data-testid="meses">{{ s.meses_contrato }} {{ s.meses_contrato === 1 ? 'mes' : 'meses' }}</dd></div>
         </dl>
         <p v-if="s.notas_cotizacion" class="rounded-xl bg-surface-low p-3 text-sm text-ink-muted">{{ s.notas_cotizacion }}</p>
         <p v-if="s.cotizacion_vencida" data-testid="vencida" role="alert" class="text-sm font-semibold text-amber-700 dark:text-amber-300">Esta cotización venció el {{ fecha(s.cotizacion_vigente_hasta) }}. Pide a un administrador que la renueve.</p>
         <p v-else-if="s.cotizacion_vigente_hasta" class="text-xs text-ink-muted">Vigente hasta el {{ fecha(s.cotizacion_vigente_hasta) }}.</p>
         <div class="flex flex-wrap justify-end gap-3">
           <button type="button" class="btn-ghost px-4 py-2 text-sm" :disabled="trabajando" @click="declinando = true">Declinar</button>
-          <button type="button" data-testid="aceptar" class="btn-cta px-5 py-2 text-sm" :disabled="trabajando || s.cotizacion_vencida" @click="aceptar">Aceptar cotización</button>
+          <button type="button" data-testid="aceptar" class="btn-cta px-5 py-2 text-sm" :disabled="trabajando || s.cotizacion_vencida" @click="aceptando = true">Aceptar cotización</button>
         </div>
       </section>
 
@@ -149,7 +172,8 @@ onMounted(cargar);
       <section v-else-if="s.estatus === 'en_espera_pago'" data-testid="panel-pago" class="card space-y-4 p-6">
         <h2 class="font-bold text-ink">Contrato y pago</h2>
         <p class="text-sm text-ink-muted">Total a transferir: <MoneyText :valor="s.total_con_iva" class="font-bold text-ink" /></p>
-        <div v-if="s.datos_bancarios_pago" class="rounded-xl bg-surface-low p-4">
+        <CuentaPagoCard v-if="s.datos_bancarios" :cuenta="s.datos_bancarios" :referencia="s.referencia_pago" :total="formatoMxn(s.total_con_iva)" />
+        <div v-else-if="s.datos_bancarios_pago" class="rounded-xl bg-surface-low p-4">
           <p class="text-xs font-bold text-ink-muted">Datos para tu transferencia</p>
           <p data-testid="bancarios" class="mt-1 whitespace-pre-line text-sm text-ink">{{ s.datos_bancarios_pago }}</p>
         </div>
@@ -181,12 +205,21 @@ onMounted(cargar);
       <!-- 5. Rechazada -->
       <section v-else data-testid="panel-rechazada" class="card space-y-2 p-6">
         <h2 class="font-bold text-ink">Tu solicitud no continuó</h2>
-        <p data-testid="motivo" class="text-sm text-ink-muted">{{ s.motivo_rechazo || 'No se registró un motivo.' }}</p>
+        <p data-testid="motivo" class="rounded-xl bg-surface-low p-3 text-sm text-ink"><strong>Motivo:</strong> {{ s.motivo_rechazo || 'No se registró un motivo.' }}</p>
         <p v-if="s.cerrada_por === 'solicitante'" class="text-xs text-ink-muted">La declinaste tú el {{ fecha(s.resuelta_at) }}.</p>
-        <router-link :to="{ name: 'SolicitudNueva' }" class="btn-primary mt-2 px-4 py-2 text-sm">Enviar una nueva solicitud</router-link>
+        <button type="button" data-testid="volver-a-aplicar" class="btn-primary mt-2 px-4 py-2 text-sm" @click="volverAAplicar">Volver a aplicar</button>
+        <p class="text-xs text-ink-muted">Conservamos tus datos y tus recintos para que solo corrijas lo observado; los documentos se vuelven a subir.</p>
+      </section>
+
+      <section v-if="devueltos.length && ['pendiente_cotizacion', 'cotizada', 'en_espera_pago'].includes(s.estatus)" class="space-y-3" aria-label="Documentos devueltos">
+        <DocumentoDevuelto v-for="d in devueltos" :key="d.id" :solicitud-id="s.id" :documento="d" @resubido="cargar" />
       </section>
 
       <ResumenSolicitud :solicitud="s" />
+
+      <AclaracionesPanel :solicitud-id="s.id" autor="solicitante" />
+
+      <AceptacionCotizacion v-model="aceptando" :solicitud="s" :terminos-version="terminosVersion" @aceptada="alAceptar" />
 
       <ConfirmModal v-model="declinando" titulo="¿Declinar la cotización?" mensaje="La solicitud se cierra y no podrás retomarla; podrás enviar una nueva." confirmar="Declinar" tono="danger" pedir-motivo @confirm="declinar" />
     </template>

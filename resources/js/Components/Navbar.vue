@@ -2,6 +2,7 @@
 import { useAuth } from '../composables/useAuth';
 import MenuCuenta from './layout/MenuCuenta.vue';
 import BrandLogo from './ui/BrandLogo.vue';
+import NotificacionesMenu from './ui/NotificacionesMenu.vue';
 import ThemeToggle from './ui/ThemeToggle.vue';
 
 /**
@@ -20,6 +21,7 @@ const { isAuthenticated } = useAuth();
 
       <div class="ml-auto flex items-center gap-1 sm:gap-2">
         <ThemeToggle />
+        <NotificacionesMenu v-if="isAuthenticated" />
 
         <MenuCuenta v-if="isAuthenticated" />
         <template v-else>

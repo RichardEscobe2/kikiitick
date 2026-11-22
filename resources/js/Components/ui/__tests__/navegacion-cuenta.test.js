@@ -103,8 +103,8 @@ describe('MenuCuenta', () => {
         expect(w.find('[data-testid="cuenta-cabecera"]').text()).toContain('Cliente');
     });
 
-    it('admin: administración, operación y supervisión, cuenta y cerrar sesión al final', async () => {
-        expect(opcionesDe(await abrir('admin'))).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Taquilla POS', 'Control de acceso', 'Explorar cartelera', 'Mis boletos', 'Mi perfil', 'Cerrar sesión']);
+    it('admin: Administración, Cuenta y cerrar sesión al final', async () => {
+        expect(opcionesDe(await abrir('admin'))).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Explorar cartelera', 'Mi perfil', 'Cerrar sesión']);
     });
 
     it('organizador: dashboard, recintos, eventos, taquillas y personal', async () => {

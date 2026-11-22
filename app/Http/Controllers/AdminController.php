@@ -4,13 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Enums\Rol;
 use App\Http\Requests\FiltrosUsuariosRequest;
-use App\Http\Resources\UserResource;
+use App\Http\Resources\UsuarioAdminResource;
 use App\Models\AuditoriaEvento;
 use App\Models\Teatro;
 use App\Models\User;
 use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
@@ -31,7 +33,7 @@ class AdminController extends Controller
             ->orderByDesc('id')
             ->paginate($f['per_page'] ?? 25)->withQueryString();
 
-        return UserResource::collection($usuarios);
+        return UsuarioAdminResource::collection($usuarios);
     }
 
     /** GET /api/admin/usuarios/resumen — contadores de las tarjetas del panel. */
@@ -59,6 +61,9 @@ class AdminController extends Controller
         ]);
 
         $usuario = User::findOrFail($id);
+        if ($bloqueo = $this->bloquearSiProtegido($request->user(), $usuario, 'cambiarRol', 'Los administradores son cuentas protegidas: no se pueden degradar.', 'degradacion_admin')) {
+            return $bloqueo;
+        }
         $rolAnterior = $usuario->rol;
         $usuario->rol = $request->rol;
         $usuario->save();
@@ -94,6 +99,7 @@ class AdminController extends Controller
 
             return response()->json([
                 'message' => 'No puedes eliminar tu propia cuenta de administrador.',
+                'codigo' => 'admin_protegido',
             ], 403);
         }
 
@@ -106,6 +112,7 @@ class AdminController extends Controller
 
             return response()->json([
                 'message' => 'Las cuentas de administrador son protegidas y no pueden ser eliminadas.',
+                'codigo' => 'admin_protegido',
             ], 403);
         }
 
@@ -128,6 +135,9 @@ class AdminController extends Controller
         ], ReglasContrasena::mensajes());
 
         $usuario = User::findOrFail($id);
+        if ($bloqueo = $this->bloquearSiProtegido($request->user(), $usuario, 'restablecerContrasena', 'Las cuentas de administrador son protegidas: cada administrador cambia su contraseña desde su perfil.', 'restablecer_contrasena_admin')) {
+            return $bloqueo;
+        }
         $usuario->contrasena = Hash::make($request->contrasena);
         $usuario->save();
 
@@ -139,5 +149,21 @@ class AdminController extends Controller
         return response()->json([
             'mensaje' => "La contraseña del usuario #{$id} se ha actualizado correctamente.",
         ]);
+    }
+
+    /**
+     * RN-23: 403 auditado cuando la política impide actuar sobre una cuenta administradora; null si se puede continuar.
+     */
+    private function bloquearSiProtegido(User $actor, User $objetivo, string $habilidad, string $mensaje, string $motivo): ?JsonResponse
+    {
+        if (Gate::forUser($actor)->allows($habilidad, $objetivo)) {
+            return null;
+        }
+
+        app(AuditoriaService::class)->registrar('AUDITORIA_SEGURIDAD', 'Intento no autorizado sobre una cuenta administradora', [
+            'attempted_by' => $actor->id, 'target_user' => $objetivo->id, 'accion' => $habilidad, 'motivo' => $motivo,
+        ], 'WARN');
+
+        return response()->json(['message' => $mensaje, 'codigo' => 'admin_protegido'], 403);
     }
 }

@@ -10,7 +10,7 @@ from comun import BASE, OUT, consola_limpia, contexto, ejecutar, foto, login, ok
 
 CLIENTE = "cliente@kikiitick.com"
 ADMIN = "admin@kikiitick.com"
-RENTA_UNO, RENTA_DOS, COMISION = 1000, 500, 12
+RENTA_UNO, RENTA_DOS, COMISION = 1000, 500, 12   # COMISION: porcentaje del precio (RN-21, tope 12 %)
 
 
 def flujo(browser):
@@ -61,12 +61,20 @@ def flujo(browser):
     adm.wait_for_selector('[data-testid="recinto"]')
     ok(adm.locator('[data-testid="recinto"]').count() == 2, "el expediente muestra los 2 recintos con su plano")
     ok(adm.locator('[data-testid="documento"]').count() == 1, "el expediente lista el documento subido")
+    # RN-27: sin los documentos requeridos verificados no se cotiza (la constancia se verifica en pantalla; los otros dos entran por la base).
+    ok(adm.locator('[data-testid="cotizar"]').is_disabled(), "el cotizador espera la verificación de los documentos requeridos")
+    for tipo in ("identificacion_oficial", "acta_constitutiva"):
+        tinker(f"Storage::disk('local')->put('solicitudes/{sid}/{tipo}.pdf','%PDF-1.4'); App\\Models\\SolicitudDocumento::create(['solicitud_id'=>{sid},'tipo'=>'{tipo}','disco'=>'local','ruta'=>'solicitudes/{sid}/{tipo}.pdf','nombre_original'=>'{tipo}.pdf','mime'=>'application/pdf','tamano_bytes'=>8,'subido_por'=>1,'estatus'=>'verificado','verificado_at'=>now()]); echo 'ok';")
+    adm.reload(wait_until="networkidle")
+    adm.locator('[data-testid="documento"]', has_text="Constancia fiscal").locator('[data-testid="verificar"]').click()
+    adm.wait_for_function("() => !document.querySelector('[data-testid=cotizar]').disabled")
     adm.locator('[data-testid="cotizar"]').click()
     dlg = adm.locator('[role="dialog"]')
-    nums = dlg.locator('input[type="number"]')
-    nums.nth(0).fill(str(RENTA_UNO))
-    nums.nth(1).fill(str(RENTA_DOS))
-    nums.nth(2).fill(str(COMISION))
+    dlg.locator('[data-testid="renta"]').nth(0).fill(str(RENTA_UNO))
+    dlg.locator('[data-testid="renta"]').nth(1).fill(str(RENTA_DOS))
+    dlg.locator('[data-testid="comision"]').select_option("12")
+    dlg.locator('[data-testid="clabe"]').fill("012180001234567899")
+    dlg.locator('[data-testid="beneficiario"]').fill("KikiiTick SA de CV")
     ok(dlg.locator('[data-testid="total"]').inner_text().startswith("$1,740.00"), "el cotizador calcula total + IVA 16 % en vivo ($1,740.00)")
     dlg.locator('[data-testid="enviar-cotizacion"]').click()
     adm.wait_for_selector('[role="dialog"]', state="detached", timeout=8000)
@@ -77,6 +85,16 @@ def flujo(browser):
     cli.wait_for_selector('[data-testid="panel-cotizada"]')
     ok(cli.locator('[data-testid="total"]').inner_text().startswith("$1,740.00"), "el solicitante ve el desglose y el total con IVA")
     cli.locator('[data-testid="aceptar"]').click()
+    cli.locator('[data-testid="acepto-terminos"]').check()
+    cli.locator('[data-testid="aceptacion-siguiente"]').click()
+    caja = cli.locator('[data-testid="lienzo-firma"]').bounding_box()
+    cli.mouse.move(caja["x"] + 30, caja["y"] + 90)
+    cli.mouse.down()
+    for dx, dy in ((80, 40), (140, 110), (200, 50), (260, 90)):
+        cli.mouse.move(caja["x"] + dx, caja["y"] + dy, steps=4)
+    cli.mouse.up()
+    cli.wait_for_function("() => !document.querySelector('[data-testid=aceptacion-siguiente]').disabled")
+    cli.locator('[data-testid="aceptacion-siguiente"]').click()
     cli.wait_for_selector('[data-testid="panel-pago"]')
 
     # ── 4 · Solicitante reporta su transferencia con comprobante ─────────────────────────────────────────────
@@ -107,7 +125,8 @@ def flujo(browser):
     ok(tinker(f"echo App\\Models\\Teatro::where('usuario_id',{uid})->pluck('nombre')->join(',');") == "Foro Uno", "solo se materializó el recinto aprobado (Foro Uno)")
     ok(tinker(f"echo App\\Models\\SolicitudRecinto::where('solicitud_id',{sid})->where('nombre','Foro Dos')->value('estatus_revision');") == "rechazado", "Foro Dos quedó rechazado con motivo")
     ok(tinker(f"echo (float) App\\Models\\Suscripcion::where('usuario_id',{uid})->value('monto_anual');") == str(RENTA_UNO), f"la suscripción nace con la renta recalculada (${RENTA_UNO})")
-    ok(tinker(f"echo (float) App\\Models\\Suscripcion::where('usuario_id',{uid})->value('comision_por_boleto');") == str(COMISION), f"con la comisión pactada (${COMISION})")
+    ok(tinker(f"echo (float) App\\Models\\Suscripcion::where('usuario_id',{uid})->value('comision_porcentaje');") == str(COMISION), f"con la comisión pactada ({COMISION} %)")
+    ok(tinker(f"echo App\\Models\\Suscripcion::where('usuario_id',{uid})->value('meses_contrato');") == "12", "y el contrato de 12 meses")
     ok(tinker(f"echo App\\Models\\User::find({uid})->rol;") == "organizador", "el solicitante pasó a rol organizador")
     consola_limpia(cli, "solicitante")
     consola_limpia(adm, "admin")

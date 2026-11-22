@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\SolicitudOrganizadorException;
+use App\Http\Requests\AceptarCotizacionRequest;
 use App\Http\Requests\SolicitudOrganizadorRequest;
 use App\Http\Resources\SolicitudResource;
 use App\Models\SolicitudOrganizador;
@@ -63,7 +64,15 @@ class SolicitudOrganizadorController extends Controller
 
     public function aceptarCotizacion(Request $request, $id): JsonResponse
     {
-        return $this->transicion($request, $id, fn ($s) => $this->solicitudes->aceptarCotizacion($s), 'Cotización aceptada. Queda pendiente la firma del contrato y la validación del pago.');
+        // Primero la propiedad (una solicitud ajena es 404), después la validación del cuerpo.
+        if (! $this->propia($request, $id)) {
+            return $this->noEncontrada();
+        }
+        $datos = app(AceptarCotizacionRequest::class);
+
+        return $this->transicion($request, $id, fn ($s) => $this->solicitudes->aceptarCotizacion(
+            $s, $request->user(), $datos->file('firma'), $datos->file('identificacion'), (string) $request->ip(),
+        ), 'Cotización aceptada. Queda pendiente la validación de tu identificación y de tu pago.');
     }
 
     public function declinarCotizacion(Request $request, $id): JsonResponse

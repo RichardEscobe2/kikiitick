@@ -128,6 +128,8 @@ class EventoController extends Controller
             'clasificacion' => $validated['clasificacion'] ?? null,
             'max_boletos_por_orden' => $validated['max_boletos_por_orden'] ?? CompraService::MAX_BOLETOS_POR_ORDEN,
             'comision_por_boleto' => $suscripcion->comision_por_boleto,
+            // RN-21: el porcentaje pactado en la suscripción se congela en el evento.
+            'comision_porcentaje' => $suscripcion->comision_porcentaje,
             // Un evento nace SIEMPRE en borrador: solo se activa al publicarlo (zonas y tarifas completas).
             'estatus' => 'borrador',
         ]);
@@ -348,7 +350,9 @@ class EventoController extends Controller
             'evento' => [
                 'id' => $evento->id, 'titulo' => $evento->titulo, 'subtitulo' => $evento->subtitulo, 'descripcion' => $evento->descripcion,
                 'categoria' => $evento->categoria, 'clasificacion' => $evento->clasificacion, 'duracion_minutos' => $evento->duracion_minutos, 'imagen_url' => $evento->imagen_url, 'fecha_hora' => $evento->fecha_hora,
-                'comision_por_boleto' => (float) $evento->comision_por_boleto,
+                // Con porcentaje el cargo de cada boleto viaja ya calculado en cada zona (`comision_unitaria`): el cliente no recalcula.
+                'comision_por_boleto' => $evento->comision_porcentaje !== null ? 0.0 : (float) $evento->comision_por_boleto,
+                'comision_porcentaje' => $evento->comision_porcentaje !== null ? (float) $evento->comision_porcentaje : null,
                 'max_boletos_por_orden' => (int) ($evento->max_boletos_por_orden ?: 7),
                 'apertura_puertas_minutos' => $evento->apertura_puertas_minutos,
             ],
@@ -359,7 +363,7 @@ class EventoController extends Controller
             ],
             'zonas' => $zonas->map(fn ($z) => [
                 'id' => $z->id, 'nombre_zona' => $z->nombre, 'nivel_proximidad' => $z->nivel_proximidad, 'color' => $z->color,
-                'precio_base' => (float) $z->precio_base, 'comision_unitaria' => (float) $z->comision_unitaria,
+                'precio_base' => (float) $z->precio_base, 'comision_unitaria' => $evento->comision_porcentaje !== null ? $evento->comisionPorBoleto((float) $z->precio_base) : (float) $z->comision_unitaria,
                 'capacidad_asientos' => (int) ($capacidad[$z->id] ?? 0),
             ])->values(),
             'asientos' => $asientos,

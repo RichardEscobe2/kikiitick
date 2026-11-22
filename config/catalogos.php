@@ -19,4 +19,10 @@ return [
         'D01' => 'Honorarios médicos, dentales y gastos hospitalarios',
         'CP01' => 'Pagos',
     ],
+
+    // Bancos por los 3 primeros dígitos de la CLABE (Banxico). Solo sugiere el banco; el cotizador permite ajustarlo.
+    'bancos' => [
+        '002' => 'Banamex', '012' => 'BBVA México', '014' => 'Santander', '021' => 'HSBC', '036' => 'Inbursa',
+        '044' => 'Scotiabank', '058' => 'Banregio', '062' => 'Afirme', '072' => 'Banorte', '127' => 'Banco Azteca', '137' => 'BanCoppel',
+    ],
 ];

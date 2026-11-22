@@ -70,7 +70,8 @@ class AdminSolicitudController extends Controller
 
     public function rechazar(Request $request, $id): JsonResponse
     {
-        $motivo = $request->validate(['motivo' => 'nullable|string|max:1000'])['motivo'] ?? null;
+        // El solicitante recibe este motivo tal cual: es obligatorio.
+        $motivo = $request->validate(['motivo' => 'required|string|min:10|max:1000'], ['motivo.required' => 'Escribe el motivo del rechazo: se lo enviamos al solicitante.', 'motivo.min' => 'El motivo debe tener al menos 10 caracteres.'])['motivo'];
 
         return $this->ejecutar($id, fn ($s) => $this->solicitudes->rechazar($s, $motivo), 'Solicitud rechazada.');
     }

@@ -89,6 +89,25 @@ export function useSolicitudWizard() {
         guardar: persistir,
         agregarRecinto: () => { if (estado.recintos.length < MAX_RECINTOS) { estado.recintos.push({ ...nuevoRecinto(), tipo: 'frontal' }); persistir(); } },
         quitarRecinto: (uid) => { estado.recintos = estado.recintos.filter((r) => r.uid !== uid); persistir(); },
+        /**
+         * «Volver a aplicar» tras un rechazo: copia datos fiscales, descripción y recintos (con su plano) de la solicitud
+         * cerrada al borrador, para corregir lo observado en lugar de capturar todo de nuevo. Los archivos se suben otra vez.
+         */
+        precargarDesde: (solicitud) => {
+            estado.datos = { ...datosVacios(), ...Object.fromEntries(Object.keys(datosVacios()).map((k) => [k, solicitud[k] ?? ''])) };
+            estado.datosListos = !!solicitud.rfc;
+            estado.recintos = (solicitud.recintos ?? []).slice(0, MAX_RECINTOS).map((r) => ({
+                ...nuevoRecinto(),
+                tipo: r.tipo_escenario ?? 'frontal',
+                nombre: r.nombre ?? '', ubicacion: r.ubicacion ?? '', ciudad: r.ciudad ?? '', capacidad_declarada: r.capacidad_declarada ?? '',
+                filas: Math.max(1, (r.filas ?? 2) - (r.tipo_escenario === 'centro' ? 0 : 1)), asientosPorFila: r.columnas ?? 20,
+                dimensionesTocadas: true,
+                plano: r.layout_json?.length ? { filas: r.filas, columnas: r.columnas, tipo_escenario: r.tipo_escenario, celdas: r.layout_json.map((c) => ({ fila: c.fila, columna: c.columna, tipo: c.tipo })) } : null,
+                editadoAMano: true,
+            }));
+            for (const k of TIPOS_DOCUMENTO) archivos[k] = null;
+            persistir();
+        },
         reiniciar: () => {
             estado.datos = datosVacios(); estado.recintos = []; estado.datosListos = false;
             for (const k of TIPOS_DOCUMENTO) archivos[k] = null;

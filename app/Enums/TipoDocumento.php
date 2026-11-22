@@ -12,6 +12,7 @@ enum TipoDocumento: string
     case ActaConstitutiva = 'acta_constitutiva';
     case Contrato = 'contrato';
     case ComprobantePago = 'comprobante_pago';
+    case FirmaDigital = 'firma_digital';
 
     /** @return array<int,string> */
     public static function values(): array

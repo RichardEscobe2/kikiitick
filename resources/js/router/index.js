@@ -37,6 +37,7 @@ const routes = [
             { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { guestOnly: true } },
             { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { guestOnly: true } },
             { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { requiresAuth: true } },
+            { path: '/terminos-organizadores', name: 'TerminosOrganizadores', component: () => import('../Views/TerminosOrganizadores.vue'), meta: {} },
             { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { requiresAuth: true } },
             { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('../Views/NotFound.vue') },
         ],

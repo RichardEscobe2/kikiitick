@@ -20,7 +20,10 @@ final class DocumentoResource extends JsonResource
             'nombre_original' => $this->nombre_original,
             'mime' => $this->mime,
             'tamano_bytes' => $this->tamano_bytes,
+            'estatus' => $this->estatus,
+            'motivo_rechazo' => $this->motivo_rechazo,
             'verificado_at' => $this->verificado_at?->toIso8601String(),
+            'revisado_at' => $this->revisado_at?->toIso8601String(),
             'subido_por' => $this->subido_por,
             'created_at' => $this->created_at?->toIso8601String(),
         ];

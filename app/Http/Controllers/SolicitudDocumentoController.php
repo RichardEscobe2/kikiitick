@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TipoDocumento;
+use App\Exceptions\SolicitudOrganizadorException;
+use App\Http\Requests\RechazarDocumentoRequest;
 use App\Http\Requests\SubirDocumentoRequest;
 use App\Http\Resources\DocumentoResource;
 use App\Models\SolicitudDocumento;
@@ -51,6 +53,18 @@ class SolicitudDocumentoController extends Controller
         return response()->json(['message' => 'Documento verificado.', 'documento' => DocumentoResource::make($doc)->resolve()]);
     }
 
+    /** A-01: el admin devuelve un documento con motivo obligatorio. */
+    public function rechazar(RechazarDocumentoRequest $request, $documentoId): JsonResponse
+    {
+        try {
+            $doc = $this->documentos->rechazar(SolicitudDocumento::findOrFail($documentoId), $request->user(), $request->validated('motivo'));
+        } catch (SolicitudOrganizadorException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errores], $e->status);
+        }
+
+        return response()->json(['message' => 'Documento rechazado. El solicitante recibió el motivo.', 'documento' => DocumentoResource::make($doc)->resolve()]);
+    }
+
     /** Emite el enlace firmado (10 min) de un documento que el usuario puede ver. */
     public function enlace(Request $request, $solicitudId, $documentoId): JsonResponse
     {
@@ -78,7 +92,11 @@ class SolicitudDocumentoController extends Controller
 
     private function guardar(SubirDocumentoRequest $request, SolicitudOrganizador $s): JsonResponse
     {
-        $doc = $this->documentos->guardar($s, TipoDocumento::from($request->validated('tipo')), $request->file('archivo'), $request->user());
+        try {
+            $doc = $this->documentos->guardar($s, TipoDocumento::from($request->validated('tipo')), $request->file('archivo'), $request->user());
+        } catch (SolicitudOrganizadorException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errores], $e->status);
+        }
 
         return response()->json(['message' => 'Documento guardado.', 'documento' => DocumentoResource::make($doc)->resolve()], 201);
     }

@@ -13,11 +13,12 @@ class Suscripcion extends Model
 
     protected $table = 'suscripciones';
 
-    protected $fillable = ['usuario_id', 'solicitud_id', 'monto_anual', 'comision_por_boleto', 'vigente_desde', 'vigente_hasta', 'estatus'];
+    protected $fillable = ['usuario_id', 'solicitud_id', 'monto_anual', 'comision_por_boleto', 'comision_porcentaje', 'meses_contrato', 'vigente_desde', 'vigente_hasta', 'estatus'];
 
     protected $casts = [
         'monto_anual' => 'decimal:2',
         'comision_por_boleto' => 'decimal:2',
+        'comision_porcentaje' => 'decimal:2',
         'vigente_desde' => 'date',
         'vigente_hasta' => 'date',
     ];

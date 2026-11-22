@@ -58,11 +58,11 @@ const PUERTA = { label: 'Control de acceso', to: '/puerta', icon: DoorOpen };
 /** Opciones del menú de cuenta por rol: arreglo de grupos. «Cerrar sesión» lo añade siempre el propio menú. */
 export const MENU_CUENTA = {
     cliente: [[MIS_BOLETOS, MI_PERFIL], [SOLICITAR, MIS_SOLICITUDES]],
-    // El admin conserva por RBAC la operación del organizador (soporte y supervisión): todo vive en este menú.
+    // El admin gobierna la plataforma B2B, no opera recintos ni eventos ni taquillas: su menú es de gobierno. Conserva por
+    // RBAC el acceso por URL a las áreas del organizador y de sitio (soporte técnico), pero no las ofrece aquí (menú ≠ permiso).
     admin: [
         AREAS.admin.secciones,
-        [DASHBOARD, RECINTOS, EVENTOS, TAQUILLAS, POS, PUERTA],
-        [EXPLORAR, MIS_BOLETOS, MI_PERFIL],
+        [EXPLORAR, MI_PERFIL],
     ],
     organizador: [
         [DASHBOARD, RECINTOS, EVENTOS, TAQUILLAS],

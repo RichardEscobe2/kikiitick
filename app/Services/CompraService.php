@@ -95,7 +95,7 @@ class CompraService
                 'etiqueta' => $f->codigo ?: $f->fila.$f->numero,
                 'nombre_zona' => $f->zona_nombre,
                 'precio_base' => (float) $f->precio_base,
-                'comision' => round((float) $evento->comision_por_boleto + (float) $f->comision_zona, 2),
+                'comision' => $evento->comisionPorBoleto((float) $f->precio_base, (float) $f->comision_zona),
             ])->all(),
             'expira_en' => $expiraEn,
             'segundos_restantes' => max(0, (int) $ahora->diffInSeconds($expiraEn, false)),
@@ -225,7 +225,7 @@ class CompraService
             }
 
             $lineas = $this->cargarLineas($eventoId, $asientoIds);
-            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, (float) $evento->comision_por_boleto);
+            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, $evento);
 
             // RN-11: estado inicial 'pendiente'; el Módulo 5 lo confirma a 'pagado' solo tras la pasarela.
             $venta = Venta::create([
@@ -422,7 +422,7 @@ class CompraService
 
             $lineas = $this->cargarLineas($eventoId, $asientoIds);
             // R-01 / RN-09: la venta en taquilla física no cobra comisión de plataforma (ni la del evento ni la de la zona).
-            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, 0.0, exento: true);
+            [$montoNeto, $totalComisiones, $montoTotal] = $this->totales($lineas, $evento, exento: true);
             $ahora = Carbon::now();
 
             $venta = Venta::create([
@@ -520,10 +520,10 @@ class CompraService
     }
 
     /** @return array{0:float,1:float,2:float} [neto, comisiones, total] */
-    private function totales(Collection $lineas, float $comisionPorBoleto, bool $exento = false): array
+    private function totales(Collection $lineas, Evento $evento, bool $exento = false): array
     {
         $neto = round((float) $lineas->sum(fn ($l) => (float) $l->precio_base), 2);
-        $comisiones = $exento ? 0.0 : round($lineas->sum(fn ($l) => $comisionPorBoleto + (float) $l->comision_zona), 2);
+        $comisiones = $exento ? 0.0 : round($lineas->sum(fn ($l) => $evento->comisionPorBoleto((float) $l->precio_base, (float) $l->comision_zona)), 2);
 
         return [$neto, $comisiones, round($neto + $comisiones, 2)];
     }
@@ -531,8 +531,6 @@ class CompraService
     /** Una línea por butaca (precio/comisión/zona congelados) + un boleto (acceso) firmado por butaca. */
     private function registrarLineasYAccesos(Venta $venta, Evento $evento, Collection $lineas, bool $exento = false): void
     {
-        $comision = (float) $evento->comision_por_boleto;
-
         foreach ($lineas as $l) {
             $detalle = DetalleVenta::create([
                 'venta_id' => $venta->id,
@@ -541,8 +539,8 @@ class CompraService
                 'zona_evento_id' => $l->zona_id,
                 'zona_nombre' => $l->zona_nombre,
                 'precio_unitario' => $l->precio_base,
-                // Comisión efectiva de ESTE boleto: fija del evento + la de su zona (congelada).
-                'comision_unitaria' => $exento ? 0.0 : round($comision + (float) $l->comision_zona, 2),
+                // Comisión efectiva de ESTE boleto (RN-21, % del precio; congelada en la línea).
+                'comision_unitaria' => $exento ? 0.0 : $evento->comisionPorBoleto((float) $l->precio_base, (float) $l->comision_zona),
                 'cantidad' => 1,
                 'subtotal' => $l->precio_base,
             ]);

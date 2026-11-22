@@ -18,6 +18,8 @@ final class SuscripcionResource extends JsonResource
             'id' => $this->id,
             'monto_anual' => (float) $this->monto_anual,
             'comision_por_boleto' => (float) $this->comision_por_boleto,
+            'comision_porcentaje' => (float) $this->comision_porcentaje,
+            'meses_contrato' => $this->meses_contrato,
             'vigente_desde' => $this->vigente_desde->toDateString(),
             'vigente_hasta' => $this->vigente_hasta->toDateString(),
             // El estatus sale de la fecha, no del valor guardado (el comando diario puede ir un día atrasado).

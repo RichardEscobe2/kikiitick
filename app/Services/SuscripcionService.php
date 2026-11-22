@@ -68,13 +68,17 @@ class SuscripcionService
             : (float) $solicitud->monto_anual_cotizado;
 
         $desde = today();
+        $meses = (int) ($solicitud->meses_contrato ?: config('kikitick.contrato_meses_defecto'));
         $suscripcion = Suscripcion::create([
             'usuario_id' => $solicitud->usuario_id,
             'solicitud_id' => $solicitud->id,
             'monto_anual' => $monto,
-            'comision_por_boleto' => (float) ($solicitud->comision_por_boleto_cotizada ?? 0),
+            'comision_por_boleto' => (float) ($solicitud->comision_por_boleto_cotizada ?? 0),   // monto fijo heredado
+            // RN-21 / RN-22: porcentaje pactado y duración del contrato en meses.
+            'comision_porcentaje' => (float) ($solicitud->comision_porcentaje ?? config('kikitick.comision_defecto')),
+            'meses_contrato' => $meses,
             'vigente_desde' => $desde,
-            'vigente_hasta' => $desde->copy()->addYear(),
+            'vigente_hasta' => $desde->copy()->addMonths($meses),
             'estatus' => 'activa',
         ]);
 

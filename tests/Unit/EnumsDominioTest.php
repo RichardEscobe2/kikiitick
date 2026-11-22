@@ -51,7 +51,7 @@ class EnumsDominioTest extends TestCase
     public function test_tipos_de_documento_y_categorias(): void
     {
         $this->assertSame(
-            ['constancia_fiscal', 'identificacion_oficial', 'acta_constitutiva', 'contrato', 'comprobante_pago'],
+            ['constancia_fiscal', 'identificacion_oficial', 'acta_constitutiva', 'contrato', 'comprobante_pago', 'firma_digital'],
             TipoDocumento::values()
         );
         $this->assertContains('StandUp', CategoriaEvento::values(), 'valor persistido por el wizard actual');

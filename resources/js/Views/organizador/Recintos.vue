@@ -41,7 +41,7 @@ onMounted(async () => {
       </div>
       <dl class="grid gap-4 text-sm sm:grid-cols-4">
         <div><dt class="text-xs text-ink-muted">Monto anual</dt><dd class="font-bold text-ink"><MoneyText :valor="sus.monto_anual" /></dd></div>
-        <div><dt class="text-xs text-ink-muted">Comisión por boleto</dt><dd class="font-bold text-ink"><MoneyText :valor="sus.comision_por_boleto" /></dd></div>
+        <div><dt class="text-xs text-ink-muted">Comisión por boleto</dt><dd class="font-bold text-ink">{{ sus.comision_porcentaje }} % del precio</dd></div>
         <div><dt class="text-xs text-ink-muted">Vigencia</dt><dd class="font-bold text-ink">{{ fecha(sus.vigente_desde) }} al {{ fecha(sus.vigente_hasta) }}</dd></div>
         <div><dt class="text-xs text-ink-muted">Días restantes</dt><dd class="font-bold text-ink">{{ sus.dias_restantes }}</dd></div>
       </dl>

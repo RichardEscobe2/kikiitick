@@ -80,26 +80,91 @@ describe('MisSolicitudes', () => {
 });
 
 describe('CotizadorModal', () => {
-    it('calcula en vivo renta + IVA 16 % y envía la renta por recinto', async () => {
-        api.put.mockResolvedValue({ message: 'Cotización enviada.' });
-        const w = mount(CotizadorModal, { props: { modelValue: false, solicitud: SOL() }, global: { stubs } , attachTo: document.body });
+    const REGLAS = { reglas: { comision_defecto: 6, comision_maxima: 12, contrato_meses_defecto: 12, contrato_meses_maximo: 30, pago: { banco: 'BBVA México', beneficiario: 'KikiiTick SA', clabe: '012180001234567899' } }, bancos: [{ clave: '012', descripcion: 'BBVA México' }, { clave: '072', descripcion: 'Banorte' }] };
+    // Se vuelve a consultar el DOM en cada paso: el formulario se re-renderiza al teclear.
+    const llenarRentas = async (w, valor = '1000') => { for (let i = 0; i < 2; i++) await w.findAll('[data-testid="renta"]')[i].setValue(valor); };
+    const abrir = async (sol = SOL()) => {
+        api.get.mockResolvedValue(REGLAS);
+        const w = mount(CotizadorModal, { props: { modelValue: false, solicitud: sol }, global: { stubs }, attachTo: document.body });
         await w.setProps({ modelValue: true });
         await flushPromises();
-        const rentas = w.findAll('input[type="number"]');
-        await rentas[0].setValue('1000');
-        await rentas[1].setValue('500');
-        expect(w.find('[data-testid="subtotal"]').text()).toBe('$1,500.00 MXN');
-        expect(w.find('[data-testid="iva"]').text()).toBe('$240.00 MXN');
-        expect(w.find('[data-testid="total"]').text()).toBe('$1,740.00 MXN');
-        expect(w.find('[data-testid="enviar-cotizacion"]').attributes('disabled')).toBeDefined(); // falta comisión
-        await rentas[2].setValue('12');
+
+        return w;
+    };
+
+    it('la renta lleva separador de miles, viaja como número y el IVA se calcula en vivo', async () => {
+        const w = await abrir();
+        await w.findAll('[data-testid="renta"]')[0].setValue('150000.5');
+        await w.findAll('[data-testid="renta"]')[1].setValue('1000');
+        await flushPromises();
+        expect(w.findAll('[data-testid="renta"]')[0].element.value).toBe('150,000.5');
+        expect(w.find('[data-testid="subtotal"]').text()).toBe('$151,000.50 MXN');
+        expect(w.find('[data-testid="iva"]').text()).toBe('$24,160.08 MXN');
+        api.put.mockResolvedValue({ message: 'Cotización enviada.' });
         await w.find('form').trigger('submit');
         await flushPromises();
         const [url, cuerpo] = api.put.mock.calls[0];
         expect(url).toBe('/api/admin/solicitudes-organizador/5/cotizar');
-        expect(cuerpo.rentas_por_recinto).toEqual({ 1: 1000, 2: 500 });
-        expect(cuerpo.comision_por_boleto_cotizada).toBe(12);
+        expect(cuerpo.rentas_por_recinto).toEqual({ 1: 150000.5, 2: 1000 });
         expect(w.emitted('cotizada')).toBeTruthy();
+    });
+
+    it('comisión: 6 % por defecto, lista 6/8/10/12 y «Otro» con tope 12 %', async () => {
+        const w = await abrir();
+        const sel = w.find('[data-testid="comision"]');
+        expect(sel.element.value).toBe('6');
+        expect(sel.findAll('option').map((o) => o.text())).toEqual(['6 %', '8 %', '10 %', '12 %', 'Otro…']);
+        await sel.setValue('otro');
+        await w.find('[data-testid="comision-otro"]').setValue('12.5');
+        await w.find('form').trigger('submit');
+        expect(w.text()).toContain('La comisión no puede ser mayor a 12 %.');
+        expect(api.put).not.toHaveBeenCalled();
+        await w.find('[data-testid="comision-otro"]').setValue('7.5');
+        await llenarRentas(w);
+        await w.find('form').trigger('submit');
+        await flushPromises();
+        expect(api.put.mock.calls[0][1].comision_porcentaje).toBe(7.5);
+    });
+
+    it('contrato: 12 meses por defecto, 1–12 y «Otra» hasta 30 meses', async () => {
+        const w = await abrir();
+        const sel = w.find('[data-testid="meses"]');
+        expect(sel.element.value).toBe('12');
+        expect(sel.findAll('option')).toHaveLength(13);
+        await sel.setValue('otra');
+        await w.find('[data-testid="meses-otra"]').setValue('36');
+        await w.find('form').trigger('submit');
+        expect(w.text()).toContain('La vigencia máxima del contrato es de 30 meses.');
+        await w.find('[data-testid="meses-otra"]').setValue('30');
+        await llenarRentas(w);
+        api.put.mockResolvedValue({ message: 'ok' });
+        await w.find('form').trigger('submit');
+        await flushPromises();
+        expect(api.put.mock.calls[0][1].meses_contrato).toBe(30);
+    });
+
+    it('cuenta para el pago: CLABE con dígito verificador, banco sugerido y referencia automática', async () => {
+        const w = await abrir();
+        const clabe = w.find('[data-testid="clabe"]');
+        expect(clabe.element.value).toBe('012 180 00123456789 9');
+        expect(w.find('[data-testid="banco"]').element.value).toBe('BBVA México');
+        expect(w.find('[data-testid="referencia"]').text()).toBe('KT-000005');
+        await clabe.setValue('072180001234567890');   // dígito verificador incorrecto
+        await w.find('form').trigger('submit');
+        expect(w.text()).toContain('La CLABE debe tener 18 dígitos y un dígito verificador válido.');
+        expect(api.put).not.toHaveBeenCalled();
+        await clabe.setValue('0721 8000 1234 5678 91');   // válida (Banorte)
+        await flushPromises();
+        expect(w.find('[data-testid="banco"]').element.value).toBe('Banorte');
+    });
+
+    it('envía el cuerpo completo con la CLABE sin espacios', async () => {
+        const w = await abrir();
+        await llenarRentas(w);
+        api.put.mockResolvedValue({ message: 'ok' });
+        await w.find('form').trigger('submit');
+        await flushPromises();
+        expect(api.put.mock.calls[0][1]).toMatchObject({ comision_porcentaje: 6, meses_contrato: 12, vigencia_dias: 15, datos_bancarios: { banco: 'BBVA México', beneficiario: 'KikiiTick SA', clabe: '012180001234567899' } });
     });
 });
 
@@ -124,6 +189,87 @@ describe('AprobarRecintos', () => {
         await flushPromises();
         expect(api.put).toHaveBeenCalledWith('/api/admin/solicitudes-organizador/5/aprobar', { recintos_aprobados: [1], motivos: { 2: 'Plano incompleto' } }, { silencioso: true });
         expect(w.emitted('aprobada')).toBeTruthy();
+    });
+});
+
+describe('Expediente · revisión de documentos y cotizador (RN-27)', () => {
+    const REQ = (a, b, c) => [{ tipo: 'constancia_fiscal', presente: true, estatus: a }, { tipo: 'identificacion_oficial', presente: true, estatus: b }, { tipo: 'acta_constitutiva', presente: c !== 'faltante', estatus: c }];
+    const DOCS = [
+        { id: 3, tipo: 'constancia_fiscal', nombre_original: 'c.pdf', estatus: 'verificado' },
+        { id: 4, tipo: 'identificacion_oficial', nombre_original: 'ine.pdf', estatus: 'pendiente' },
+        { id: 5, tipo: 'acta_constitutiva', nombre_original: 'acta.pdf', estatus: 'rechazado', motivo_rechazo: 'Está incompleta.' },
+    ];
+    const montar = async (extra = {}) => {
+        const s = SOL({ documentos: DOCS, documentos_requeridos: REQ('verificado', 'pendiente', 'rechazado'), puede_cotizar: false, ...extra });
+        api.get.mockResolvedValue(s);
+        const w = mount(SolicitudExpediente, { global: { stubs }, attachTo: document.body });
+        await flushPromises();
+
+        return { w, s };
+    };
+
+    it('con documentos sin verificar no se puede cotizar: contador, motivo visible y botón bloqueado', async () => {
+        const { w } = await montar();
+        expect(w.find('[data-testid="contador-requisitos"]').text()).toBe('1 de 3');
+        const boton = w.find('[data-testid="cotizar"]');
+        expect(boton.attributes('disabled')).toBeDefined();
+        expect(boton.attributes('aria-describedby')).toBe('motivo-cotizar');
+        expect(w.find('#motivo-cotizar').text()).toContain('Verifica los 3 documentos');
+    });
+
+    it('con los requeridos verificados habilita Cotizar', async () => {
+        const { w } = await montar({ puede_cotizar: true, documentos_requeridos: REQ('verificado', 'verificado', 'verificado') });
+        expect(w.find('[data-testid="cotizar"]').attributes('disabled')).toBeUndefined();
+        expect(w.find('[data-testid="motivo-cotizar"]').exists()).toBe(false);
+    });
+
+    it('cada documento muestra su estatus con texto y el motivo de un rechazo', async () => {
+        const { w } = await montar();
+        const filas = w.findAll('[data-testid="documento"]');
+        expect(filas.map((f) => f.find('[data-testid="estatus-documento"]').text())).toEqual(['Verificado', 'Pendiente', 'Rechazado']);
+        expect(filas[2].find('[data-testid="motivo-documento"]').text()).toContain('Está incompleta.');
+        expect(filas[0].find('[data-testid="verificar"]').exists()).toBe(false);
+        expect(filas[1].find('[data-testid="verificar"]').exists()).toBe(true);
+        expect(filas[2].find('[data-testid="rechazar"]').exists()).toBe(false);
+    });
+
+    it('rechazar un documento exige el motivo y lo envía a la API', async () => {
+        const { w } = await montar();
+        await w.findAll('[data-testid="documento"]')[1].find('[data-testid="rechazar"]').trigger('click');
+        const modal = document.querySelector('[role="dialog"]');
+        expect(modal.textContent).toContain('¿Rechazar este documento?');
+        const confirmar = [...modal.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Rechazar documento');
+        confirmar.click();
+        await flushPromises();
+        expect(api.put).not.toHaveBeenCalled();   // sin motivo no se envía
+        const campo = modal.querySelector('textarea, input[type="text"]');
+        campo.value = 'La identificación está vencida.';
+        campo.dispatchEvent(new Event('input'));
+        api.put.mockResolvedValue({ message: 'Documento rechazado.' });
+        confirmar.click();
+        await flushPromises();
+        expect(api.put).toHaveBeenCalledWith('/api/admin/solicitud-documentos/4/rechazar', { motivo: 'La identificación está vencida.' }, { silencioso: true });
+    });
+
+    it('una solicitud cerrada solo permite descargar', async () => {
+        const { w } = await montar({ estatus: 'rechazada' });
+        const fila = w.findAll('[data-testid="documento"]')[1];
+        expect(fila.find('[data-testid="verificar"]').exists()).toBe(false);
+        expect(fila.find('[data-testid="rechazar"]').exists()).toBe(false);
+        expect(fila.find('button[aria-label^="Descargar"]').exists()).toBe(true);
+    });
+
+    it('muestra la aceptación formal con la evidencia (huella, versión, IP) y la firma', async () => {
+        api.get.mockImplementation(async (u) => (u.includes('/enlace') ? { url: 'https://x/firma.png' } : SOL({ estatus: 'en_espera_pago', documentos: [{ id: 8, tipo: 'firma_digital', nombre_original: 'firma.png', estatus: 'pendiente' }], aceptacion: { terminos_version: '2026-11', aceptada_en: '2030-03-01T10:00:00Z', huella: 'abcdef0123456789', ip: '10.0.0.7' }, comision_porcentaje: 8, meses_contrato: 18, monto_anual_cotizado: 100, iva: 16, total_con_iva: 116, referencia_pago: 'KT-000005', datos_bancarios: { banco: 'BBVA México', beneficiario: 'KikiiTick', clabe: '012180001234567899' } })));
+        const w = mount(SolicitudExpediente, { global: { stubs }, attachTo: document.body });
+        await flushPromises();
+        const caja = w.find('[data-testid="aceptacion"]');
+        expect(caja.text()).toContain('2026-11');
+        expect(caja.text()).toContain('abcdef0123456789');
+        expect(caja.text()).toContain('10.0.0.7');
+        expect(caja.find('[data-testid="firma-previa"]').attributes('src')).toBe('https://x/firma.png');
+        expect(w.find('[data-testid="comision-cotizada"]').text()).toBe('8 % del precio');
+        expect(w.find('[data-testid="meses-cotizados"]').text()).toBe('18 meses');
     });
 });
 
@@ -179,6 +325,19 @@ describe('Usuarios', () => {
         await w.find('[data-testid="guardar-pass"]').trigger('click');
         await flushPromises();
         expect(api.put).toHaveBeenLastCalledWith('/api/admin/usuarios/9/contrasena', { contrasena: 'Segura1!x' }, { silencioso: true });
+    });
+
+    it('RN-23: una cuenta de administrador protegida no ofrece cambiar rol, restablecer ni eliminar', async () => {
+        api.get.mockImplementation(async (u) => (u.endsWith('resumen') ? RES : { data: [{ id: 1, nombre: 'Admin Uno', correo: 'a@e.com', rol: 'admin', estatus_organizador: 'ninguno', protegido: true }, { ...U, protegido: false }], meta: { current_page: 1, last_page: 1, total: 2, per_page: 25 } }));
+        const w = mount(Usuarios, { global: { stubs }, attachTo: document.body });
+        await flushPromises();
+        const filas = w.findAll('tbody tr');
+        expect(filas[0].find('[data-testid="cuenta-protegida"]').exists()).toBe(true);
+        expect(filas[0].find('[data-testid="cuenta-protegida"]').attributes('aria-label')).toContain('no se puede degradar, eliminar ni restablecer');
+        expect(filas[0].findAll('button')).toHaveLength(0);
+        expect(w.find('button[aria-label="Cambiar rol de Admin Uno"]').exists()).toBe(false);
+        expect(w.find('button[aria-label="Eliminar a Admin Uno"]').exists()).toBe(false);
+        expect(filas[1].findAll('button')).toHaveLength(3);
     });
 
     it('filtra por rol con la API y elimina tras confirmar', async () => {

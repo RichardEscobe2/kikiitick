@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Venta;
+use App\Support\FrontendUrl;
 use Endroid\QrCode\Color\Color;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
@@ -61,12 +62,6 @@ class ConfirmacionCompraMail extends Mailable
 
     private function urlConfirmacion(): string
     {
-        $frontendUrl = trim((string) config('app.frontend_url'));
-
-        if ($frontendUrl !== '' && ! preg_match('#^https?://#i', $frontendUrl)) {
-            $frontendUrl = 'https://'.$frontendUrl;
-        }
-
-        return rtrim($frontendUrl, '/').'/confirmacion/'.$this->venta->id;
+        return FrontendUrl::para('/confirmacion/'.$this->venta->id);
     }
 }

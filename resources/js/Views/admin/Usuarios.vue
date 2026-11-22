@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { KeyRound, Trash2, UserCog } from 'lucide-vue-next';
+import { KeyRound, ShieldCheck, Trash2, UserCog } from 'lucide-vue-next';
 import BentoGrid from '../../Components/ui/BentoGrid.vue';
 import BentoKpiCard from '../../Components/ui/BentoKpiCard.vue';
 import ConfirmModal from '../../Components/ui/ConfirmModal.vue';
@@ -11,6 +11,7 @@ import ModalBase from '../../Components/ui/ModalBase.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { ROLES_ETIQUETA } from '../../config/navConfig';
 import { useApi } from '../../composables/useApi';
+import { requisitosContrasena } from '../../composables/useSaneoFormulario';
 import { useToast } from '../../composables/useToast';
 
 const api = useApi();
@@ -23,7 +24,6 @@ const COLUMNAS = [
   { key: 'estatus_organizador', label: 'Organizador' },
   { key: 'acciones', label: 'Acciones', align: 'right' },
 ];
-const REGLAS_PASSWORD = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{8,}$/;
 
 const resumen = ref(null);
 const usuarios = ref([]);
@@ -74,7 +74,7 @@ const guardarRol = async () => {
 };
 const abrirPass = (u) => { modalPass.value = u; pass.value = ''; errorModal.value = ''; };
 const guardarPass = async () => {
-  if (!REGLAS_PASSWORD.test(pass.value)) { errorModal.value = 'Mínimo 8 caracteres, con una mayúscula, un número y un carácter especial.'; return; }
+  if (!requisitosContrasena(pass.value).every((r) => r.cumplido)) { errorModal.value = 'Mínimo 8 caracteres, con mayúscula, minúscula, número y un carácter especial.'; return; }
   try {
     await api.put(`/api/admin/usuarios/${modalPass.value.id}/contrasena`, { contrasena: pass.value }, { silencioso: true });
     toast.exito('Contraseña restablecida.');
@@ -123,7 +123,9 @@ onMounted(() => { cargar(); cargarResumen(); });
       <template #celda-rol="{ fila }">{{ ROLES_ETIQUETA[fila.rol] ?? fila.rol }}</template>
       <template #celda-estatus_organizador="{ fila }"><StatusBadge dominio="organizador" :valor="fila.estatus_organizador" /></template>
       <template #celda-acciones="{ fila }">
-        <span class="inline-flex gap-1">
+        <!-- RN-23: una cuenta administradora no se degrada, no se elimina y no se le restablece la contraseña; el servidor lo decide (`protegido`). -->
+        <span v-if="fila.protegido" data-testid="cuenta-protegida" class="badge-neutral" :aria-label="`${fila.nombre} es una cuenta de administrador protegida: no se puede degradar, eliminar ni restablecer su contraseña desde aquí`" title="Cuenta protegida"><ShieldCheck class="size-3.5" aria-hidden="true" /> Cuenta protegida</span>
+        <span v-else class="inline-flex gap-1">
           <button type="button" class="btn-ghost px-2 py-1" :aria-label="`Cambiar rol de ${fila.nombre}`" @click="abrirRol(fila)"><UserCog class="size-4" aria-hidden="true" /></button>
           <button type="button" class="btn-ghost px-2 py-1" :aria-label="`Restablecer contraseña de ${fila.nombre}`" @click="abrirPass(fila)"><KeyRound class="size-4" aria-hidden="true" /></button>
           <button type="button" class="btn-ghost px-2 py-1" :aria-label="`Eliminar a ${fila.nombre}`" @click="aEliminar = fila"><Trash2 class="size-4" aria-hidden="true" /></button>

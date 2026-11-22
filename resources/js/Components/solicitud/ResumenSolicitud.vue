@@ -12,7 +12,9 @@ defineProps({
   solicitud: { type: Object, required: true },
 });
 
-const TIPOS_DOC = { constancia_fiscal: 'Constancia fiscal', identificacion_oficial: 'Identificación oficial', acta_constitutiva: 'Acta constitutiva', contrato: 'Contrato', comprobante_pago: 'Comprobante de pago' };
+const TIPOS_DOC = { constancia_fiscal: 'Constancia fiscal', identificacion_oficial: 'Identificación oficial', acta_constitutiva: 'Acta constitutiva', contrato: 'Contrato', comprobante_pago: 'Comprobante de pago', firma_digital: 'Firma digital' };
+const ESTATUS_DOC = { verificado: ['Verificado', 'text-cta dark:text-emerald-300'], rechazado: ['Devuelto', 'text-danger dark:text-rose-300'], pendiente: ['En revisión', 'text-ink-muted'] };
+const estatusDe = (d) => ESTATUS_DOC[d.estatus ?? (d.verificado_at ? 'verificado' : 'pendiente')] ?? ESTATUS_DOC.pendiente;
 const ESTILO = { asiento: 'bg-brand text-white', pasillo: 'bg-surface text-ink-muted border border-dashed border-line', escenario: 'bg-night-1 text-white', vacio: 'bg-transparent' };
 const TEXTO = { escenario: 'E', pasillo: '' };
 const ESCENARIO = { frontal: 'Frontal 2D', centro: 'Arena 360°' };
@@ -70,7 +72,7 @@ const tamanio = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Mat
       <ul v-if="solicitud.documentos?.length" class="mt-3 divide-y divide-line/50 text-sm">
         <li v-for="d in solicitud.documentos" :key="d.id" data-testid="resumen-documento" class="flex flex-wrap items-center justify-between gap-2 py-2">
           <span class="min-w-0"><span class="font-semibold text-ink">{{ TIPOS_DOC[d.tipo] ?? d.tipo }}</span><span class="block truncate text-xs text-ink-muted">{{ d.nombre_original }} · {{ tamanio(d.tamano_bytes) }}</span></span>
-          <span class="text-xs font-semibold" :class="d.verificado_at ? 'text-cta dark:text-emerald-300' : 'text-ink-muted'">{{ d.verificado_at ? 'Verificado' : 'En revisión' }}</span>
+          <span class="text-xs font-semibold" :class="estatusDe(d)[1]">{{ estatusDe(d)[0] }}</span>
         </li>
       </ul>
       <p v-else class="mt-2 text-sm text-ink-muted">Aún no hay documentos cargados.</p>

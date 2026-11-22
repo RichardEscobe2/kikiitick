@@ -102,6 +102,12 @@ class User extends Authenticatable
         return $this->hasMany(SolicitudOrganizador::class, 'usuario_id')->orderByDesc('id');
     }
 
+    /** RN-23: una cuenta administradora no puede eliminarse, degradarse ni tener su contraseña restablecida por otro admin. */
+    public function esAdministradorProtegido(): bool
+    {
+        return $this->rol === Rol::Admin->value;
+    }
+
     /** Su solicitud de organizador abierta (RN-25), si la hay: la más reciente de las que impiden abrir otra. */
     public function solicitudAbierta()
     {

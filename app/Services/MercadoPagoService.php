@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\PagoNoConfiguradoException;
 use App\Models\Venta;
+use App\Support\FrontendUrl;
 use MercadoPago\Client\Payment\PaymentClient;
 use MercadoPago\Client\Preference\PreferenceClient;
 use MercadoPago\Exceptions\MPApiException;
@@ -74,11 +75,7 @@ class MercadoPagoService
         // (o, en el mejor caso, ambiguo), rompiendo el redirect real de pago, no solo
         // el enlace del correo. El valor real de .env ya se corrigió, esta
         // normalización queda como defensa ante una futura mala configuración.
-        $frontendUrl = trim((string) config('app.frontend_url'));
-        if ($frontendUrl !== '' && ! preg_match('#^https?://#i', $frontendUrl)) {
-            $frontendUrl = 'https://'.$frontendUrl;
-        }
-        $frontendUrl = rtrim($frontendUrl, '/');
+        $frontendUrl = FrontendUrl::base();
 
         // 🛡️ Las 3 back_urls apuntan a la misma ConfirmacionCompra.vue: el estado real
         // del pago (pendiente/pagado/fallido) se re-consulta ahí contra NUESTRO backend

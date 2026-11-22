@@ -22,6 +22,16 @@ class CatalogoController extends Controller
             'categorias_auditoria' => array_map(fn (string $c) => ['valor' => $c, 'etiqueta' => AuditoriaService::etiqueta($c)], AuditoriaService::claves()),
             'clasificaciones' => Evento::CLASIFICACIONES,
             'metodos_pago_online' => ['tarjeta', 'oxxo'],
+            'bancos' => $lista(config('catalogos.bancos')),
+            // RN-21 / RN-22: una sola definición de las reglas del cotizador (el cliente no repite los números).
+            'reglas' => [
+                'comision_defecto' => (float) config('kikitick.comision_defecto'),
+                'comision_maxima' => (float) config('kikitick.comision_maxima'),
+                'contrato_meses_defecto' => (int) config('kikitick.contrato_meses_defecto'),
+                'contrato_meses_maximo' => (int) config('kikitick.contrato_meses_maximo'),
+                'terminos_version' => (string) config('kikitick.terminos_version'),
+                'pago' => config('kikitick.pago'),
+            ],
             'limites' => [
                 'max_boletos_por_orden' => CompraService::MAX_BOLETOS_POR_ORDEN,
                 'minutos_reserva' => CompraService::MINUTOS_RESERVA,

@@ -10,6 +10,8 @@ defineProps({
   /** Nombre accesible del botón y del menú. */
   etiqueta: { type: String, required: true },
   claseDisparador: { type: String, default: '' },
+  /** Ancho del panel (clases de Tailwind). */
+  clasePanel: { type: String, default: 'w-64' },
   /** Alineación del panel respecto del disparador. */
   alinear: { type: String, default: 'derecha', validator: (v) => ['derecha', 'izquierda'].includes(v) },
 });
@@ -77,8 +79,8 @@ defineExpose({ cerrar });
       ref="panel"
       role="menu"
       :aria-label="etiqueta"
-      class="absolute z-50 mt-2 w-64 overflow-hidden rounded-xl border border-line/60 bg-surface text-ink shadow-xl"
-      :class="alinear === 'derecha' ? 'right-0' : 'left-0'"
+      class="absolute z-50 mt-2 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line/60 bg-surface text-ink shadow-xl"
+      :class="[clasePanel, alinear === 'derecha' ? 'right-0' : 'left-0']"
       @keydown="alTeclearPanel"
       @click="alClicPanel"
     >

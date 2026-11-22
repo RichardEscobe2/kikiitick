@@ -18,12 +18,16 @@ trait CreaSolicitudesSaaS
         $s = SolicitudOrganizador::create([
             'usuario_id' => $cliente->id, 'tipo_solicitud' => $tipo, 'estatus' => $estatus,
             'razon_social' => 'Lucha Libre Neza S.A. de C.V.', 'rfc' => 'LLN210315AB7', 'telefono_contacto' => '5541928820',
-            'monto_anual_cotizado' => $total, 'comision_por_boleto_cotizada' => $comision,
+            'monto_anual_cotizado' => $total, 'comision_por_boleto_cotizada' => $comision, 'comision_porcentaje' => min($comision, 12), 'meses_contrato' => 12,
             'datos_bancarios_pago' => 'BBVA CLABE 012180001234567890', 'cotizada_at' => now()->subDay(),
             'aceptada_cliente_at' => $estatus === 'en_espera_pago' ? now() : null,
             'cotizacion_vigente_hasta' => now()->addDays(15),
             'pago_confirmado_at' => $estatus === 'en_espera_pago' ? now() : null,
         ]);
+        // Una solicitud ya aceptada lleva su evidencia de términos (RN-28); los documentos los añade quien lo necesite (`documentoDe`).
+        if ($estatus === 'en_espera_pago') {
+            $s->update(['terminos_version' => '2026-11', 'terminos_aceptados_at' => now(), 'aceptacion_ip' => '127.0.0.1', 'aceptacion_huella' => str_repeat('a', 64)]);
+        }
         foreach ($rentas as $i => $renta) {
             SolicitudRecinto::create([
                 'solicitud_id' => $s->id, 'nombre' => 'Recinto '.($i + 1), 'ubicacion' => 'CDMX', 'capacidad_declarada' => 12,

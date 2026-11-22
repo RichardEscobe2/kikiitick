@@ -57,11 +57,25 @@ final class SolicitudResource extends JsonResource
             'iva' => $iva,
             'total_con_iva' => $monto !== null ? round($monto + $iva, 2) : null,
             'comision_por_boleto_cotizada' => $this->comision_por_boleto_cotizada !== null ? (float) $this->comision_por_boleto_cotizada : null,
+            'comision_porcentaje' => $this->comision_porcentaje !== null ? (float) $this->comision_porcentaje : null,
+            'meses_contrato' => $this->meses_contrato,
+            'datos_bancarios' => $this->datos_bancarios,
+            'referencia_pago' => $this->referenciaPago(),
             'notas_cotizacion' => $this->notas_cotizacion,
             'cotizada_at' => $this->cotizada_at?->toIso8601String(),
             'cotizacion_vigente_hasta' => $this->cotizacion_vigente_hasta?->toIso8601String(),
             'cotizacion_vencida' => $this->estatus === SolicitudOrganizador::COTIZADA && (bool) $this->cotizacion_vigente_hasta?->isPast(),
             'aceptada_cliente_at' => $this->aceptada_cliente_at?->toIso8601String(),
+            // RN-28: evidencia de la aceptación formal. La IP y la huella completa solo las ve el administrador.
+            'aceptacion' => $this->terminos_aceptados_at ? array_filter([
+                'terminos_version' => $this->terminos_version,
+                'aceptada_en' => $this->terminos_aceptados_at->toIso8601String(),
+                'huella' => $this->aceptacion_huella ? substr($this->aceptacion_huella, 0, 16) : null,
+                'ip' => $request->user()?->esAdmin() ? $this->aceptacion_ip : null,
+            ], fn ($v) => $v !== null) : null,
+            // RN-27: requisitos para cotizar (el servidor es la puerta; el cliente solo lo muestra).
+            'documentos_requeridos' => $this->whenLoaded('documentos', fn () => $this->documentosRequeridos()),
+            'puede_cotizar' => $this->whenLoaded('documentos', fn () => $this->puedeCotizar()),
             // Pago y contrato
             'datos_bancarios_pago' => $this->datos_bancarios_pago,
             'pago_reportado_at' => $this->pago_reportado_at?->toIso8601String(),

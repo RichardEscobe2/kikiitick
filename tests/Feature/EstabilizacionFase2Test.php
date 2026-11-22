@@ -41,7 +41,7 @@ class EstabilizacionFase2Test extends TestCase
 
     /** Solo `auth:sanctum`: cada una autoriza dentro del controlador por propiedad o rol (revisadas una por una). */
     private const SOLO_AUTENTICADAS = [
-        'api/user', 'api/logout', 'api/boletos/reserva-activa', 'api/solicitudes-organizador/vigente', 'api/user/perfil', 'api/user/contrasena', 'api/perfil/datos-fiscales', 'api/mis-boletos',
+        'api/user', 'api/logout', 'api/solicitudes-organizador/{id}/comentarios', 'api/notificaciones', 'api/notificaciones/leer-todas', 'api/notificaciones/{id}/leida', 'api/boletos/reserva-activa', 'api/solicitudes-organizador/vigente', 'api/user/perfil', 'api/user/contrasena', 'api/perfil/datos-fiscales', 'api/mis-boletos',
         'api/ventas/{id}', 'api/ventas/{id}/simular-pago', 'api/boletos/reservar', 'api/boletos/comprar',
         'api/accesos/validar', 'api/solicitud-organizador', 'api/solicitudes-organizador', 'api/solicitudes-organizador/{id}',
         'api/solicitudes-organizador/{id}/aceptar-cotizacion', 'api/solicitudes-organizador/{id}/declinar-cotizacion',

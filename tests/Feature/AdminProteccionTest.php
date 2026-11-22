@@ -95,4 +95,66 @@ class AdminProteccionTest extends TestCase
 
         $this->assertDatabaseHas('usuarios', ['id' => $otro->id, 'deleted_at' => null]);
     }
+
+    // ───────── RN-23: ninguna cuenta admin se degrada ni se restablece ─────────
+
+    public function test_un_admin_no_puede_degradar_a_otro_admin(): void
+    {
+        $solicitante = User::factory()->admin()->create();
+        $objetivo = User::factory()->admin()->create();
+
+        $this->actingAs($solicitante)->putJson("/api/admin/usuarios/{$objetivo->id}/rol", ['rol' => 'cliente'])
+            ->assertForbidden()->assertJsonPath('codigo', 'admin_protegido');
+
+        $this->assertSame('admin', $objetivo->fresh()->rol);
+    }
+
+    public function test_un_admin_no_puede_degradarse_a_si_mismo(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->putJson("/api/admin/usuarios/{$admin->id}/rol", ['rol' => 'organizador'])->assertForbidden();
+        $this->assertSame('admin', $admin->fresh()->rol);
+    }
+
+    public function test_promover_a_un_cliente_a_admin_sigue_permitido_pero_despues_queda_protegido(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $cliente = User::factory()->create();
+
+        $this->actingAs($admin)->putJson("/api/admin/usuarios/{$cliente->id}/rol", ['rol' => 'admin'])->assertOk();
+        $this->actingAs($admin)->putJson("/api/admin/usuarios/{$cliente->id}/rol", ['rol' => 'cliente'])->assertForbidden();
+    }
+
+    public function test_no_se_restablece_la_contrasena_de_otro_admin_pero_si_la_de_otros_roles(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $otroAdmin = User::factory()->admin()->create();
+        $cliente = User::factory()->create();
+
+        $this->actingAs($admin)->putJson("/api/admin/usuarios/{$otroAdmin->id}/contrasena", ['contrasena' => 'Nueva#Clave2026'])->assertForbidden()->assertJsonPath('codigo', 'admin_protegido');
+        $this->actingAs($admin)->putJson("/api/admin/usuarios/{$cliente->id}/contrasena", ['contrasena' => 'Nueva#Clave2026'])->assertOk();
+    }
+
+    public function test_el_listado_marca_cuales_son_cuentas_protegidas(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $cliente = User::factory()->create();
+
+        $lista = collect($this->actingAs($admin)->getJson('/api/admin/usuarios')->assertOk()->json('data'));
+
+        $this->assertTrue($lista->firstWhere('id', $admin->id)['protegido']);
+        $this->assertFalse($lista->firstWhere('id', $cliente->id)['protegido']);
+    }
+
+    public function test_un_intento_sobre_un_admin_queda_en_la_bitacora_de_seguridad(): void
+    {
+        $solicitante = User::factory()->admin()->create();
+        $objetivo = User::factory()->admin()->create();
+
+        $nuevo = $this->contenidoNuevoDeAuditoria(fn () => $this->actingAs($solicitante)->putJson("/api/admin/usuarios/{$objetivo->id}/rol", ['rol' => 'cliente'])->assertForbidden());
+
+        $this->assertStringContainsString('AUDITORIA_SEGURIDAD: Intento no autorizado sobre una cuenta administradora', $nuevo);
+        $this->assertStringContainsString('"motivo":"degradacion_admin"', $nuevo);
+    }
 }

@@ -7,12 +7,13 @@ use App\Models\Suscripcion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreaSolicitudesSaaS;
+use Tests\Concerns\FlujoLegalSolicitud;
 use Tests\TestCase;
 
 /** Cotización por recinto (R-03), vigencia, aviso y confirmación de pago, cierre por quién y SolicitudResource. */
 class SolicitudFlujoB2BTest extends TestCase
 {
-    use CreaSolicitudesSaaS, RefreshDatabase;
+    use CreaSolicitudesSaaS, FlujoLegalSolicitud, RefreshDatabase;
 
     private User $admin;
 
@@ -26,9 +27,9 @@ class SolicitudFlujoB2BTest extends TestCase
     {
         $rentas ??= $s->recintos->mapWithKeys(fn ($r, $i) => [$r->id => 10000 * ($i + 1)])->all();
 
-        return $this->actingAs($this->admin)->putJson("/api/admin/solicitudes-organizador/{$s->id}/cotizar", array_merge([
-            'rentas_por_recinto' => $rentas, 'comision_por_boleto_cotizada' => 12, 'notas_cotizacion' => 'Propuesta 2026',
-        ], $extra));
+        $this->verificarRequeridos($s);
+
+        return $this->actingAs($this->admin)->putJson("/api/admin/solicitudes-organizador/{$s->id}/cotizar", $this->payloadCotizacion($rentas, array_merge(['comision_porcentaje' => 12], $extra)));
     }
 
     // ───────── Cotización por recinto ─────────
@@ -90,7 +91,7 @@ class SolicitudFlujoB2BTest extends TestCase
         $s = $this->solicitudEnEsperaPago($cliente, [1000], 5, 'cotizada');
         $s->update(['cotizacion_vigente_hasta' => now()->subMinute()]);
 
-        $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$s->id}/aceptar-cotizacion")
+        $this->aceptarFormal($cliente, $s)
             ->assertStatus(409)->assertJsonPath('message', fn ($m) => str_contains($m, 'venció'));
         $this->assertSame('cotizada', $s->fresh()->estatus);
     }
@@ -111,6 +112,8 @@ class SolicitudFlujoB2BTest extends TestCase
         $cliente = User::factory()->create();
         $s = $this->solicitudEnEsperaPago($cliente, [1000], 5);
         $s->update(['pago_confirmado_at' => null]);
+        $this->documentoDe($s, 'firma_digital');
+        $this->documentoDe($s, 'identificacion_oficial', 'verificado');
 
         $this->actingAs($cliente)->postJson("/api/solicitudes-organizador/{$s->id}/reportar-pago", ['referencia' => 'SPEI 0007-9912'])
             ->assertOk()->assertJsonPath('solicitud.estatus', 'en_espera_pago');

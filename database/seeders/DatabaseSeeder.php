@@ -105,6 +105,8 @@ class DatabaseSeeder extends Seeder
             'usuario_id' => $organizador->id,
             'monto_anual' => 48000.00,
             'comision_por_boleto' => 25.00,
+            'comision_porcentaje' => 6,   // RN-21: el modelo vigente es el porcentaje (el monto fijo queda como dato heredado)
+            'meses_contrato' => 12,
             'vigente_desde' => today(),
             'vigente_hasta' => today()->addYear(),
             'estatus' => 'activa',
@@ -328,6 +330,7 @@ class DatabaseSeeder extends Seeder
             'categoria' => $datosEvento['categoria'],
             'fecha_hora' => $datosEvento['fecha_hora'],
             'comision_por_boleto' => 25.00,
+            'comision_porcentaje' => 6,
             'estatus' => 'borrador',
         ]);
 

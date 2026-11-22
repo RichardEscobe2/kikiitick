@@ -11,10 +11,15 @@ use App\Models\SolicitudOrganizador;
 use App\Models\SolicitudRecinto;
 use App\Models\Teatro;
 use App\Models\User;
+use App\Notifications\CotizacionAceptadaNotification;
+use App\Notifications\CotizacionListaNotification;
+use App\Notifications\SolicitudRechazadaNotification;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 
 /**
@@ -39,6 +44,7 @@ class SolicitudOrganizadorService
         private readonly LayoutGeneratorService $generador,
         private readonly SuscripcionService $suscripciones,
         private readonly AuditoriaService $auditoria,
+        private readonly SolicitudDocumentoService $documentos,
     ) {}
 
     // ── Alta de la solicitud ─────────────────────────────────────────────────────
@@ -176,15 +182,20 @@ class SolicitudOrganizadorService
     // ── Cotización y contratación ────────────────────────────────────────────────
 
     /**
-     * Cotiza la solicitud: renta anual por recinto (el total se deriva), comisión por boleto y vigencia de la propuesta.
+     * Cotiza la solicitud: renta anual por recinto (el total se deriva), comisión en PORCENTAJE (RN-21), duración del
+     * contrato en MESES (RN-22), cuenta para el pago y vigencia de la propuesta. Exige los documentos requeridos ya
+     * VERIFICADOS (RN-27) y avisa al solicitante cuando la cotización queda lista.
      *
-     * @param  array{rentas_por_recinto:array<int|string,numeric>, comision_por_boleto_cotizada:numeric, vigencia_dias?:?int, notas_cotizacion?:?string, datos_bancarios_pago?:?string}  $d
+     * @param  array{rentas_por_recinto:array<int|string,numeric>, comision_porcentaje:numeric, meses_contrato:int, datos_bancarios:array{banco:string,beneficiario:string,clabe:string}, vigencia_dias?:?int, notas_cotizacion?:?string}  $d
      */
     public function cotizar(SolicitudOrganizador $solicitud, array $d): SolicitudOrganizador
     {
+        $this->exigirReglasComerciales((float) $d['comision_porcentaje'], (int) $d['meses_contrato']);
+
         $s = DB::transaction(function () use ($solicitud, $d) {
             $s = $this->bloquear($solicitud);
             $this->exigirTransicion($s, EstatusSolicitud::Cotizada, 'cotizar');
+            $this->exigirDocumentosVerificados($s);
 
             $recintos = $s->recintos()->get();
             $rentas = collect($d['rentas_por_recinto'])->mapWithKeys(fn ($monto, $id) => [(int) $id => round((float) $monto, 2)]);
@@ -198,23 +209,54 @@ class SolicitudOrganizadorService
                 $recinto->update(['renta_anual_cotizada' => $rentas[$recinto->id]]);
             }
 
+            $banco = $d['datos_bancarios'];
             $s->update([
                 'estatus' => SolicitudOrganizador::COTIZADA,
                 'monto_anual_cotizado' => $rentas->sum(),
-                'comision_por_boleto_cotizada' => $d['comision_por_boleto_cotizada'],
+                'comision_porcentaje' => round((float) $d['comision_porcentaje'], 2),
+                'meses_contrato' => (int) $d['meses_contrato'],
                 'notas_cotizacion' => $d['notas_cotizacion'] ?? null,
-                'datos_bancarios_pago' => $d['datos_bancarios_pago'] ?? $s->datos_bancarios_pago,
+                'datos_bancarios' => ['banco' => $banco['banco'], 'beneficiario' => $banco['beneficiario'], 'clabe' => preg_replace('/\s+/', '', $banco['clabe'])],
+                // Texto plano para lectores antiguos de la columna heredada.
+                'datos_bancarios_pago' => "Banco: {$banco['banco']}\nBeneficiario: {$banco['beneficiario']}\nCLABE: ".preg_replace('/\s+/', '', $banco['clabe'])."\nReferencia: {$s->referenciaPago()}",
                 'cotizada_at' => now(),
                 'cotizacion_vigente_hasta' => now()->addDays($d['vigencia_dias'] ?? config('kikitick.vigencia_cotizacion_dias')),
-                'aceptada_cliente_at' => null,
+                // Volver a cotizar anula cualquier aceptación anterior (y su evidencia).
+                'aceptada_cliente_at' => null, 'terminos_version' => null, 'terminos_aceptados_at' => null, 'aceptacion_ip' => null, 'aceptacion_huella' => null,
             ]);
 
             return $s->fresh('recintos');
         }, attempts: 3);
 
-        $this->auditar('Solicitud cotizada', $s, ['monto_anual' => (float) $s->monto_anual_cotizado, 'recintos' => $s->recintos->count()]);
+        $this->auditar('Solicitud cotizada', $s, ['monto_anual' => (float) $s->monto_anual_cotizado, 'recintos' => $s->recintos->count(), 'comision_porcentaje' => (float) $s->comision_porcentaje, 'meses' => (int) $s->meses_contrato]);
+
+        $total = round((float) $s->monto_anual_cotizado * (1 + (float) config('kikitick.iva')), 2);
+        $s->usuario?->notify(new CotizacionListaNotification($s->id, '$'.number_format($total, 2), $s->cotizacion_vigente_hasta->translatedFormat('d \\d\\e F \\d\\e Y')));
 
         return $s;
+    }
+
+    /** RN-21 y RN-22: la misma regla que el FormRequest, por si otra ruta llama a `cotizar()`. */
+    private function exigirReglasComerciales(float $comision, int $meses): void
+    {
+        $maxComision = (float) config('kikitick.comision_maxima');
+        if ($comision < 0 || $comision > $maxComision) {
+            throw new SolicitudOrganizadorException("La comisión no puede ser mayor a {$maxComision} %.", 422, ['comision_porcentaje' => ["La comisión debe estar entre 0 y {$maxComision} %."]]);
+        }
+        $maxMeses = (int) config('kikitick.contrato_meses_maximo');
+        if ($meses < 1 || $meses > $maxMeses) {
+            throw new SolicitudOrganizadorException("La vigencia máxima del contrato es de {$maxMeses} meses.", 422, ['meses_contrato' => ["La vigencia máxima del contrato es de {$maxMeses} meses."]]);
+        }
+    }
+
+    /** RN-27: no se cotiza mientras falte un documento requerido o no esté verificado. */
+    private function exigirDocumentosVerificados(SolicitudOrganizador $s): void
+    {
+        $s->load('documentos');
+        $pendientes = $s->documentosPendientes();
+        if ($pendientes !== []) {
+            throw new SolicitudOrganizadorException('Verifica los documentos requeridos antes de cotizar.', 422, ['documentos' => $pendientes]);
+        }
     }
 
     /** El admin registra (o corrige) los datos de pago mientras se firma el contrato (PDF del expediente) y se valida el pago. */
@@ -229,21 +271,54 @@ class SolicitudOrganizadorService
         }, attempts: 3);
     }
 
-    /** El solicitante acepta la cotización: queda en espera de firma de contrato y pago. */
-    public function aceptarCotizacion(SolicitudOrganizador $solicitud): SolicitudOrganizador
+    /**
+     * RN-28 · El solicitante acepta la cotización de forma vinculante: términos aceptados + firma digital (PNG) +
+     * identificación oficial (si no tiene una ya verificada), todo en UNA transacción. Deja evidencia: versión de
+     * términos, fecha, IP y una huella SHA-256 del contenido aceptado. Firma electrónica simple: el sistema guarda la
+     * evidencia, no dictamina su suficiencia jurídica.
+     */
+    public function aceptarCotizacion(SolicitudOrganizador $solicitud, User $usuario, UploadedFile $firma, ?UploadedFile $identificacion, string $ip): SolicitudOrganizador
     {
-        $s = DB::transaction(function () use ($solicitud) {
+        $s = DB::transaction(function () use ($solicitud, $usuario, $firma, $identificacion, $ip) {
             $s = $this->bloquear($solicitud);
             $this->exigirTransicion($s, EstatusSolicitud::EnEsperaPago, 'aceptar');
             if ($s->cotizacion_vigente_hasta && $s->cotizacion_vigente_hasta->isPast()) {
                 throw new SolicitudOrganizadorException('La cotización venció. Solicita una nueva cotización para continuar.', 409);
             }
-            $s->update(['estatus' => SolicitudOrganizador::EN_ESPERA_PAGO, 'aceptada_cliente_at' => now()]);
+
+            $s->load('documentos', 'recintos');
+            $ineVerificada = $s->documentos->contains(fn ($d) => $d->tipo === TipoDocumento::IdentificacionOficial->value && $d->estaVerificado());
+            if (! $ineVerificada && ! $identificacion) {
+                throw new SolicitudOrganizadorException('Adjunta tu identificación oficial vigente.', 422, ['identificacion' => ['Adjunta tu identificación oficial vigente.']]);
+            }
+
+            $docFirma = $this->documentos->guardar($s, TipoDocumento::FirmaDigital, $firma, $usuario);
+            if (! $ineVerificada && $identificacion) {
+                $this->documentos->guardar($s, TipoDocumento::IdentificacionOficial, $identificacion, $usuario);
+            }
+
+            $version = (string) config('kikitick.terminos_version');
+            $huella = hash('sha256', json_encode([
+                'solicitud' => $s->id,
+                'rentas' => $s->recintos->sortBy('id')->mapWithKeys(fn ($r) => [$r->id => (float) $r->renta_anual_cotizada])->all(),
+                'comision_porcentaje' => (float) $s->comision_porcentaje,
+                'meses_contrato' => (int) $s->meses_contrato,
+                'monto' => (float) $s->monto_anual_cotizado,
+                'terminos' => $version,
+                'firma_sha256' => hash_file('sha256', Storage::disk($docFirma->disco)->path($docFirma->ruta)),
+            ], JSON_UNESCAPED_UNICODE));
+
+            $s->update([
+                'estatus' => SolicitudOrganizador::EN_ESPERA_PAGO, 'aceptada_cliente_at' => now(),
+                'terminos_version' => $version, 'terminos_aceptados_at' => now(), 'aceptacion_ip' => $ip, 'aceptacion_huella' => $huella,
+            ]);
 
             return $s->fresh('recintos');
         }, attempts: 3);
 
-        $this->auditar('Cotización aceptada por el solicitante', $s);
+        $this->auditar('Cotización aceptada por el solicitante', $s, ['terminos' => $s->terminos_version], $usuario);
+
+        Notification::send(User::where('rol', 'admin')->get(), new CotizacionAceptadaNotification($s->id, (string) $usuario->nombre));
 
         return $s;
     }
@@ -270,6 +345,13 @@ class SolicitudOrganizadorService
         $s = DB::transaction(function () use ($solicitud, $admin) {
             $s = $this->bloquear($solicitud);
             $this->exigirEstado($s, [SolicitudOrganizador::EN_ESPERA_PAGO], 'confirmar el pago de');
+            // RN-28: sin aceptación formal (términos + firma) e identificación verificada no se activa el contrato.
+            $s->load('documentos');
+            $firma = $s->documentos->contains(fn ($d) => $d->tipo === TipoDocumento::FirmaDigital->value);
+            $ine = $s->documentos->contains(fn ($d) => $d->tipo === TipoDocumento::IdentificacionOficial->value && $d->estaVerificado());
+            if (! $s->terminos_aceptados_at || ! $firma || ! $ine) {
+                throw new SolicitudOrganizadorException('Falta la firma o la identificación verificada del solicitante.', 422, ['aceptacion' => ['Falta la firma o la identificación verificada del solicitante.']]);
+            }
             $s->update(['pago_confirmado_at' => now(), 'pago_confirmado_por' => $admin->id]);
 
             return $s->fresh('recintos');
@@ -298,6 +380,11 @@ class SolicitudOrganizadorService
         }, attempts: 3);
 
         $this->auditar($cerradaPor === 'solicitante' ? 'Cotización declinada por el solicitante' : 'Solicitud rechazada por el administrador', $s, ['motivo' => $motivo]);
+
+        // A-02: solo cuando cierra el administrador se avisa al solicitante, con el motivo exacto (el propio solicitante ya lo sabe).
+        if ($cerradaPor === 'admin') {
+            $s->usuario?->notify(new SolicitudRechazadaNotification($s->id, (string) $motivo));
+        }
 
         return $s;
     }

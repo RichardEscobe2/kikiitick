@@ -81,8 +81,8 @@ def flujo(browser):
     org.wait_for_url(re.compile(r"/publicado"), timeout=10000)
     org.wait_for_selector('img[alt^="Código QR"]', timeout=8000)
     ok(org.locator('[data-testid="enlace"]').inner_text().endswith(f"/evento/{eid}"), "el evento publicado entrega su enlace público y QR")
-    comision_evento = api(org, "GET", f"/api/eventos/{eid}/mapa")[1]["evento"]["comision_por_boleto"]
-    ok(float(comision_evento) == float(sus["comision_por_boleto"]), f"el evento hereda la comisión pactada en la suscripción (${comision_evento})")
+    comision_evento = api(org, "GET", f"/api/eventos/{eid}/mapa")[1]["evento"]["comision_porcentaje"]
+    ok(float(comision_evento) == float(sus["comision_porcentaje"]), f"el evento hereda el porcentaje pactado en la suscripción ({comision_evento} %)")
     foto(org, "organizador-4-publicado")
 
     # ── 4 · Cajero y personal de puerta ─────────────────────────────────────────────────────────────────────

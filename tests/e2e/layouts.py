@@ -55,8 +55,7 @@ PROHIBIDO = {
 }
 # Opciones que el menú de cuenta debe ofrecer según el rol (el backoffice ya no tiene sub-barra de pestañas).
 MENU = {
-    "admin": ["Solicitudes", "Usuarios", "Bitácora de auditoría", "Dashboard", "Mis recintos", "Eventos", "Taquillas y personal",
-              "Taquilla POS", "Control de acceso", "Explorar cartelera", "Mis boletos", "Mi perfil", "Cerrar sesión"],
+    "admin": ["Solicitudes", "Usuarios", "Bitácora de auditoría", "Explorar cartelera", "Mi perfil", "Cerrar sesión"],
     "organizador": ["Dashboard", "Mis recintos", "Eventos", "Taquillas y personal", "Taquilla POS", "Control de acceso",
                     "Mis boletos", "Mi perfil", "Mis solicitudes", "Cerrar sesión"],
 }
