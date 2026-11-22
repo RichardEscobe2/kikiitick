@@ -28,12 +28,45 @@ class SecureHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+        // La cámara se permite SOLO al propio origen: el escáner de puerta (`/puerta`) la necesita; el resto, bloqueado.
+        $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), payment=(), camera=(self)');
+        $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin');
+        $response->headers->set('Content-Security-Policy', $this->csp());
 
-        if ($request->secure()) {
+        // HSTS solo con APP_ENV=production: nunca en local, donde fijaría https en localhost.
+        if (app()->environment('production')) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
         return $response;
+    }
+
+    /**
+     * Content-Security-Policy compatible con la SPA (Vue + Vite) y con Mercado Pago Checkout Pro, que es una REDIRECCIÓN a
+     * mercadopago.com (no se incrusta ni se carga su script): por eso solo se permite enviar formularios y llamar a su API.
+     * En desarrollo se añade el servidor de Vite (HMR por ws). `style-src 'unsafe-inline'` es necesario porque Vue aplica
+     * estilos en línea; los scripts NO admiten `unsafe-inline`.
+     */
+    private function csp(): string
+    {
+        $dev = ! app()->environment('production');
+        $vite = $dev ? ' http://localhost:5173 http://127.0.0.1:5173' : '';
+        $ws = $dev ? ' ws://localhost:5173 ws://127.0.0.1:5173' : '';
+
+        return implode('; ', [
+            "default-src 'self'",
+            "script-src 'self'{$vite}",
+            "style-src 'self' 'unsafe-inline'{$vite}",
+            // Imágenes de portada por enlace externo (https), previas locales (blob) y QR generados en el navegador (data).
+            "img-src 'self' data: blob: https:",
+            "font-src 'self' data:{$vite}",
+            "connect-src 'self' https://api.mercadopago.com{$vite}{$ws}",
+            "media-src 'self' blob:",
+            "worker-src 'self' blob:",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "frame-ancestors 'none'",
+            "form-action 'self' https://*.mercadopago.com https://*.mercadopago.com.mx https://*.mercadolibre.com",
+        ]);
     }
 }

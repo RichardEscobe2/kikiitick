@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\ArchivoDocumentoReal;
 use App\Rules\CorreoConDominio;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -48,8 +49,8 @@ class SolicitudOrganizadorRequest extends FormRequest
             'telefono_contacto' => [$fiscal, 'string', 'digits:10'],
             'correo_facturacion' => [$fiscal, 'string', 'max:255', new CorreoConDominio],
             'descripcion' => ['nullable', 'string', 'max:1000'],
-            'constancia_fiscal' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-            'identificacion_oficial' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'constancia_fiscal' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120', new ArchivoDocumentoReal],
+            'identificacion_oficial' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120', new ArchivoDocumentoReal],
 
             'recintos' => ['required', 'array', 'min:1', 'max:10'],
             'recintos.*.nombre' => ['required', 'string', 'max:250', 'regex:'.self::REGEX_NOMBRE],

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\TipoDocumento;
+use App\Rules\ArchivoDocumentoReal;
 use App\Services\SolicitudDocumentoService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,7 @@ class SubirDocumentoRequest extends FormRequest
 
         return [
             'tipo' => ['required', Rule::in($tipos)],
-            'archivo' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'archivo' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120', new ArchivoDocumentoReal],
         ];
     }
 

@@ -167,7 +167,7 @@ class CompraController extends Controller
             return;
         }
 
-        if ($pago->status !== 'approved') {
+        if ($pago->status !== 'approved' || ! $this->mercadoPago->coincideConVenta($pago, $venta)) {
             return;
         }
 
@@ -432,6 +432,7 @@ class CompraController extends Controller
                 $request->header('x-request-id'),
                 $dataId ? (string) $dataId : null,
                 $secret,
+                300,   // tolerancia de 5 min: una notificación firmada y capturada no se puede reproducir después
             );
         } catch (InvalidWebhookSignatureException $e) {
             Log::warning('Firma de webhook de Mercado Pago inválida — notificación descartada.', [
@@ -471,7 +472,8 @@ class CompraController extends Controller
         if ($pago->status === 'approved' && $pago->external_reference) {
             $venta = Venta::find((int) $pago->external_reference);
 
-            if ($venta) {
+            // Idempotente y a prueba de montos manipulados: solo confirma si lo cobrado es el total de la orden.
+            if ($venta && $this->mercadoPago->coincideConVenta($pago, $venta)) {
                 $seConfirmoAhora = $this->compraService->confirmarPagoAprobado($venta);
 
                 // El correo de confirmación se despacha DESPUÉS de la transacción (nunca

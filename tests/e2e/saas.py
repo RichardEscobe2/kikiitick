@@ -24,7 +24,7 @@ def flujo(browser):
     cli.goto(f"{BASE}/solicitud/nueva", wait_until="networkidle")
     cli.get_by_label(re.compile("Razón social")).fill("Eventos del Valle SA")
     cli.get_by_label(re.compile("^RFC")).fill("EVA010101AB1")
-    cli.wait_for_function("document.querySelector('select.field').options.length > 1", timeout=10000)
+    cli.wait_for_function("() => document.querySelector('select.field').options.length > 1", timeout=10000)
     cli.get_by_label(re.compile("Régimen fiscal")).select_option(index=1)
     cli.get_by_label(re.compile("Domicilio fiscal")).fill("Av. Reforma 100")
     cli.get_by_label(re.compile("Código postal fiscal")).fill("06600")

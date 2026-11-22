@@ -175,7 +175,7 @@ class EstabilizacionFase2Test extends TestCase
         SolicitudDocumento::creating(fn () => throw new \RuntimeException('BD caída'));
 
         try {
-            app(SolicitudDocumentoService::class)->guardar($s, TipoDocumento::ConstanciaFiscal, UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'), $cliente);
+            app(SolicitudDocumentoService::class)->guardar($s, TipoDocumento::ConstanciaFiscal, UploadedFile::fake()->createWithContent('a.pdf', str_pad("%PDF-1.4\n", 10 * 1024, ' ')), $cliente);
             $this->fail('Debió propagar la excepción');
         } catch (\RuntimeException) {
             $this->assertSame([], Storage::disk('local')->allFiles(), 'no debe quedar ningún archivo sin fila en BD');

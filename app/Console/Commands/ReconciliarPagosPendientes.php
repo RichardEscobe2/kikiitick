@@ -64,7 +64,7 @@ class ReconciliarPagosPendientes extends Command
                 continue;
             }
 
-            if (! $pago) {
+            if (! $pago || ! $this->mercadoPago->coincideConVenta($pago, $venta)) {
                 continue;
             }
 

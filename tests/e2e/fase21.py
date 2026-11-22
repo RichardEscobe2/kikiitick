@@ -271,7 +271,7 @@ def flujo(browser):
     ctx, page = contexto(browser)
     login(page, CLIENTE)
     page.goto(f"{BASE}/perfil", wait_until="networkidle")
-    page.wait_for_function("document.querySelectorAll('select.field')[0] && document.querySelectorAll('select.field')[0].options.length > 1", timeout=10000)
+    page.wait_for_function("() => document.querySelectorAll('select.field')[0] && document.querySelectorAll('select.field')[0].options.length > 1", timeout=10000)
     correo_f = page.locator('input[type="email"]').first
     correo_f.fill("a@gmail")
     form = correo_f.locator("xpath=ancestor::form")

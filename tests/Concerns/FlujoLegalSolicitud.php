@@ -71,7 +71,7 @@ trait FlujoLegalSolicitud
         return $this->actingAs($cliente)->post("/api/solicitudes-organizador/{$id}/aceptar-cotizacion", array_merge([
             'acepta_terminos' => '1',
             'firma' => UploadedFile::fake()->image('firma.png', 300, 120),
-            'identificacion' => UploadedFile::fake()->create('ine.pdf', 100, 'application/pdf'),
+            'identificacion' => UploadedFile::fake()->createWithContent('ine.pdf', str_pad("%PDF-1.4\n", 100 * 1024, ' ')),
         ], $extra), ['Accept' => 'application/json']);
     }
 

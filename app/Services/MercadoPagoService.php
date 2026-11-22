@@ -155,6 +155,27 @@ class MercadoPagoService
      *
      * @throws MPApiException
      */
+    /**
+     * Defensa financiera (OWASP A04): un pago «approved» solo confirma la orden si el monto cobrado por Mercado Pago es el
+     * total registrado en la orden y la moneda es MXN. Un pago aprobado de menos (o con otra referencia) NO libera boletos.
+     * Si el monto viene vacío se considera que no coincide: nunca se asume.
+     */
+    public function coincideConVenta(object $pago, Venta $venta): bool
+    {
+        $monto = $pago->transaction_amount ?? null;
+        $moneda = strtoupper((string) ($pago->currency_id ?? 'MXN'));
+        $coincide = is_numeric($monto) && abs(round((float) $monto, 2) - round((float) $venta->monto_total, 2)) < 0.01 && $moneda === 'MXN';
+
+        if (! $coincide) {
+            app(AuditoriaService::class)->registrar('AUDITORIA_PAGO_MONTO_NO_COINCIDE', 'Pago aprobado cuyo monto no coincide con la orden: no se confirma', [
+                'venta_id' => $venta->id, 'monto_orden' => (float) $venta->monto_total, 'monto_pagado' => is_numeric($monto) ? (float) $monto : null, 'moneda' => $moneda,
+                'payment_id' => $pago->id ?? null, 'accion' => 'Revisión manual: la orden sigue pendiente.',
+            ], 'WARN');
+        }
+
+        return $coincide;
+    }
+
     public function obtenerPago(int $paymentId): Payment
     {
         return (new PaymentClient)->get($paymentId);

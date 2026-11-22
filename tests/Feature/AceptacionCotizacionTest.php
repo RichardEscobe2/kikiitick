@@ -66,7 +66,7 @@ class AceptacionCotizacionTest extends TestCase
     public function test_sin_terminos_o_sin_firma_es_422_y_no_cambia_nada(): void
     {
         $this->aceptarFormal($this->cliente, $this->s, ['acepta_terminos' => '0'])->assertStatus(422)->assertJsonValidationErrors('acepta_terminos');
-        $this->actingAs($this->cliente)->post("/api/solicitudes-organizador/{$this->s->id}/aceptar-cotizacion", ['acepta_terminos' => '1', 'identificacion' => UploadedFile::fake()->create('ine.pdf', 50, 'application/pdf')], ['Accept' => 'application/json'])
+        $this->actingAs($this->cliente)->post("/api/solicitudes-organizador/{$this->s->id}/aceptar-cotizacion", ['acepta_terminos' => '1', 'identificacion' => UploadedFile::fake()->createWithContent('ine.pdf', str_pad("%PDF-1.4\n", 50 * 1024, ' '))], ['Accept' => 'application/json'])
             ->assertStatus(422)->assertJsonValidationErrors('firma');
 
         $this->assertSame('cotizada', $this->s->fresh()->estatus);

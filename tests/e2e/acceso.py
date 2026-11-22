@@ -45,13 +45,13 @@ def flujo(browser):
     login(pta, "acceso@kikiitick.com")
     pta.goto(f"{BASE}/puerta", wait_until="networkidle")
     ok(pta.locator('[data-layout="sitio"]').count() == 1, "la puerta usa OperacionSitioLayout")
-    pta.wait_for_function("document.querySelector('#ev').options.length > 1", timeout=10000)
+    pta.wait_for_function("() => document.querySelector('#ev').options.length > 1", timeout=10000)
     pta.locator("#ev").select_option("1")
 
     def escanear(codigo, esperado, nombre):
         pta.fill("#cod", codigo)
         pta.get_by_test_id("validar").click()
-        pta.wait_for_function(f"document.querySelector('[data-testid=\"resultado\"]') && document.querySelector('[data-testid=\"resultado\"]').dataset.resultado === '{esperado}'", timeout=8000)
+        pta.wait_for_function(f"() => document.querySelector('[data-testid=\"resultado\"]') && document.querySelector('[data-testid=\"resultado\"]').dataset.resultado === '{esperado}'", timeout=8000)
         caja = pta.get_by_test_id("resultado")
         ok(ESPERADO[esperado] in caja.inner_text(), f"{nombre}: la pantalla dice «{ESPERADO[esperado]}»")
         ok(caja.locator("svg").count() == 1, f"{nombre}: el resultado lleva icono además del color")

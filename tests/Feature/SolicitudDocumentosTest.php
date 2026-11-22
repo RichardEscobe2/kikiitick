@@ -30,7 +30,7 @@ class SolicitudDocumentosTest extends TestCase
     private function subir(User $u, string $tipo = 'constancia_fiscal', ?UploadedFile $f = null, ?int $id = null)
     {
         return $this->actingAs($u)->postJson('/api/solicitudes-organizador/'.($id ?? $this->solicitud->id).'/documentos', [
-            'tipo' => $tipo, 'archivo' => $f ?? UploadedFile::fake()->create('csf.pdf', 200, 'application/pdf'),
+            'tipo' => $tipo, 'archivo' => $f ?? UploadedFile::fake()->createWithContent('csf.pdf', str_pad("%PDF-1.4\n", 200 * 1024, ' ')),
         ]);
     }
 
@@ -67,8 +67,8 @@ class SolicitudDocumentosTest extends TestCase
         $this->subir($this->cliente, 'contrato')->assertStatus(422)->assertJsonValidationErrors('tipo');
         $this->subir($this->cliente, 'otro')->assertStatus(422)->assertJsonValidationErrors('tipo');
         $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->create('virus.exe', 10, 'application/x-msdownload'))->assertStatus(422)->assertJsonValidationErrors('archivo');
-        $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->create('grande.pdf', 5121, 'application/pdf'))->assertStatus(422)->assertJsonValidationErrors('archivo');
-        $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->create('justo.pdf', 5120, 'application/pdf'))->assertCreated();
+        $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->createWithContent('grande.pdf', str_pad("%PDF-1.4\n", 5121 * 1024, ' ')))->assertStatus(422)->assertJsonValidationErrors('archivo');
+        $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->createWithContent('justo.pdf', str_pad("%PDF-1.4\n", 5120 * 1024, ' ')))->assertCreated();
         $this->assertSame(1, SolicitudDocumento::count());
     }
 
@@ -131,11 +131,11 @@ class SolicitudDocumentosTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($this->cliente)->postJson("/api/admin/solicitudes-organizador/{$this->solicitud->id}/documentos", [
-            'tipo' => 'contrato', 'archivo' => UploadedFile::fake()->create('c.pdf', 50, 'application/pdf'),
+            'tipo' => 'contrato', 'archivo' => UploadedFile::fake()->createWithContent('c.pdf', str_pad("%PDF-1.4\n", 50 * 1024, ' ')),
         ])->assertForbidden();
 
         $this->actingAs($admin)->postJson("/api/admin/solicitudes-organizador/{$this->solicitud->id}/documentos", [
-            'tipo' => 'contrato', 'archivo' => UploadedFile::fake()->create('c.pdf', 50, 'application/pdf'),
+            'tipo' => 'contrato', 'archivo' => UploadedFile::fake()->createWithContent('c.pdf', str_pad("%PDF-1.4\n", 50 * 1024, ' ')),
         ])->assertCreated()->assertJsonPath('documento.tipo', 'contrato')->assertJsonPath('documento.subido_por', $admin->id);
 
         $this->subir($this->cliente)->assertCreated();

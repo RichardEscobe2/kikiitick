@@ -31,11 +31,30 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // Login y registro: límite por IP Y por IP+correo (un atacante no puede probar muchas contraseñas de UNA cuenta
+        // repartiéndolas, ni agotar el contador de otras cuentas de la misma IP).
         RateLimiter::for('auth-throttle', function (Request $request) {
-            $maxAttempts = app()->environment('production') ? 5 : 20;
+            $maxAttempts = (int) config('kikitick.auth_throttle_por_minuto', app()->environment('production') ? 5 : 20);
 
-            return Limit::perMinute($maxAttempts)->by($request->ip());
+            return [
+                Limit::perMinute($maxAttempts)->by($request->ip()),
+                Limit::perMinute($maxAttempts)->by('auth:'.$request->ip().'|'.strtolower((string) $request->input('correo'))),
+            ];
         });
+
+        // Envío de códigos por correo y recuperación de contraseña: 3/min por IP+correo (evita el spam de correos a un tercero).
+        RateLimiter::for('correo-codigos', fn (Request $request) => Limit::perMinute(3)->by('codigos:'.$request->ip().'|'.strtolower((string) $request->input('correo'))));
+
+        // Reserva y compra (online y POS): contador propio por usuario, para que un script no acapare butacas ni pruebe órdenes.
+        RateLimiter::for('checkout', fn (Request $request) => Limit::perMinute((int) config('kikitick.checkout_throttle_por_minuto', 30))
+            ->by('checkout:'.($request->user()?->id ?? $request->ip())));
+
+        // Escaneo de QR en puerta: por usuario del escáner (un código adivinado a fuerza bruta recibe 429).
+        RateLimiter::for('validar-acceso', fn (Request $request) => Limit::perMinute((int) config('kikitick.acceso_throttle_por_minuto', 120))
+            ->by('acceso:'.($request->user()?->id ?? $request->ip())));
+
+        // Webhook de Mercado Pago: por IP (la autenticidad la da la firma HMAC; esto solo acota el ruido).
+        RateLimiter::for('webhook-pagos', fn (Request $request) => Limit::perMinute(120)->by('webhook:'.$request->ip()));
 
         // Límite estándar de la API: contador PROPIO por usuario (o por IP sin sesión). Un `throttle:60,1` sin nombre
         // compartiría contador con todo el tráfico sin nombre de la misma IP.

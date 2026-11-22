@@ -100,7 +100,7 @@ class DocumentoRevisionTest extends TestCase
         $this->actingAs($this->admin)->putJson("/api/admin/solicitud-documentos/{$doc->id}/rechazar", ['motivo' => 'Ilegible, vuelve a escanearlo.'])->assertOk();
 
         $this->actingAs($this->cliente)->post("/api/solicitudes-organizador/{$s->id}/documentos", [
-            'tipo' => 'constancia_fiscal', 'archivo' => UploadedFile::fake()->create('nueva.pdf', 100, 'application/pdf'),
+            'tipo' => 'constancia_fiscal', 'archivo' => UploadedFile::fake()->createWithContent('nueva.pdf', str_pad("%PDF-1.4\n", 100 * 1024, ' ')),
         ], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('documento.estatus', 'pendiente');
 
         $this->assertSame(1, SolicitudDocumento::where('solicitud_id', $s->id)->where('tipo', 'constancia_fiscal')->count());
@@ -113,7 +113,7 @@ class DocumentoRevisionTest extends TestCase
         $this->actingAs($this->admin)->putJson("/api/admin/solicitud-documentos/{$doc->id}/verificar")->assertOk();
 
         $this->actingAs($this->cliente)->post("/api/solicitudes-organizador/{$s->id}/documentos", [
-            'tipo' => 'constancia_fiscal', 'archivo' => UploadedFile::fake()->create('otra.pdf', 100, 'application/pdf'),
+            'tipo' => 'constancia_fiscal', 'archivo' => UploadedFile::fake()->createWithContent('otra.pdf', str_pad("%PDF-1.4\n", 100 * 1024, ' ')),
         ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'ya fue verificado'));
     }
 }

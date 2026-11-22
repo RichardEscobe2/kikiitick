@@ -116,8 +116,8 @@ class SolicitudOrganizadorTest extends TestCase
         $cliente = User::factory()->create();
 
         $res = $this->actingAs($cliente)->post('/api/solicitud-organizador', array_merge($this->payload(), [
-            'constancia_fiscal' => UploadedFile::fake()->create('constancia.pdf', 100, 'application/pdf'),
-            'identificacion_oficial' => UploadedFile::fake()->create('ine.png', 100, 'image/png'),
+            'constancia_fiscal' => UploadedFile::fake()->createWithContent('constancia.pdf', str_pad("%PDF-1.4\n", 100 * 1024, ' ')),
+            'identificacion_oficial' => UploadedFile::fake()->image('ine.png', 100, 100),
         ]), ['Accept' => 'application/json'])->assertCreated();
 
         $s = SolicitudOrganizador::findOrFail($res->json('solicitud.id'));

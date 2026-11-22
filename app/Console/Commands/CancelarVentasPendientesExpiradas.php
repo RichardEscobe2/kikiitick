@@ -77,6 +77,10 @@ class CancelarVentasPendientesExpiradas extends Command
                 continue;
             }
 
+            if ($pago && ! $this->mercadoPago->coincideConVenta($pago, $venta)) {
+                continue;   // pago aprobado por otro monto: ni se confirma ni se cancela; queda para revisión manual (ya auditado)
+            }
+
             if ($pago) {
                 // El pago sí se aprobó pero ni el webhook ni el retorno del usuario ni
                 // la reconciliación programada lo confirmaron todavía — se confirma

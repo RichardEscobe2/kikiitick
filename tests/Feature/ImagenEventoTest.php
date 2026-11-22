@@ -52,7 +52,7 @@ class ImagenEventoTest extends TestCase
 
     public function test_rechaza_pdf_svg_y_un_php_renombrado_a_jpg(): void
     {
-        $this->crear(['imagen' => UploadedFile::fake()->create('a.pdf', 50, 'application/pdf')])->assertStatus(422)->assertJsonValidationErrors('imagen');
+        $this->crear(['imagen' => UploadedFile::fake()->createWithContent('a.pdf', str_pad("%PDF-1.4\n", 50 * 1024, ' '))])->assertStatus(422)->assertJsonValidationErrors('imagen');
         $this->crear(['imagen' => UploadedFile::fake()->createWithContent('a.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')])->assertStatus(422)->assertJsonValidationErrors('imagen');
         $this->crear(['imagen' => UploadedFile::fake()->createWithContent('a.jpg', '<?php system($_GET["c"]); ?>')])->assertStatus(422)->assertJsonValidationErrors('imagen');
         $this->assertSame([], Storage::disk('public')->allFiles('eventos'));

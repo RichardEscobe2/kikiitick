@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\ArchivoDocumentoReal;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 
@@ -25,7 +26,7 @@ class AceptarCotizacionRequest extends FormRequest
         return [
             'acepta_terminos' => ['accepted'],
             'firma' => ['required', 'file', 'mimetypes:image/png', 'max:300'],
-            'identificacion' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'identificacion' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120', new ArchivoDocumentoReal],
         ];
     }
 

@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('api')->group(function () {
 
     // 📧 PROTECCIÓN DE SPAM DE CORREOS
-    Route::middleware('throttle:3,1')->group(function () {
+    Route::middleware('throttle:correo-codigos')->group(function () {
         Route::post('/enviar-codigo', [AuthController::class, 'enviarCodigo']);
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
     });
@@ -74,7 +74,7 @@ Route::prefix('api')->group(function () {
     // 💳 WEBHOOK DE MERCADO PAGO (ruta pública: sin auth:sanctum ni CSRF — ver
     // bootstrap/app.php `preventRequestForgery(except: ...)`. La autenticidad se
     // verifica dentro del controlador vía firma HMAC, no vía middleware de sesión).
-    Route::middleware('throttle:120,1')->group(function () {
+    Route::middleware('throttle:webhook-pagos')->group(function () {
         Route::post('/pagos/webhook', [CompraController::class, 'webhookMercadoPago']);
     });
 
@@ -153,13 +153,13 @@ Route::prefix('api')->group(function () {
         Route::post('/notificaciones/{id}/leida', [NotificacionController::class, 'leida']);
 
         Route::get('/boletos/reserva-activa', [CompraController::class, 'reservaActiva']);
-        Route::post('/boletos/reservar', [CompraController::class, 'reservarAsientos']);
-        Route::post('/boletos/comprar', [CompraController::class, 'procesarCompra']);
+        Route::post('/boletos/reservar', [CompraController::class, 'reservarAsientos'])->middleware('throttle:checkout');
+        Route::post('/boletos/comprar', [CompraController::class, 'procesarCompra'])->middleware('throttle:checkout');
 
         // 🏧 RF-10/RN-09: venta directa en taquilla. Autorización por rol (vendedor,
         // organizador, admin) se valida DENTRO del controlador, no vía route middleware,
         // porque ningún middleware de rol existente cubre esta combinación de 3 roles.
-        Route::post('/boletos/comprar-pos', [CompraController::class, 'comprarPos'])->middleware('rol:vendedor,organizador,admin');
+        Route::post('/boletos/comprar-pos', [CompraController::class, 'comprarPos'])->middleware(['rol:vendedor,organizador,admin', 'throttle:checkout']);
         Route::get('/pos/contexto', [PosController::class, 'contexto'])->middleware('rol:vendedor,organizador,admin');
         // RF-30: resumen de solo lectura del propio cajero (día natural). Sin parámetros de usuario ni de taquilla.
         Route::get('/pos/mis-ventas-hoy', [CorteTaquillaController::class, 'misVentasHoy'])->middleware('rol:vendedor');
@@ -176,7 +176,7 @@ Route::prefix('api')->group(function () {
         Route::get('/mis-boletos', [CompraController::class, 'misBoletos']);
 
         // 🚪 Control de acceso en puerta: rol (admin/organizador dueño/vendedor del dueño) se verifica en el controlador.
-        Route::post('/accesos/validar', [AccesoController::class, 'validar'])->middleware('throttle:120,1');
+        Route::post('/accesos/validar', [AccesoController::class, 'validar'])->middleware('throttle:validar-acceso');
     });
 
     // 🏛️ RUTAS DE ORGANIZADOR (RN-02: requieren sesión Sanctum + rol 'organizador' aprobado, o admin)

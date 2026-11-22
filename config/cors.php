@@ -21,32 +21,23 @@ return [
 
     // 🛡️ DOMINIOS PERMITIDOS
     // Solo estas URLs tendrán permiso para consumir tu API.
-    'allowed_origins' => array_filter([
-        'http://localhost:5173',      // Frontend Vue + Vite en desarrollo
-        'http://127.0.0.1:5173',      // Alternativa local
-        'http://localhost:8000',      // App servida directamente por Laravel (php artisan serve)
-        'http://127.0.0.1:8000',      // Alternativa local de lo anterior — distinto origin para el navegador aunque sea la misma máquina
-        'https://kikiitick.com.mx',    // Tu dominio real en producción
-        // 🛡️ Lee APP_URL en vez de hardcodear el dominio de ngrok: la URL rota cada vez
-        // que se reinicia el túnel (plan free), así que basta con actualizar APP_URL en
-        // .env para que CORS la reconozca automáticamente, sin tocar este archivo.
-        env('APP_URL'),
-    ]),
+    // 🛡️ Con `supports_credentials` jamás se usa `*`. En PRODUCCIÓN solo el dominio propio (APP_URL / CORS_ALLOWED_ORIGINS);
+    // los orígenes de desarrollo (Vite, php artisan serve, túneles ngrok) existen únicamente fuera de producción.
+    'allowed_origins' => array_values(array_unique(array_filter(array_merge(
+        env('APP_ENV') === 'production' ? [] : [
+            'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:8000', 'http://127.0.0.1:8000',
+        ],
+        ['https://kikiitick.com.mx', env('APP_URL')],
+        array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', ''))),
+    )))),
 
-    // 🌐 Patrones adicionales para desarrollo: el plan gratuito de ngrok asigna
-    // un subdominio *.ngrok-free.dev NUEVO cada vez que se reinicia el túnel —
-    // en vez de tener que actualizar 'allowed_origins' (arriba) cada vez, este
-    // patrón acepta cualquier subdominio de ngrok automáticamente. Igual para
-    // localhost en cualquier puerto (Vite dev server puede cambiar de puerto
-    // si 5173 está ocupado). No afecta producción: 'kikiitick.com.mx' sigue
-    // siendo un origen explícito de la lista de arriba, no depende de patrones.
-    'allowed_origins_patterns' => [
+    'allowed_origins_patterns' => env('APP_ENV') === 'production' ? [] : [
         '#^https://.*\.ngrok-free\.dev$#',
         '#^https?://localhost(:\d+)?$#',
         '#^https?://127\.0\.0\.1(:\d+)?$#',
     ],
 
-    'allowed_headers' => ['*'],
+    'allowed_headers' => ['Accept', 'Content-Type', 'Origin', 'X-Requested-With', 'X-XSRF-TOKEN', 'X-CSRF-TOKEN', 'Authorization'],
 
     'exposed_headers' => [],
 

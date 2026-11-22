@@ -48,7 +48,7 @@ def flujo(browser):
 
     # 3 · Datos fiscales en el perfil
     page.goto(f"{BASE}/perfil", wait_until="networkidle")
-    page.wait_for_function("document.querySelectorAll('select.field')[0] && document.querySelectorAll('select.field')[0].options.length > 1", timeout=10000)
+    page.wait_for_function("() => document.querySelectorAll('select.field')[0] && document.querySelectorAll('select.field')[0].options.length > 1", timeout=10000)
     page.get_by_label(re.compile("^RFC")).fill("XAXX010101000")
     page.get_by_label(re.compile("razón social")).fill("Comprador de Prueba")
     page.get_by_label(re.compile("Régimen fiscal")).select_option(index=1)

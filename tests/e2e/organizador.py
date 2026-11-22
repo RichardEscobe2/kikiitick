@@ -51,7 +51,7 @@ def flujo(browser):
 
     # ── 3 · Evento: wizard de 3 pasos ───────────────────────────────────────────────────────────────────────
     org.goto(f"{BASE}/organizador/eventos/nuevo", wait_until="networkidle")
-    org.wait_for_function("document.querySelectorAll('select.field')[1].options.length > 1", timeout=10000)
+    org.wait_for_function("() => document.querySelectorAll('select.field')[1].options.length > 1", timeout=10000)
     org.get_by_label(re.compile("^Recinto")).select_option(label=metropolitan["nombre"])
     org.get_by_label(re.compile("^Título")).fill("Festival de Cierre E2E")
     org.get_by_label(re.compile("^Categoría")).select_option(index=1)
