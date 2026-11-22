@@ -119,6 +119,7 @@ describe('Register', () => {
         await correo.setValue('r@e.com');
         await pass.setValue(extra.pass ?? 'Segura#123');
         await confirm.setValue(extra.confirm ?? 'Segura#123');
+        if (extra.terminos !== false) await w.find('[data-testid="acepta-terminos"]').setValue(true);
     };
 
     it('el botón se habilita solo cuando nombre, correo y contraseña cumplen todo', async () => {
@@ -171,6 +172,16 @@ describe('Register', () => {
         expect(w.text()).toMatch(/solo puede contener letras/i);
     });
 
+    it('exige aceptar los Términos y condiciones (enlace en pestaña nueva) para habilitar el registro', async () => {
+        const w = montar(Register);
+        await llenar(w, { terminos: false });
+        expect(w.find('button[type="submit"]').attributes('disabled')).toBeDefined();
+        const enlace = w.find('a[href="/terminos"]');
+        expect(enlace.attributes('target')).toBe('_blank');
+        await w.find('[data-testid="acepta-terminos"]').setValue(true);
+        expect(w.find('button[type="submit"]').attributes('disabled')).toBeUndefined();
+    });
+
     it('avisa cuando las contraseñas no coinciden', async () => {
         const w = montar(Register);
         await llenar(w, { confirm: 'Otra#1234' });
@@ -183,7 +194,7 @@ describe('Register', () => {
         await llenar(w);
         await w.find('form').trigger('submit');
         await flushPromises();
-        expect(api.post).toHaveBeenCalledWith('/api/registro', expect.objectContaining({ correo: 'r@e.com', nombre: 'Ricardo Escobedo' }));
+        expect(api.post).toHaveBeenCalledWith('/api/registro', expect.objectContaining({ correo: 'r@e.com', nombre: 'Ricardo Escobedo', acepta_terminos: true }));
         expect(push).toHaveBeenCalledWith({ name: 'VerificarCodigo', query: { correo: 'r@e.com' } });
     });
 

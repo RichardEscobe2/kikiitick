@@ -19,6 +19,7 @@ def flujo(browser):
     page.get_by_label(re.compile("Correo electrónico")).fill(correo)
     page.get_by_label(re.compile("^Contraseña")).fill("Segura123!")
     page.get_by_label(re.compile("Confirmar contraseña")).fill("Segura123!")
+    page.get_by_test_id("acepta-terminos").check()
     page.get_by_role("button", name=re.compile("Crear|Registr")).click()
     page.wait_for_url(re.compile("verificar-codigo"), timeout=10000)
     codigo = tinker(f"echo App\\Models\\User::where('correo','{correo}')->value('codigo_verificacion');")

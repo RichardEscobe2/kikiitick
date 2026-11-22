@@ -16,7 +16,8 @@ const cargando = ref(false);
 const error = ref('');
 const errorNombre = ref('');
 const errores = ref({});
-const form = ref({ nombre: '', correo: '', contrasena: '', contrasena_confirmation: '' });
+const form = ref({ nombre: '', correo: '', contrasena: '', contrasena_confirmation: '', acepta_terminos: false });
+const terminosTocado = ref(false);
 
 // Solo letras (con acentos y ñ) y espacios: se filtra mientras se escribe y se explica por qué.
 const filtrarNombre = (e) => {
@@ -36,10 +37,11 @@ const correoValido = computed(() => PATRON_CORREO.test(form.value.correo.trim())
 const errorCorreo = computed(() => errores.value.correo?.[0] ?? (correoTocado.value && !correoValido.value ? MENSAJE_CORREO : ''));
 
 const coinciden = computed(() => form.value.contrasena_confirmation !== '' && form.value.contrasena === form.value.contrasena_confirmation);
-const todoValido = computed(() => nombreValido.value && correoValido.value && requisitos.value.every((r) => r.cumplido) && coinciden.value);
+const todoValido = computed(() => form.value.acepta_terminos && nombreValido.value && correoValido.value && requisitos.value.every((r) => r.cumplido) && coinciden.value);
 
 const registrar = async () => {
   correoTocado.value = true;
+  terminosTocado.value = true;
   if (!todoValido.value) return;
   cargando.value = true;
   error.value = '';
@@ -77,6 +79,12 @@ const registrar = async () => {
         <InputContrasena :id="id" v-model="form.contrasena_confirmation" autocomplete="new-password" required :aria-invalid="invalid" :aria-describedby="describedby" />
         <p v-if="coinciden" class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-cta dark:text-emerald-300"><Check class="size-4" aria-hidden="true" /> Las contraseñas coinciden</p>
       </FormField>
+
+      <label class="flex cursor-pointer items-start gap-3 text-sm text-ink" data-testid="acepto-terminos-uso">
+          <input v-model="form.acepta_terminos" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-brand" data-testid="acepta-terminos" />
+          <span>Acepto los <router-link to="/terminos" target="_blank" rel="noopener" class="font-bold text-brand-text underline">Términos y condiciones</router-link> de KikiiTick <span aria-hidden="true" class="text-danger">*</span></span>
+        </label>
+        <p v-if="(terminosTocado && !form.acepta_terminos) || errores.acepta_terminos" role="alert" class="-mt-2 text-xs font-semibold text-danger dark:text-rose-300">errores.acepta_terminos?.[0] || 'Debes aceptar los Términos y condiciones para crear tu cuenta.'</p>
 
       <button type="submit" class="btn-primary w-full py-3" :disabled="!todoValido || cargando">
         {{ cargando ? 'Procesando…' : 'Crear cuenta' }}

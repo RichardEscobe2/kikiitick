@@ -109,13 +109,13 @@ describe('MenuCuenta', () => {
 
     it('organizador: dashboard, recintos, eventos, taquillas y personal', async () => {
         const o = opcionesDe(await abrir('organizador'));
-        expect(o.slice(0, 4)).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal']);
+        expect(o.slice(0, 5)).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Corte de caja']);
         expect(o.at(-1)).toBe('Cerrar sesión');
     });
 
     it('vendedor: taquilla POS y su caja; personal de acceso: control de acceso', async () => {
         const v = await abrir('vendedor');
-        expect(opcionesDe(v)).toEqual(['Taquilla POS', 'Cerrar sesión']);
+        expect(opcionesDe(v)).toEqual(['Taquilla POS', 'Mis ventas de hoy', 'Cerrar sesión']);
         expect(v.find('[data-testid="cuenta-cabecera"]').text()).toContain('Caja: Caja 2');
         expect(opcionesDe(await abrir('acceso'))).toEqual(['Control de acceso', 'Cerrar sesión']);
     });

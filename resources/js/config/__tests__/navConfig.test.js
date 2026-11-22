@@ -9,7 +9,7 @@ describe('navConfig', () => {
 
     it('el área de organizador ofrece su operación y nada de administración', () => {
         const items = seccionesPara('organizador', 'organizador');
-        expect(items.map((i) => i.label)).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas', 'Personal de puerta', 'Mis solicitudes']);
+        expect(items.map((i) => i.label)).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas', 'Corte de caja', 'Personal de puerta', 'Mis solicitudes']);
         expect(items.every((i) => !i.to.startsWith('/admin'))).toBe(true);
     });
 
@@ -40,7 +40,7 @@ describe('navConfig', () => {
     });
 
     it('el área de operación en sitio ofrece a cada rol solo su herramienta', () => {
-        expect(seccionesPara('sitio', 'vendedor').map((i) => i.to)).toEqual(['/pos']);
+        expect(seccionesPara('sitio', 'vendedor').map((i) => i.to)).toEqual(['/pos', '/pos/mis-ventas']);   // el cajero suma «Mis ventas de hoy» (RF-30)
         expect(seccionesPara('sitio', 'acceso').map((i) => i.to)).toEqual(['/puerta']);
         expect(seccionesPara('sitio', 'organizador').map((i) => i.to)).toEqual(['/pos', '/puerta']);
         expect(seccionesPara('sitio', 'cliente')).toEqual([]);
@@ -67,11 +67,11 @@ describe('navConfig', () => {
         });
 
         it('organizador: su operación, taquillas y personal, herramientas de sitio y cuenta', () => {
-            expect(etiquetas('organizador')).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Taquilla POS', 'Control de acceso', 'Mis boletos', 'Mi perfil', 'Mis solicitudes']);
+            expect(etiquetas('organizador')).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Corte de caja', 'Taquilla POS', 'Control de acceso', 'Mis boletos', 'Mi perfil', 'Mis solicitudes']);
         });
 
         it('vendedor solo ve la taquilla y personal de acceso solo la puerta', () => {
-            expect(etiquetas('vendedor')).toEqual(['Taquilla POS']);
+            expect(etiquetas('vendedor')).toEqual(['Taquilla POS', 'Mis ventas de hoy']);
             expect(etiquetas('acceso')).toEqual(['Control de acceso']);
         });
 

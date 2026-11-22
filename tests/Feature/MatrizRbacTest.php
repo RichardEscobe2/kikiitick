@@ -82,10 +82,12 @@ class MatrizRbacTest extends TestCase
             'org: ventas de evento' => ['GET', '/api/organizador/eventos/999999/dashboard', $staff, []],
             'org: taquillas' => ['GET', '/api/organizador/taquillas', $staff, []],
             'org: cajeros' => ['GET', '/api/organizador/cajeros', $staff, []],
+            'org: cortes de caja' => ['GET', '/api/organizador/cortes-taquilla', ['organizador'], []],   // RN-29: el efectivo es del recinto; el admin queda fuera
             'org: personal de acceso' => ['GET', '/api/organizador/personal-acceso', $staff, []],
 
             // Punto de venta: cajero, organizador y admin (R-02: el personal de puerta NO vende).
             'pos: contexto' => ['GET', '/api/pos/contexto', $pos, []],
+            'pos: mis ventas de hoy' => ['GET', '/api/pos/mis-ventas-hoy', ['vendedor'], []],
             'pos: venta de mostrador' => ['POST', '/api/boletos/comprar-pos', $pos, []],
 
             // Puerta (R-02): acceso, organizador y admin; el cajero NO valida. El rechazo llega en el cuerpo con 403.

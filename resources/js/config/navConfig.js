@@ -1,5 +1,5 @@
 import {
-    Building2, Compass, DoorOpen, FileText, Inbox, LayoutDashboard, ScrollText, Store, Ticket, UserRound, Users,
+    Building2, Compass, DoorOpen, FileText, Inbox, LayoutDashboard, Receipt, ScrollText, Store, Ticket, UserRound, Users, Wallet,
 } from 'lucide-vue-next';
 
 /**
@@ -29,6 +29,7 @@ export const AREAS = {
             { label: 'Mis recintos', to: '/organizador/recintos', icon: Building2 },
             { label: 'Eventos', to: '/organizador/eventos', icon: Ticket },
             { label: 'Taquillas', to: '/organizador/taquillas', icon: Store },
+            { label: 'Corte de caja', to: '/organizador/corte-caja', icon: Wallet },
             { label: 'Personal de puerta', to: '/organizador/personal-acceso', icon: DoorOpen },
             { label: 'Mis solicitudes', to: '/mis-solicitudes', icon: FileText },
         ],
@@ -38,6 +39,7 @@ export const AREAS = {
         roles: ['vendedor', 'acceso', 'organizador', 'admin'],
         secciones: [
             { label: 'Punto de venta', to: '/pos', icon: Store, roles: ['vendedor', 'organizador', 'admin'] },
+            { label: 'Mis ventas de hoy', to: '/pos/mis-ventas', icon: Receipt, roles: ['vendedor'] },
             { label: 'Control de acceso', to: '/puerta', icon: DoorOpen, roles: ['acceso', 'organizador', 'admin'] },
         ],
     },
@@ -53,6 +55,8 @@ const RECINTOS = { label: 'Mis recintos', to: '/organizador/recintos', icon: Bui
 const EVENTOS = { label: 'Eventos', to: '/organizador/eventos', icon: Ticket };
 const TAQUILLAS = { label: 'Taquillas y personal', to: '/organizador/taquillas', icon: Store };
 const POS = { label: 'Taquilla POS', to: '/pos', icon: Store };
+const MIS_VENTAS = { label: 'Mis ventas de hoy', to: '/pos/mis-ventas', icon: Receipt };
+const CORTE = { label: 'Corte de caja', to: '/organizador/corte-caja', icon: Wallet };
 const PUERTA = { label: 'Control de acceso', to: '/puerta', icon: DoorOpen };
 
 /** Opciones del menú de cuenta por rol: arreglo de grupos. «Cerrar sesión» lo añade siempre el propio menú. */
@@ -65,11 +69,11 @@ export const MENU_CUENTA = {
         [EXPLORAR, MI_PERFIL],
     ],
     organizador: [
-        [DASHBOARD, RECINTOS, EVENTOS, TAQUILLAS],
+        [DASHBOARD, RECINTOS, EVENTOS, TAQUILLAS, CORTE],
         [POS, PUERTA],
         [MIS_BOLETOS, MI_PERFIL, MIS_SOLICITUDES],
     ],
-    vendedor: [[POS]],
+    vendedor: [[POS, MIS_VENTAS]],
     acceso: [[PUERTA]],
 };
 

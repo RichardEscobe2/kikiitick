@@ -1,3 +1,4 @@
+import { CONTRATO_AMPLIACION, CONTRATO_ORGANIZADORES, TERMINOS_USO } from '../utils/textosLegales';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
 import { homeParaRol } from '../config/navConfig';
@@ -37,7 +38,11 @@ const routes = [
             { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { guestOnly: true } },
             { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { guestOnly: true } },
             { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { requiresAuth: true } },
-            { path: '/terminos-organizadores', name: 'TerminosOrganizadores', component: () => import('../Views/TerminosOrganizadores.vue'), meta: {} },
+            // Textos legales públicos (se abren en pestaña nueva desde los formularios).
+            { path: '/terminos', name: 'Terminos', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Términos y Condiciones de Uso de KikiiTick', subtitulo: 'Para compradores y usuarios de la plataforma', secciones: TERMINOS_USO }, meta: {} },
+            { path: '/contrato-organizadores', name: 'ContratoOrganizadores', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Contrato de Prestación de Servicios de Boletaje y Gestión de Recintos', subtitulo: 'Para organizadores de eventos', secciones: CONTRATO_ORGANIZADORES, conVersion: true }, meta: {} },
+            { path: '/contrato-ampliacion', name: 'ContratoAmpliacion', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Adenda / Contrato de Ampliación de Recintos y Capacidad', subtitulo: 'Para organizadores que amplían sus recintos', secciones: CONTRATO_AMPLIACION, conVersion: true }, meta: {} },
+            { path: '/terminos-organizadores', redirect: '/contrato-organizadores' },
             { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { requiresAuth: true } },
             { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('../Views/NotFound.vue') },
         ],
@@ -89,6 +94,8 @@ const routes = [
             { path: '/organizador/eventos/:id/publicado', name: 'EventoPublicado', component: () => import('../Views/organizador/EventoWizard/EventoPublicado.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Publicado' }] } },
             { path: '/organizador/eventos/:id/ventas', name: 'OrganizadorVentasEvento', component: () => import('../Views/organizador/VentasEvento.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Ventas' }] } },
             { path: '/organizador/taquillas', name: 'OrganizadorTaquillas', component: () => import('../Views/organizador/Taquillas.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Taquillas' }] } },
+            // RF-31 / RN-29: el efectivo de taquilla es del recinto; el administrador no accede (tampoco por URL).
+            { path: '/organizador/corte-caja', name: 'OrganizadorCorteCaja', component: () => import('../Views/organizador/CorteCaja.vue'), meta: { requiresAuth: true, roles: ['organizador'], area: 'organizador', migas: [{ label: 'Taquillas', to: '/organizador/taquillas' }, { label: 'Corte de caja' }] } },
             { path: '/organizador/personal-acceso', name: 'OrganizadorPersonalAcceso', component: () => import('../Views/organizador/PersonalAcceso.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Personal de puerta' }] } },
         ],
     },
@@ -100,6 +107,8 @@ const routes = [
         children: [
             // RN-09/RF-10 y R-02: el cajero vende; la puerta la atiende el personal de acceso (el organizador y el admin, ambas).
             { path: '/pos', name: 'POSTaquilla', component: () => import('../Views/pos/Selector.vue'), meta: { requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Punto de venta' } },
+            // RF-30: resumen de solo lectura del propio cajero.
+            { path: '/pos/mis-ventas', name: 'POSMisVentas', component: () => import('../Views/pos/MisVentas.vue'), meta: { requiresAuth: true, roles: ['vendedor'], titulo: 'Mis ventas de hoy' } },
             { path: '/pos/evento/:id', name: 'POSVenta', component: () => import('../Views/pos/Venta.vue'), meta: { requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Venta en taquilla' } },
             { path: '/puerta', name: 'ControlAcceso', component: () => import('../Views/puerta/Escaner.vue'), meta: { requiresAuth: true, roles: ['acceso', 'organizador', 'admin'], titulo: 'Control de acceso' } },
         ],

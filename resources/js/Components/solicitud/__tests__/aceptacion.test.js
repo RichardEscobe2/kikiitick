@@ -97,6 +97,15 @@ describe('AceptacionCotizacion (RN-28)', () => {
         expect(w.text()).toContain('La firma no es una imagen PNG válida.');
         expect(w.emitted('aceptada')).toBeUndefined();
     });
+
+    it('el texto de aceptación enlaza Términos (pestaña nueva) y el contrato; en una ampliación, el de ampliación', async () => {
+        let w = await abrir();
+        expect(w.find('a[href="/terminos"]').attributes('target')).toBe('_blank');
+        expect(w.find('[data-testid="enlace-contrato"]').attributes('href')).toBe('/contrato-organizadores');
+        w = await abrir(SOL({ tipo_solicitud: 'ampliacion_recintos' }));
+        expect(w.find('[data-testid="enlace-contrato"]').attributes('href')).toBe('/contrato-ampliacion');
+        expect(w.find('[data-testid="texto-contrato"]').text()).toContain('Naturaleza de la adenda');
+    });
 });
 
 describe('CuentaPagoCard', () => {

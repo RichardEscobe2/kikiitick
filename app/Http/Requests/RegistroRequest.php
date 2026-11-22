@@ -36,12 +36,13 @@ class RegistroRequest extends FormRequest
 
     public function rules(): array
     {
-        return self::reglasCuenta();
+        // El registro público exige aceptar los Términos y Condiciones de Uso (`/terminos`).
+        return self::reglasCuenta() + ['acepta_terminos' => ['accepted']];
     }
 
     public function messages(): array
     {
-        return self::mensajesCuenta();
+        return self::mensajesCuenta() + ['acepta_terminos.accepted' => 'Debes aceptar los Términos y condiciones para crear tu cuenta.'];
     }
 
     /** @return array<string,string> */

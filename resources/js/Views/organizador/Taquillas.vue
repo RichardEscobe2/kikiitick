@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
-import { Power, Store } from 'lucide-vue-next';
+import { Power, Store, Wallet } from 'lucide-vue-next';
 import PersonalPanel from '../../Components/organizador/PersonalPanel.vue';
 import FormField from '../../Components/ui/FormField.vue';
 import { useApi } from '../../composables/useApi';
@@ -37,7 +37,7 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-6">
-    <header><h1 class="text-2xl font-black text-ink">Taquillas</h1><p class="text-sm text-ink-muted">Cajas físicas de tus recintos y el personal que vende en ellas.</p></header>
+    <header class="flex flex-wrap items-end justify-between gap-3"><div><h1 class="text-2xl font-black text-ink">Taquillas</h1><p class="text-sm text-ink-muted">Cajas físicas de tus recintos y el personal que vende en ellas.</p></div><router-link :to="{ name: 'OrganizadorCorteCaja' }" data-testid="ir-corte" class="btn-secondary px-4 py-2 text-sm"><Wallet class="size-4" aria-hidden="true" /> Corte de caja</router-link></header>
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
 

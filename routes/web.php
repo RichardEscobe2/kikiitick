@@ -7,13 +7,14 @@ use App\Http\Controllers\AdminSolicitudController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\CompraController;
+use App\Http\Controllers\CorteTaquillaController;
 use App\Http\Controllers\DashboardOrganizadorController;
 use App\Http\Controllers\DatosFiscalesController;
 use App\Http\Controllers\EventoComercialController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\EventoPublicoController;
-use App\Http\Controllers\LayoutRecintoController;
-use App\Http\Controllers\NotificacionController; // <--- Controlador de Eventos
+use App\Http\Controllers\LayoutRecintoController; // <--- Controlador de Eventos
+use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PersonalAccesoController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\SolicitudComentarioController;
@@ -160,6 +161,8 @@ Route::prefix('api')->group(function () {
         // porque ningún middleware de rol existente cubre esta combinación de 3 roles.
         Route::post('/boletos/comprar-pos', [CompraController::class, 'comprarPos'])->middleware('rol:vendedor,organizador,admin');
         Route::get('/pos/contexto', [PosController::class, 'contexto'])->middleware('rol:vendedor,organizador,admin');
+        // RF-30: resumen de solo lectura del propio cajero (día natural). Sin parámetros de usuario ni de taquilla.
+        Route::get('/pos/mis-ventas-hoy', [CorteTaquillaController::class, 'misVentasHoy'])->middleware('rol:vendedor');
 
         // 🧾 Detalle de orden para ConfirmacionCompra.vue / FichaOxxo.vue (autorización
         // por propiedad dentro del controlador)
@@ -216,6 +219,9 @@ Route::prefix('api')->group(function () {
         // ['auth:sanctum', 'rol:organizador,admin'] de arriba (organizador aprobado o admin);
         // el ownership por recinto/organizador_padre_id se verifica dentro del
         // controlador (TaquillaController), igual que en TeatroController.
+        // RF-31 / RN-29: cortes de caja. EXCLUSIVO del organizador (el efectivo es del recinto): `rol:organizador` deja fuera al admin.
+        Route::get('/organizador/cortes-taquilla', [CorteTaquillaController::class, 'index'])->middleware('rol:organizador');
+        Route::post('/organizador/cortes-taquilla', [CorteTaquillaController::class, 'store'])->middleware('rol:organizador');
         Route::get('/organizador/taquillas', [TaquillaController::class, 'index']);
         Route::post('/organizador/taquillas', [TaquillaController::class, 'store']);
         Route::put('/organizador/taquillas/{id}', [TaquillaController::class, 'update']);

@@ -132,6 +132,10 @@
                 <label class="block text-xs font-bold text-ink uppercase mb-1">Confirmar contraseña</label>
                 <InputContrasena v-model="registerForm.contrasena_confirmation" autocomplete="new-password" required placeholder="Repite la contraseña" clase-input="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all" />
               </div>
+              <label class="flex cursor-pointer items-start gap-3 text-sm text-ink">
+                <input v-model="registerForm.acepta_terminos" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-brand" data-testid="acepta-terminos" />
+                <span>Acepto los <a href="/terminos" target="_blank" rel="noopener" class="font-bold text-brand-text underline">Términos y condiciones</a> de KikiiTick <span aria-hidden="true" class="text-danger">*</span></span>
+              </label>
               <button
                 type="submit"
                 :disabled="cargando"
@@ -200,7 +204,7 @@ const cargando = ref(false);
 const errorMsg = ref('');
 
 const loginForm = ref({ correo: '', contrasena: '' });
-const registerForm = ref({ nombre: '', correo: '', contrasena: '', contrasena_confirmation: '' });
+const registerForm = ref({ nombre: '', correo: '', contrasena: '', contrasena_confirmation: '', acepta_terminos: false });
 const codigoVerificacion = ref('');
 const correoAVerificar = ref('');
 
@@ -208,7 +212,7 @@ const resetForms = () => {
   errorMsg.value = '';
   cargando.value = false;
   loginForm.value = { correo: '', contrasena: '' };
-  registerForm.value = { nombre: '', correo: '', contrasena: '', contrasena_confirmation: '' };
+  registerForm.value = { nombre: '', correo: '', contrasena: '', contrasena_confirmation: '', acepta_terminos: false };
   codigoVerificacion.value = '';
   correoAVerificar.value = '';
 };
@@ -263,6 +267,7 @@ const handleRegister = async () => {
     return;
   }
   if (registerForm.value.contrasena !== registerForm.value.contrasena_confirmation) { errorMsg.value = 'Las contraseñas no coinciden.'; return; }
+  if (!registerForm.value.acepta_terminos) { errorMsg.value = 'Debes aceptar los Términos y condiciones para crear tu cuenta.'; return; }
   cargando.value = true;
   try {
     // AuthController::register() siempre fuerza rol='cliente' en el servidor (RN-02);

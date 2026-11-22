@@ -1,14 +1,16 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { MapPin, Search, TriangleAlert } from 'lucide-vue-next';
+import { MapPin, Receipt, Search, TriangleAlert } from 'lucide-vue-next';
 import EmptyState from '../../Components/ui/EmptyState.vue';
 import MoneyText from '../../Components/ui/MoneyText.vue';
 import { useApi } from '../../composables/useApi';
+import { useAuth } from '../../composables/useAuth';
 import { onKeydownNombre, sanearNombre } from '../../composables/useSaneoFormulario';
 
 const router = useRouter();
 const api = useApi();
+const { user } = useAuth();
 const ctx = ref(null);
 const busqueda = ref('');
 const cargando = ref(true);
@@ -36,7 +38,10 @@ onMounted(async () => {
     <div v-else-if="error" class="card p-8 text-center"><TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" /><p role="alert" class="text-sm text-ink-muted">{{ error }}</p></div>
 
     <template v-else>
-      <p v-if="ctx.taquilla" data-testid="taquilla" class="text-sm text-ink-muted">Caja <strong class="text-ink">{{ ctx.taquilla.nombre }}</strong> · {{ ctx.taquilla.recinto.nombre }}</p>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p v-if="ctx.taquilla" data-testid="taquilla" class="text-sm text-ink-muted">Caja <strong class="text-ink">{{ ctx.taquilla.nombre }}</strong> · {{ ctx.taquilla.recinto.nombre }}</p>
+        <router-link v-if="user?.rol === 'vendedor'" :to="{ name: 'POSMisVentas' }" data-testid="ir-mis-ventas" class="btn-ghost px-3 py-2 text-sm"><Receipt class="size-4" aria-hidden="true" /> Mis ventas de hoy</router-link>
+      </div>
       <div class="relative">
         <label for="busq" class="sr-only">Buscar evento o recinto</label>
         <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />

@@ -110,9 +110,10 @@ def flujo(browser):
 
     fila_doc(adm, "Acta constitutiva").locator('[data-testid="rechazar"]').click()
     dialogo = adm.locator('[role="dialog"]')
-    dialogo.get_by_role("button", name="Rechazar documento").click()
-    ok(dialogo.count() == 1, "Rechazo de documento: sin motivo no se envía")
-    dialogo.locator("textarea, input[type=text]").first.fill("El acta está incompleta, faltan páginas.")
+    ok(dialogo.get_by_role("button", name="Rechazar documento").is_disabled(), "Rechazo de documento: sin motivo el botón está bloqueado")
+    dialogo.locator("textarea").first.fill("Corta")
+    ok("5 / 10 caracteres mínimos" in dialogo.locator('[data-testid="contador-motivo"]').inner_text(), "Rechazo de documento: contador en vivo N / 10")
+    dialogo.locator("textarea").first.fill("El acta está incompleta, faltan páginas.")
     dialogo.get_by_role("button", name="Rechazar documento").click()
     try:
         fila_doc(adm, "Acta constitutiva").locator('[data-testid="motivo-documento"]').wait_for(timeout=8000)
@@ -290,7 +291,7 @@ def flujo(browser):
     for tema in ("claro", "oscuro"):
         for ancho in (375, 1440):
             et = f"{tema}/{ancho}"
-            for rol_correo, rutas in ((ADMIN, [f"/admin/solicitudes/{sid}", "/admin/usuarios"]), (CLIENTE, [f"/mis-solicitudes/{sid}", "/terminos-organizadores"])):
+            for rol_correo, rutas in ((ADMIN, [f"/admin/solicitudes/{sid}", "/admin/usuarios"]), (CLIENTE, [f"/mis-solicitudes/{sid}", "/contrato-organizadores"])):
                 ctx, page = contexto(browser, ancho, 900 if ancho > 600 else 800)
                 page.add_init_script(f"try {{ localStorage.setItem('kikiitick_tema', '{tema}') }} catch (e) {{}}")
                 login(page, rol_correo)

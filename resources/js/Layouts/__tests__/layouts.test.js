@@ -236,8 +236,8 @@ describe('OperacionSitioLayout', () => {
     it('cada rol ve solo las herramientas de sitio que puede usar', async () => {
         const enlaces = async (rol) => (await montar(OperacionSitioLayout, { titulo: 'x' }, rol)).findAll('nav[aria-label="Herramientas de sitio"] a').map((a) => a.text());
 
-        // Con una sola herramienta no hay navegación (el título ya dice dónde está el operador).
-        expect(await enlaces('vendedor')).toEqual([]);
+        // Con una sola herramienta no hay navegación; el cajero tiene además «Mis ventas de hoy» (RF-30).
+        expect(await enlaces('vendedor')).toEqual(['Punto de venta', 'Mis ventas de hoy']);
         expect(await enlaces('acceso')).toEqual([]);
         expect(await enlaces('organizador')).toEqual(['Punto de venta', 'Control de acceso']);
         expect(await enlaces('admin')).toEqual(['Punto de venta', 'Control de acceso']);

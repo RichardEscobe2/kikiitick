@@ -102,10 +102,22 @@ const descargar = async (doc) => {
   }
 };
 const verificar = (doc) => accion(() => api.put(`/api/admin/solicitud-documentos/${doc.id}/verificar`, {}, { silencioso: true }));
-const rechazarDocumento = (motivo) => {
+// El modal sigue abierto si el servidor rechaza el motivo (422): el error se muestra bajo el textarea.
+const errorRechazoDoc = ref('');
+const rechazarDocumento = async (motivo) => {
   const doc = rechazandoDoc.value;
-  rechazandoDoc.value = null;
-  return accion(() => api.put(`/api/admin/solicitud-documentos/${doc.id}/rechazar`, { motivo: motivo || undefined }, { silencioso: true }));
+  errorRechazoDoc.value = '';
+  trabajando.value = true;
+  try {
+    const r = await api.put(`/api/admin/solicitud-documentos/${doc.id}/rechazar`, { motivo }, { silencioso: true });
+    rechazandoDoc.value = null;
+    aviso.value = r?.message ?? 'Documento devuelto al solicitante.';
+    await cargar();   // la fila pasa de inmediato a «Devuelto / Rechazado» con su motivo
+  } catch (e) {
+    errorRechazoDoc.value = e.errores?.motivo?.[0] ?? e.message;
+  } finally {
+    trabajando.value = false;
+  }
 };
 // RN-30: el dictamen se guarda al instante y la pantalla refleja el estado sin recargar (se conserva el plano ya cargado).
 const dictaminar = async (recinto, decision, motivo) => {
@@ -290,7 +302,7 @@ onMounted(cargar);
 
       <CotizadorModal v-model="cotizando" :solicitud="s" @cotizada="(r) => { aviso = r.message; cargar(); }" />
       <ConfirmModal :model-value="!!rechazandoRecinto" :titulo="`¿Rechazar «${rechazandoRecinto?.nombre ?? ''}»?`" mensaje="El recinto no se cotiza ni se cobra. El solicitante verá tu motivo." confirmar="Rechazar recinto" tono="danger" pedir-motivo motivo-requerido motivo-etiqueta="Motivo del rechazo" @update:model-value="(v) => { if (!v) rechazandoRecinto = null; }" @confirm="rechazarRecinto" />
-      <ConfirmModal :model-value="!!rechazandoDoc" titulo="¿Rechazar este documento?" mensaje="El solicitante recibe tu motivo por correo y en la plataforma, y podrá volver a subirlo." confirmar="Rechazar documento" tono="danger" pedir-motivo motivo-requerido motivo-etiqueta="Motivo (mínimo 10 caracteres)" @update:model-value="(v) => { if (!v) rechazandoDoc = null; }" @confirm="rechazarDocumento" />
+      <ConfirmModal :model-value="!!rechazandoDoc" titulo="¿Rechazar este documento?" mensaje="El solicitante recibe tu motivo por correo y en la plataforma, y podrá volver a subirlo." confirmar="Rechazar documento" tono="danger" pedir-motivo motivo-requerido :motivo-minimo="10" :error-externo="errorRechazoDoc" :cargando="trabajando" motivo-etiqueta="Motivo para el solicitante" @update:model-value="(v) => { if (!v) { rechazandoDoc = null; errorRechazoDoc = ''; } }" @confirm="rechazarDocumento" />
       <ConfirmModal v-model="rechazando" titulo="¿Rechazar la solicitud?" mensaje="Los recintos pendientes se rechazarán y se notificará al solicitante." confirmar="Rechazar" tono="danger" pedir-motivo motivo-requerido motivo-etiqueta="Motivo del rechazo" @confirm="rechazar" />
     </template>
   </div>

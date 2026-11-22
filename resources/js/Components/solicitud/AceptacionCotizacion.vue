@@ -6,6 +6,7 @@ import FirmaCanvas from '../ui/FirmaCanvas.vue';
 import ModalBase from '../ui/ModalBase.vue';
 import MoneyText from '../ui/MoneyText.vue';
 import StepperHorizontal from '../ui/StepperHorizontal.vue';
+import { CONTRATO_AMPLIACION, CONTRATO_ORGANIZADORES } from '../../utils/textosLegales';
 import TextoTerminos from './TextoTerminos.vue';
 import { useApi } from '../../composables/useApi';
 
@@ -32,6 +33,9 @@ const errores = ref({});
 const enviando = ref(false);
 
 // Una ampliación hereda la identificación verificada en el alta (RN-26/RN-27); RN-30: solo se contratan los recintos aprobados.
+const esAmpliacion = computed(() => props.solicitud.tipo_solicitud === 'ampliacion_recintos');
+const contratoRuta = computed(() => (esAmpliacion.value ? '/contrato-ampliacion' : '/contrato-organizadores'));
+const contratoNombre = computed(() => (esAmpliacion.value ? 'Contrato de ampliación de recintos' : 'Contrato de organizadores'));
 const heredada = computed(() => props.solicitud.documentos_heredados === true);
 const recintos = computed(() => (props.solicitud.recintos ?? []).filter((r) => r.estatus_revision !== 'rechazado'));
 const ineVerificada = computed(() => heredada.value || (props.solicitud.documentos?.some((d) => d.tipo === 'identificacion_oficial' && d.estatus === 'verificado') ?? false));
@@ -104,11 +108,14 @@ async function enviar() {
         <!-- RN-28: primero se LEE el contrato aquí mismo; la firma solo se habilita después de aceptarlo. -->
         <div role="region" tabindex="0" aria-label="Contrato y términos y condiciones" data-testid="texto-contrato" class="max-h-56 overflow-y-auto rounded-xl border border-line bg-surface p-4 focus-visible:outline-2 focus-visible:outline-brand">
           <p v-if="terminosVersion" class="mb-2 text-xs font-semibold text-ink-muted">Versión {{ terminosVersion }}</p>
-          <TextoTerminos compacto />
+          <TextoTerminos compacto :secciones="esAmpliacion ? CONTRATO_AMPLIACION : CONTRATO_ORGANIZADORES" />
         </div>
         <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3 text-sm text-ink">
           <input v-model="acepta" data-testid="acepto-terminos" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-brand" />
-          <span>He leído y acepto el contrato, los términos y condiciones<span v-if="terminosVersion" class="text-ink-muted"> (versión {{ terminosVersion }})</span>.</span>
+          <span>He leído y acepto los
+            <router-link to="/terminos" target="_blank" rel="noopener" class="font-bold text-brand-text underline">Términos y condiciones</router-link>
+            y el
+            <router-link :to="contratoRuta" target="_blank" rel="noopener" data-testid="enlace-contrato" class="font-bold text-brand-text underline">{{ contratoNombre }}</router-link><span v-if="terminosVersion" class="text-ink-muted"> (versión {{ terminosVersion }})</span>.</span>
         </label>
         <p class="text-xs text-ink-muted">Al continuar podrás firmar el contrato que acabas de revisar.</p>
         <p v-if="errores.acepta_terminos" role="alert" class="text-xs font-semibold text-danger dark:text-rose-300">{{ errores.acepta_terminos[0] }}</p>

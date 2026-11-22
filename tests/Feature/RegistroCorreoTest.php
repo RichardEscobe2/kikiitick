@@ -28,6 +28,7 @@ class RegistroCorreoTest extends TestCase
             'correo' => 'arturo@gmail.com',
             'contrasena' => self::CLAVE,
             'contrasena_confirmation' => self::CLAVE,
+            'acepta_terminos' => true,
         ], $sobrescribir));
     }
 
@@ -96,5 +97,14 @@ class RegistroCorreoTest extends TestCase
         User::create(['nombre' => 'Viejo', 'correo' => 'viejo@local', 'contrasena' => 'secreta123', 'rol' => 'cliente', 'correo_verificado_at' => now()]);
 
         $this->postJson('/api/login', ['correo' => 'viejo@local', 'contrasena' => 'secreta123'])->assertOk();
+    }
+
+    public function test_el_registro_exige_aceptar_los_terminos_y_condiciones(): void
+    {
+        $this->registrar(['acepta_terminos' => false])->assertStatus(422)->assertJsonValidationErrors('acepta_terminos');
+        $this->registrar(['acepta_terminos' => null])->assertStatus(422)->assertJsonValidationErrors('acepta_terminos');
+        $sin = $this->postJson('/api/registro', ['nombre' => 'Arturo Pérez', 'correo' => 'a@gmail.com', 'contrasena' => self::CLAVE, 'contrasena_confirmation' => self::CLAVE]);
+        $sin->assertStatus(422)->assertJsonPath('errors.acepta_terminos.0', 'Debes aceptar los Términos y condiciones para crear tu cuenta.');
+        $this->registrar()->assertCreated();
     }
 }

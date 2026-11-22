@@ -238,22 +238,39 @@ describe('Expediente · revisión de documentos y cotizador (RN-27)', () => {
         expect(filas[2].find('[data-testid="rechazar"]').exists()).toBe(false);
     });
 
-    it('rechazar un documento exige el motivo y lo envía a la API', async () => {
+    it('rechazar un documento: contador N / 10, botón bloqueado hasta 10 caracteres, 422 bajo el textarea y estado «Devuelto / Rechazado»', async () => {
         const { w } = await montar();
         await w.findAll('[data-testid="documento"]')[1].find('[data-testid="rechazar"]').trigger('click');
-        const modal = document.querySelector('[role="dialog"]');
-        expect(modal.textContent).toContain('¿Rechazar este documento?');
-        const confirmar = [...modal.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Rechazar documento');
-        confirmar.click();
-        await flushPromises();
-        expect(api.put).not.toHaveBeenCalled();   // sin motivo no se envía
-        const campo = modal.querySelector('textarea, input[type="text"]');
-        campo.value = 'La identificación está vencida.';
-        campo.dispatchEvent(new Event('input'));
-        api.put.mockResolvedValue({ message: 'Documento rechazado.' });
-        confirmar.click();
+        // El diálogo se vuelve a pintar al teclear: se consulta de nuevo en cada paso.
+        const dialogo = () => document.querySelector('[role="dialog"]');
+        const confirmarBtn = () => [...dialogo().querySelectorAll('button')].find((b) => b.textContent.trim() === 'Rechazar documento');
+        const contador = () => dialogo().querySelector('[data-testid="contador-motivo"]').textContent;
+        expect(dialogo().textContent).toContain('¿Rechazar este documento?');
+        const escribir = async (t) => { const c = dialogo().querySelector('textarea'); c.value = t; c.dispatchEvent(new Event('input')); await flushPromises(); };
+        expect(contador()).toBe('0 / 10 caracteres mínimos');
+        expect(confirmarBtn().disabled).toBe(true);
+        await escribir('Vencida');
+        expect(contador()).toBe('7 / 10 caracteres mínimos');
+        expect(confirmarBtn().disabled).toBe(true);
+        confirmarBtn().click();
+        expect(api.put).not.toHaveBeenCalled();
+
+        await escribir('La identificación está vencida.');
+        expect(confirmarBtn().disabled).toBe(false);
+        api.put.mockRejectedValueOnce(Object.assign(new Error('El motivo debe tener al menos 10 caracteres.'), { status: 422, errores: { motivo: ['El motivo no es válido para el servidor.'] } }));
+        confirmarBtn().click();
         await flushPromises();
         expect(api.put).toHaveBeenCalledWith('/api/admin/solicitud-documentos/4/rechazar', { motivo: 'La identificación está vencida.' }, { silencioso: true });
+        expect(document.querySelector('[role="dialog"]')).not.toBeNull();   // sigue abierto
+        expect(dialogo().querySelector('[data-testid="error-motivo"]').textContent).toBe('El motivo no es válido para el servidor.');
+
+        api.put.mockResolvedValueOnce({ message: 'Documento rechazado.' });
+        api.get.mockResolvedValue(SOL({ documentos: DOCS.map((d) => (d.id === 4 ? { ...d, estatus: 'rechazado', motivo_rechazo: 'La identificación está vencida.' } : d)), documentos_requeridos: REQ('verificado', 'rechazado', 'rechazado'), puede_cotizar: false }));
+        confirmarBtn().click();
+        await flushPromises();
+        const fila = w.findAll('[data-testid="documento"]')[1];
+        expect(fila.find('[data-testid="estatus-documento"]').text()).toBe('Devuelto / Rechazado');
+        expect(fila.find('[data-testid="motivo-documento"]').text()).toContain('La identificación está vencida.');
     });
 
     it('RN-30: aprobar/rechazar un recinto actualiza la pantalla al instante y habilita Cotizar', async () => {

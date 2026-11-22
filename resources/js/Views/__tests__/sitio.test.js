@@ -5,6 +5,8 @@ const api = { get: vi.fn(), post: vi.fn() };
 const push = vi.fn();
 vi.mock('../../composables/useApi', () => ({ useApi: () => api }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '3' }, query: {} }), useRouter: () => ({ push }) }));
+const usuario = vi.hoisted(() => ({ value: { rol: 'vendedor' } }));
+vi.mock('../../composables/useAuth', () => ({ useAuth: () => ({ user: usuario }) }));
 vi.mock('jsqr', () => ({ default: vi.fn() }));
 
 import { estadoAcceso } from '../../utils/accesoEstados';
