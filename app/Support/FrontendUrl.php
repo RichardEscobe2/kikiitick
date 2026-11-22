@@ -22,4 +22,26 @@ final class FrontendUrl
     {
         return self::base().'/'.ltrim($ruta, '/');
     }
+
+    /**
+     * ¿Es una URL que Mercado Pago acepta para auto_return / notification_url? Exige esquema https:// y un host con
+     * nombre de dominio real: se rechazan IP literales (v4/v6), localhost y hosts sin punto o de red interna.
+     */
+    public static function esPublicaHttps(string $url): bool
+    {
+        $partes = parse_url(trim($url));
+        if (! is_array($partes) || strtolower($partes['scheme'] ?? '') !== 'https') {
+            return false;
+        }
+
+        $host = strtolower(trim((string) ($partes['host'] ?? ''), '[]'));
+        if ($host === '' || filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return false;
+        }
+        if ($host === 'localhost' || ! str_contains($host, '.')) {
+            return false;
+        }
+
+        return ! preg_match('/\.(localhost|local|internal|lan|test|invalid|example)$/', $host);
+    }
 }

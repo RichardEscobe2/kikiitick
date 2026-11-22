@@ -103,6 +103,28 @@ class PagoNoConfiguradoTest extends TestCase
             ->assertExitCode(0);
     }
 
+    public function test_el_diagnostico_omite_auto_return_y_webhook_en_despliegue_por_ip_http(): void
+    {
+        config(['services.mercadopago.access_token' => 'APP_USR-123456789012-X-9876', 'app.frontend_url' => 'http://3.23.60.142', 'app.url' => 'http://3.23.60.142']);
+        url()->forceRootUrl('http://3.23.60.142');
+
+        $this->artisan('kikiitick:pagos-diagnostico', ['--sin-red' => true])
+            ->expectsOutputToContain('se omite auto_return')
+            ->expectsOutputToContain('se omite notification_url')
+            ->assertExitCode(0);
+    }
+
+    public function test_el_diagnostico_envia_auto_return_y_webhook_con_dominio_https(): void
+    {
+        config(['services.mercadopago.access_token' => 'APP_USR-123456789012-X-9876', 'app.frontend_url' => 'https://kikiitick.com', 'app.url' => 'https://kikiitick.com']);
+        url()->forceRootUrl('https://kikiitick.com');
+
+        $this->artisan('kikiitick:pagos-diagnostico', ['--sin-red' => true])
+            ->expectsOutputToContain('se envía auto_return')
+            ->expectsOutputToContain('se envía notification_url')
+            ->assertExitCode(0);
+    }
+
     public function test_el_diagnostico_sin_token_lo_dice_y_falla(): void
     {
         config(['services.mercadopago.access_token' => '']);

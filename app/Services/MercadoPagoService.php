@@ -104,8 +104,8 @@ class MercadoPagoService
         // redirigido solo automáticamente al pagar (debe hacer clic para volver); no
         // afecta la confirmación real del pago, que siempre se verifica vía webhook +
         // GET /api/ventas/{id}, nunca por a qué back_url redirigió Mercado Pago.
-        $esUrlPublica = ! str_contains($frontendUrl, 'localhost') && ! str_contains($frontendUrl, '127.0.0.1');
-        if ($esUrlPublica) {
+        // También se rechaza con una IP literal o http:// (p. ej. EC2 sin dominio): solo https + dominio real.
+        if (FrontendUrl::esPublicaHttps($frontendUrl)) {
             $request['auto_return'] = 'approved';
         }
 
@@ -118,8 +118,7 @@ class MercadoPagoService
         // en producción, con una APP_URL pública, sí se envía y el webhook confirma el
         // pago automáticamente (RN-11).
         $backendUrl = url('/api/pagos/webhook');
-        $backendEsPublica = ! str_contains($backendUrl, 'localhost') && ! str_contains($backendUrl, '127.0.0.1');
-        if ($backendEsPublica) {
+        if (FrontendUrl::esPublicaHttps($backendUrl)) {
             $request['notification_url'] = $backendUrl;
         }
 

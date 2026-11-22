@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\MercadoPagoService;
+use App\Support\FrontendUrl;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 
@@ -48,11 +49,11 @@ class PagosDiagnostico extends Command
         $this->line('  · MERCADOPAGO_PUBLIC_KEY: '.($publica === '' ? 'ausente' : 'presente').' (no se usa con Checkout Pro; solo haría falta con Bricks)');
         $this->newLine();
 
-        // — URLs: Mercado Pago rechaza auto_return y notification_url si no son públicas —
-        $frontPublico = $frontend !== '' && ! str_contains($frontend, 'localhost') && ! str_contains($frontend, '127.0.0.1');
-        $backPublico = ! str_contains($backend, 'localhost') && ! str_contains($backend, '127.0.0.1');
-        $this->linea($frontPublico, 'FRONTEND_URL', ($frontend ?: 'vacía').($frontPublico ? ' → se envía auto_return (vuelve solo a /confirmacion)' : ' → no es pública: se omite auto_return (el comprador debe pulsar «Volver al sitio»)'), advertencia: true);
-        $this->linea($backPublico, 'APP_URL (webhook)', $backend.($backPublico ? ' → se envía notification_url' : ' → no es pública: se omite notification_url (el webhook nunca llega; usa un túnel HTTPS o kikiitick:simular-pago)'), advertencia: true);
+        // — URLs: Mercado Pago rechaza auto_return y notification_url si no son https con dominio real —
+        $frontPublico = FrontendUrl::esPublicaHttps(FrontendUrl::base());
+        $backPublico = FrontendUrl::esPublicaHttps($backend);
+        $this->linea($frontPublico, 'FRONTEND_URL', ($frontend ?: 'vacía').($frontPublico ? ' → se envía auto_return (vuelve solo a /confirmacion)' : ' → no es https con dominio real (IP, http o localhost): se omite auto_return (el comprador debe pulsar «Volver al sitio»)'), advertencia: true);
+        $this->linea($backPublico, 'APP_URL (webhook)', $backend.($backPublico ? ' → se envía notification_url' : ' → no es https con dominio real (IP, http o localhost): se omite notification_url (el webhook nunca llega; usa un túnel HTTPS o kikiitick:simular-pago)'), advertencia: true);
         $this->newLine();
 
         // — validación real del token —
