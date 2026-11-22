@@ -54,9 +54,34 @@ describe('useCatalogoEventos', () => {
         expect(c.ciudadesDisponibles.value).toEqual(['CDMX', 'Texcoco']);
     });
 
-    it('toma el texto inicial del buscador global (?q=)', async () => {
-        const c = await cargado([ev(1)], { query: { q: 'fantasma' } });
-        expect(c.busqueda.value).toBe('fantasma');
+    it('ya no depende de la ruta: la búsqueda empieza vacía (el buscador vive en el Hero)', async () => {
+        const c = await cargado([ev(1)]);
+        expect(c.busqueda.value).toBe('');
+    });
+
+    it('alternarCartelera expande y contrae; hayMas solo con más de 4 eventos', async () => {
+        const c = await cargado([1, 2, 3, 4, 5, 6].map((n) => ev(n)));
+        expect(c.hayMas.value).toBe(true);
+        expect(c.mostrarTodos.value).toBe(false);
+        c.alternarCartelera();
+        expect(c.mostrarTodos.value).toBe(true);
+        expect(c.proximos.value).toHaveLength(0);
+        c.alternarCartelera();
+        expect(c.mostrarTodos.value).toBe(false);
+        expect(c.destacados.value).toHaveLength(3);
+
+        const pocos = await cargado([1, 2, 3, 4].map((n) => ev(n)));
+        expect(pocos.hayMas.value).toBe(false);
+    });
+
+    it('cambiar cualquier filtro contrae la cartelera', async () => {
+        const c = await cargado([1, 2, 3, 4, 5, 6].map((n) => ev(n)));
+        for (const [campo, valor] of [['categoria', 'Teatro'], ['ciudad', 'CDMX'], ['fecha', 'mes'], ['busqueda', 'E']]) {
+            c.mostrarTodos.value = true;
+            c[campo].value = valor;
+            await Promise.resolve();
+            expect(c.mostrarTodos.value, campo).toBe(false);
+        }
     });
 
     it('un fallo de la API deja el mensaje de error y la lista vacía', async () => {

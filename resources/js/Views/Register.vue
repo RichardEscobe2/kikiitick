@@ -3,8 +3,10 @@ import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Check, Circle } from 'lucide-vue-next';
 import AuthCard from '../Components/ui/AuthCard.vue';
+import InputContrasena from '../Components/ui/InputContrasena.vue';
 import FormField from '../Components/ui/FormField.vue';
 import { useApi } from '../composables/useApi';
+import { MENSAJE_CORREO, PATRON_CORREO, requisitosContrasena } from '../composables/useSaneoFormulario';
 
 const router = useRouter();
 const api = useApi();
@@ -25,21 +27,18 @@ const filtrarNombre = (e) => {
 
 const nombreValido = computed(() => /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(form.value.nombre.trim()));
 
-const requisitos = computed(() => {
-  const p = form.value.contrasena;
+const requisitos = computed(() => requisitosContrasena(form.value.contrasena));
 
-  return [
-    { clave: 'longitud', texto: 'Mínimo 8 caracteres', cumplido: p.length >= 8 },
-    { clave: 'mayuscula', texto: 'Al menos una mayúscula (A-Z)', cumplido: /[A-Z]/.test(p) },
-    { clave: 'numero', texto: 'Al menos un número (0-9)', cumplido: /[0-9]/.test(p) },
-    { clave: 'especial', texto: 'Un carácter especial (ej. !@#$%&*)', cumplido: /[!@#$%^&*(),.?":{}|<>]/.test(p) },
-  ];
-});
+// El correo se valida al salir del campo o al enviar (no mientras se escribe).
+const correoTocado = ref(false);
+const correoValido = computed(() => PATRON_CORREO.test(form.value.correo.trim()));
+const errorCorreo = computed(() => errores.value.correo?.[0] ?? (correoTocado.value && !correoValido.value ? MENSAJE_CORREO : ''));
 
 const coinciden = computed(() => form.value.contrasena_confirmation !== '' && form.value.contrasena === form.value.contrasena_confirmation);
-const todoValido = computed(() => nombreValido.value && form.value.correo.trim() !== '' && requisitos.value.every((r) => r.cumplido) && coinciden.value);
+const todoValido = computed(() => nombreValido.value && correoValido.value && requisitos.value.every((r) => r.cumplido) && coinciden.value);
 
 const registrar = async () => {
+  correoTocado.value = true;
   if (!todoValido.value) return;
   cargando.value = true;
   error.value = '';
@@ -64,12 +63,12 @@ const registrar = async () => {
         <input :id="id" :value="form.nombre" type="text" autocomplete="name" required placeholder="Ej. Ricardo Escobedo" class="field" :aria-invalid="invalid" :aria-describedby="describedby" @input="filtrarNombre" />
       </FormField>
 
-      <FormField v-slot="{ id, describedby, invalid }" label="Correo electrónico" requerido :error="errores.correo?.[0] ?? ''">
-        <input :id="id" v-model="form.correo" type="email" autocomplete="email" required placeholder="correo@ejemplo.com" class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
+      <FormField v-slot="{ id, describedby, invalid }" label="Correo electrónico" requerido :error="errorCorreo">
+        <input :id="id" v-model="form.correo" type="email" autocomplete="email" required placeholder="correo@ejemplo.com" class="field" :aria-invalid="invalid" :aria-describedby="describedby" @blur="correoTocado = true" />
       </FormField>
 
       <FormField v-slot="{ id, describedby, invalid }" label="Contraseña" requerido :error="errores.contrasena?.[0] ?? ''">
-        <input :id="id" v-model="form.contrasena" type="password" autocomplete="new-password" required class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
+        <InputContrasena :id="id" v-model="form.contrasena" autocomplete="new-password" required :aria-invalid="invalid" :aria-describedby="describedby" />
         <ul class="mt-3 space-y-1.5 rounded-xl border border-line/50 bg-surface-low p-3" aria-label="Requisitos de la contraseña">
           <li
             v-for="r in requisitos"
@@ -88,7 +87,7 @@ const registrar = async () => {
       </FormField>
 
       <FormField v-slot="{ id, describedby, invalid }" label="Confirmar contraseña" requerido :error="form.contrasena_confirmation && !coinciden ? 'Las contraseñas no coinciden.' : ''">
-        <input :id="id" v-model="form.contrasena_confirmation" type="password" autocomplete="new-password" required class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
+        <InputContrasena :id="id" v-model="form.contrasena_confirmation" autocomplete="new-password" required :aria-invalid="invalid" :aria-describedby="describedby" />
         <p v-if="coinciden" class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-cta dark:text-emerald-300"><Check class="size-4" aria-hidden="true" /> Las contraseñas coinciden</p>
       </FormField>
 

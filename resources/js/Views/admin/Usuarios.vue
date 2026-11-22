@@ -5,6 +5,7 @@ import BentoGrid from '../../Components/ui/BentoGrid.vue';
 import BentoKpiCard from '../../Components/ui/BentoKpiCard.vue';
 import ConfirmModal from '../../Components/ui/ConfirmModal.vue';
 import DataTable from '../../Components/ui/DataTable.vue';
+import InputContrasena from '../../Components/ui/InputContrasena.vue';
 import FormField from '../../Components/ui/FormField.vue';
 import ModalBase from '../../Components/ui/ModalBase.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
@@ -138,7 +139,7 @@ onMounted(() => { cargar(); cargarResumen(); });
 
     <ModalBase :model-value="!!modalPass" titulo="Restablecer contraseña" tamano="sm" @update:model-value="(v) => { if (!v) modalPass = null; }">
       <p v-if="errorModal" role="alert" class="mb-3 text-sm font-semibold text-danger dark:text-rose-300">{{ errorModal }}</p>
-      <FormField v-slot="{ id }" :label="`Nueva contraseña para ${modalPass?.nombre}`" ayuda="Mínimo 8 caracteres, una mayúscula, un número y un carácter especial."><input :id="id" v-model="pass" type="password" autocomplete="new-password" class="field" /></FormField>
+      <FormField v-slot="{ id }" :label="`Nueva contraseña para ${modalPass?.nombre}`" ayuda="Mínimo 8 caracteres, una mayúscula, un número y un carácter especial."><InputContrasena :id="id" v-model="pass" autocomplete="new-password" /></FormField>
       <template #footer><button type="button" class="btn-ghost px-4 py-2 text-sm" @click="modalPass = null">Cancelar</button><button type="button" data-testid="guardar-pass" class="btn-primary px-4 py-2 text-sm" @click="guardarPass">Restablecer</button></template>
     </ModalBase>
 

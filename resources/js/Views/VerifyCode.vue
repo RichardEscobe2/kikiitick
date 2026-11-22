@@ -10,25 +10,30 @@
       action-type="verify_account"
       :loading="cargando"
       :error-msg="errorMsg"
-      :disable-submit="codigo.length !== 6"
+      :disable-submit="codigo.length !== 6 || exito"
       @submit="verificarCodigo"
       @resend="reenviarCodigo"
     >
-      <!-- Estado de éxito: reemplaza el alert() nativo por un panel en línea,
-           consistente con el patrón que ya usa ResetPasswordView.vue. -->
-      <div v-if="exito" class="mt-5 p-4 bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 text-cta dark:text-emerald-300 text-xs rounded-xl text-center space-y-1">
-        <p class="font-bold text-sm">¡Cuenta activada con éxito!</p>
-        <p class="text-cta dark:text-emerald-300">Redirigiendo al inicio de sesión...</p>
-      </div>
+      <PanelRedireccion
+        v-if="exito"
+        titulo="¡Cuenta activada!"
+        mensaje="Te llevamos a iniciar sesión en"
+        :restante="restante"
+        :duracion="SEGUNDOS_REDIRECCION"
+        accion="Ir a iniciar sesión ahora"
+        @ir="irYa"
+      />
     </VerificationCard>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { axios } from '../composables/useAuth';
 import VerificationCard from '../Components/VerificationCard.vue';
+import PanelRedireccion from '../Components/ui/PanelRedireccion.vue';
+import { useRedireccionDiferida } from '../composables/useRedireccionDiferida';
 
 const route = useRoute();
 const router = useRouter();
@@ -38,14 +43,16 @@ const codigo = ref('');
 const cargando = ref(false);
 const errorMsg = ref('');
 const exito = ref(false);
-let redirectTimer = null;
+
+const SEGUNDOS_REDIRECCION = 3;
+const { restante, iniciar: iniciarRedireccion, irYa } = useRedireccionDiferida(SEGUNDOS_REDIRECCION, () => router.push('/login'));
 
 onMounted(() => {
   correo.value = route.query.correo || '';
 });
 
 const verificarCodigo = async () => {
-  if (codigo.value.length !== 6) return;
+  if (codigo.value.length !== 6 || exito.value) return;
 
   cargando.value = true;
   errorMsg.value = '';
@@ -53,7 +60,7 @@ const verificarCodigo = async () => {
   try {
     await axios.post('/api/verificar-codigo', { correo: correo.value, codigo: codigo.value });
     exito.value = true;
-    redirectTimer = setTimeout(() => router.push('/login'), 1800);
+    iniciarRedireccion();
   } catch (e) {
     // 🐛 El backend siempre responde con la clave 'message' (nunca 'error') —
     // con e.response?.data?.error el texto real (código incorrecto vs.
@@ -72,8 +79,4 @@ const reenviarCodigo = async () => {
     errorMsg.value = e.response?.data?.message || 'No se pudo reenviar el código.';
   }
 };
-
-onUnmounted(() => {
-  if (redirectTimer) clearTimeout(redirectTimer);
-});
 </script>

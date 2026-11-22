@@ -1,7 +1,6 @@
 <script setup>
-import { onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
-import { ArrowRight, Armchair, ShieldCheck, Zap } from 'lucide-vue-next';
+import { nextTick, onMounted, ref } from 'vue';
+import { ArrowRight, Armchair, ChevronUp, ShieldCheck, Zap } from 'lucide-vue-next';
 import EventCard from '../Components/EventCard.vue';
 import BannerOrganizador from '../Components/home/BannerOrganizador.vue';
 import CategoriaPills from '../Components/home/CategoriaPills.vue';
@@ -10,14 +9,24 @@ import ProximoItem from '../Components/home/ProximoItem.vue';
 import { useApi } from '../composables/useApi';
 import { useCatalogoEventos } from '../composables/useCatalogoEventos';
 
-const route = useRoute();
 const {
-  cargando, error, cargar, etiquetaDe, busqueda, categoria, fecha, ciudad, mostrarTodos,
+  cargando, error, cargar, etiquetaDe, busqueda, categoria, fecha, ciudad, mostrarTodos, hayMas, alternarCartelera,
   categoriasDisponibles, ciudadesDisponibles, filtrados, destacado, destacados, proximos, limpiarFiltros,
-} = useCatalogoEventos(useApi(), route);
+} = useCatalogoEventos(useApi());
 
 const resultadosRef = ref(null);
+const tituloRef = ref(null);
+const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const irAResultados = () => resultadosRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+// Al contraer la página se acorta: se devuelve al usuario al inicio de la sección para que no quede perdido más abajo.
+const alternar = async () => {
+  const contrayendo = mostrarTodos.value;
+  alternarCartelera();
+  if (!contrayendo) return;
+  await nextTick();
+  tituloRef.value?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'nearest' });
+};
 
 onMounted(cargar);
 </script>
@@ -42,22 +51,25 @@ onMounted(cargar);
       <!-- Eventos destacados -->
       <section class="mt-10" aria-labelledby="titulo-destacados">
         <div class="mb-6 flex items-end justify-between gap-3">
-          <h2 id="titulo-destacados" class="text-2xl font-extrabold tracking-tight text-ink">Eventos destacados</h2>
+          <h2 id="titulo-destacados" ref="tituloRef" class="scroll-mt-20 text-2xl font-extrabold tracking-tight text-ink">Eventos destacados</h2>
           <button
-            v-if="!mostrarTodos && filtrados.length > 4"
+            v-if="hayMas"
             type="button"
+            data-testid="alternar-cartelera"
             class="flex shrink-0 cursor-pointer items-center gap-1 text-sm font-bold text-brand-text hover:underline"
-            @click="mostrarTodos = true"
+            :aria-expanded="mostrarTodos"
+            aria-controls="rejilla-destacados"
+            @click="alternar"
           >
-            Ver toda la cartelera
-            <ArrowRight class="size-4" aria-hidden="true" />
+            {{ mostrarTodos ? 'Ver menos' : 'Ver toda la cartelera' }}
+            <component :is="mostrarTodos ? ChevronUp : ArrowRight" class="size-4" aria-hidden="true" />
           </button>
         </div>
 
         <div v-if="cargando" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <div v-for="n in 3" :key="n" class="h-80 animate-pulse rounded-2xl bg-surface-low"></div>
         </div>
-        <div v-else-if="destacados.length" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div v-else-if="destacados.length" id="rejilla-destacados" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <EventCard v-for="e in destacados" :key="e.id" :evento="e" />
         </div>
         <div v-else-if="!destacado" class="rounded-2xl border border-dashed border-line bg-surface py-16 text-center">

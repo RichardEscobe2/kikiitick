@@ -48,8 +48,9 @@ Route::prefix('api')->group(function () {
     });
 
     // 🔒 PROTECCIÓN ALTA — verificación OTP y recuperación de contraseña (límite fijo,
-    // sin relajar en ningún entorno: son los endpoints más sensibles a fuerza bruta)
-    Route::middleware('throttle:5,1')->group(function () {
+    // sin relajar en ningún entorno: son los endpoints más sensibles a fuerza bruta). Limitador con nombre
+    // (5/min por IP+correo y 30/min por IP) para que su contador no se mezcle con el tráfico normal de la SPA.
+    Route::middleware('throttle:otp-throttle')->group(function () {
         Route::post('/registro-organizador', [AuthController::class, 'registerOrganizador']);
         Route::post('/verificar-codigo', [AuthController::class, 'verificarCodigo']);
         Route::post('/reset-password', [AuthController::class, 'resetPassword']);

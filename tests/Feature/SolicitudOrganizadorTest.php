@@ -413,7 +413,7 @@ class SolicitudOrganizadorTest extends TestCase
     {
         Mail::fake();
         $res = $this->postJson('/api/registro-organizador', array_merge($this->payload(2), [
-            'nombre' => 'Laura Pérez', 'correo' => 'laura@producciones.mx', 'contrasena' => 'secreta123',
+            'nombre' => 'Laura Pérez', 'correo' => 'laura@producciones.mx', 'contrasena' => 'Secreta#123',
         ]))->assertCreated();
 
         $u = User::where('correo', 'laura@producciones.mx')->firstOrFail();
@@ -429,7 +429,7 @@ class SolicitudOrganizadorTest extends TestCase
     {
         $this->postJson('/api/registro-organizador', array_merge($this->payload(1, [
             'recintos' => [$this->recinto(0, ['capacidad_declarada' => 2])],
-        ]), ['nombre' => 'Laura Pérez', 'correo' => 'laura@producciones.mx', 'contrasena' => 'secreta123']))->assertStatus(422);
+        ]), ['nombre' => 'Laura Pérez', 'correo' => 'laura@producciones.mx', 'contrasena' => 'Secreta#123']))->assertStatus(422);
 
         $this->assertDatabaseMissing('usuarios', ['correo' => 'laura@producciones.mx']);
         $this->assertDatabaseCount('solicitudes_organizador', 0);

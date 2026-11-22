@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AuthCard from '../Components/ui/AuthCard.vue';
+import InputContrasena from '../Components/ui/InputContrasena.vue';
 import FormField from '../Components/ui/FormField.vue';
 import { useApi } from '../composables/useApi';
 import { useAuth } from '../composables/useAuth';
@@ -47,7 +48,7 @@ const entrar = async () => {
       </FormField>
 
       <FormField v-slot="{ id, invalid }" label="Contraseña" requerido>
-        <input :id="id" v-model="form.contrasena" type="password" autocomplete="current-password" required class="field" :aria-invalid="invalid" />
+        <InputContrasena :id="id" v-model="form.contrasena" autocomplete="current-password" required :aria-invalid="invalid" />
         <router-link to="/forgot-password" class="mt-1 inline-block text-xs font-semibold text-brand-text hover:underline">¿Olvidaste tu contraseña?</router-link>
       </FormField>
 

@@ -35,5 +35,13 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute($maxAttempts)->by($request->ip());
         });
+
+        // OTP y restablecimiento: 5 intentos por minuto por IP + correo, con contador PROPIO. Un `throttle:5,1` sin nombre
+        // comparte contador con todo el tráfico `throttle:N,1` sin nombre de la misma IP (cartelera, catálogos…) y el usuario
+        // recién registrado recibía «Too Many Attempts» al validar su código. El tope por IP frena el barrido de correos.
+        RateLimiter::for('otp-throttle', fn (Request $request) => [
+            Limit::perMinute(5)->by('otp:'.$request->ip().'|'.strtolower((string) $request->input('correo'))),
+            Limit::perMinute(30)->by('otp-ip:'.$request->ip()),
+        ]);
     }
 }

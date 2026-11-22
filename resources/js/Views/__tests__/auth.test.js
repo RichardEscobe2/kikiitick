@@ -99,6 +99,16 @@ describe('Login', () => {
     });
 });
 
+describe('Login · contraseña', () => {
+    it('ofrece el botón de mostrar contraseña, accesible con teclado', () => {
+        const w = montar(Login);
+        const b = w.find('[data-testid="alternar-contrasena"]');
+        expect(b.exists()).toBe(true);
+        expect(b.attributes('tabindex')).toBeUndefined();
+        expect(b.attributes('aria-label')).toBe('Mostrar contraseña');
+    });
+});
+
 describe('Register', () => {
     beforeEach(() => vi.clearAllMocks());
 
@@ -124,9 +134,34 @@ describe('Register', () => {
         const w = montar(Register);
         await w.findAll('input[type="password"]')[0].setValue('Abcdefg1');
         const items = w.findAll('[data-testid="requisito"]');
-        expect(items).toHaveLength(4);
-        expect(items.map((i) => i.attributes('data-cumplido'))).toEqual(['true', 'true', 'true', 'false']);
-        expect(items[3].text()).toMatch(/pendiente|falta/i);
+        expect(items).toHaveLength(5);
+        expect(items.map((i) => i.attributes('data-cumplido'))).toEqual(['true', 'true', 'true', 'true', 'false']);
+        expect(items[4].text()).toMatch(/pendiente|falta/i);
+    });
+
+    it('un correo sin dominio (arturo@gmail) no habilita el envío y avisa al salir del campo; con dominio sí (RN-24)', async () => {
+        const w = montar(Register);
+        await llenar(w);
+        const correo = w.find('input[type="email"]');
+        await correo.setValue('arturo@gmail');
+        expect(w.find('button[type="submit"]').attributes('disabled')).toBeDefined();
+        expect(w.text()).not.toContain('correo completo');   // todavía escribiendo: sin error
+        await correo.trigger('blur');
+        expect(w.text()).toContain('Ingresa un correo completo, por ejemplo nombre@dominio.com.');
+        await correo.setValue('a@gmail.com');
+        expect(w.find('button[type="submit"]').attributes('disabled')).toBeUndefined();
+        expect(w.text()).not.toContain('correo completo');
+    });
+
+    it('cada campo de contraseña tiene su propio botón de mostrar y revelar uno no revela el otro', async () => {
+        const w = montar(Register);
+        const botones = w.findAll('[data-testid="alternar-contrasena"]');
+        expect(botones).toHaveLength(2);
+        await botones[0].trigger('click');
+        const campos = w.findAll('input[autocomplete="new-password"]');
+        expect(campos[0].attributes('type')).toBe('text');
+        expect(campos[1].attributes('type')).toBe('password');
+        expect(botones[0].attributes('aria-label')).toBe('Ocultar contraseña');
     });
 
     it('el nombre solo admite letras: filtra y avisa', async () => {

@@ -13,10 +13,8 @@
       class="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-semibold transition-colors"
       :class="$route.name === 'Home' ? 'text-brand-text' : 'text-ink-muted'"
     >
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-      </svg>
-      Discover
+      <Compass class="w-5 h-5" aria-hidden="true" />
+      Explorar
     </router-link>
 
     <!-- TICKETS: con sesión navega a Mis Boletos; invitado se convierte en un
@@ -71,6 +69,7 @@
 </template>
 
 <script setup>
+import { Compass } from 'lucide-vue-next';
 import { useAuth } from '../composables/useAuth';
 
 const { isAuthenticated } = useAuth();

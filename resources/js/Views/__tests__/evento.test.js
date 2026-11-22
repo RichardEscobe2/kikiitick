@@ -34,6 +34,22 @@ async function montar() {
 }
 const elegir = async (w, ...ids) => { for (const id of ids) await w.find(`[data-asiento="${id}"]`).trigger('click'); };
 
+describe('EventoLanding · regreso a la cartelera (F1-07)', () => {
+    beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); api.get.mockResolvedValue(MAPA()); });
+
+    it('ofrece un botón claro con flecha, objetivo táctil de 44 px y en su propia fila sobre el título', async () => {
+        const w = await montar();
+        const volver = w.find('[data-testid="volver-cartelera"]');
+        expect(volver.text()).toBe('Todos los eventos');
+        expect(volver.text()).not.toContain('←');
+        expect(volver.find('svg').exists()).toBe(true);
+        expect(volver.classes()).toEqual(expect.arrayContaining(['min-h-11', 'rounded-full', 'text-sm']));
+        const cabecera = w.find('header');
+        expect(cabecera.element.children[cabecera.element.children.length - 1].firstElementChild.contains(volver.element)).toBe(true);
+        expect(w.find('h1').element.parentElement.contains(volver.element)).toBe(false);
+    });
+});
+
 describe('EventoLanding', () => {
     beforeEach(() => {
         vi.clearAllMocks();

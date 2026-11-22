@@ -30,13 +30,17 @@
         <img v-if="evento?.imagen_url" :src="evento.imagen_url" alt="" aria-hidden="true"
           class="absolute inset-0 w-full h-full object-cover opacity-30 blur-2xl scale-125" @error="(e) => (e.target.style.display = 'none')" />
         <div class="absolute inset-0 bg-gradient-to-t from-night-0 via-night-0/60 to-night-0/30"></div>
-        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col sm:flex-row gap-6 sm:items-end">
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <router-link to="/" data-testid="volver-cartelera"
+            class="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/25 backdrop-blur transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white">
+            <ArrowLeft class="size-4" aria-hidden="true" /> Todos los eventos
+          </router-link>
+          <div class="mt-5 flex flex-col sm:flex-row gap-6 sm:items-end">
           <img :src="evento?.imagen_url" :alt="evento?.titulo"
             class="w-full sm:w-64 aspect-[16/10] object-cover rounded-2xl bg-night-2 shrink-0 shadow-pop ring-1 ring-white/10"
             @error="(e) => (e.target.style.display = 'none')" />
           <div class="min-w-0 flex-1">
-            <router-link to="/" class="text-xs font-semibold text-indigo-300 hover:text-white transition-colors">← Todos los eventos</router-link>
-            <div class="mt-2 flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <span class="badge bg-indigo-500/90 text-white uppercase tracking-wider">{{ evento?.categoria }}</span>
               <span v-if="evento?.clasificacion" data-testid="clasificacion" class="badge bg-white/15 text-white ring-1 ring-white/30">{{ evento.clasificacion }}</span>
             </div>
@@ -52,6 +56,7 @@
               <span class="text-2xl font-black text-emerald-300 tabular-nums">${{ formatearPrecio(precioDesde) }}</span>
               <span class="text-xs text-gray-300">MXN</span>
             </p>
+          </div>
           </div>
         </div>
       </header>
@@ -160,7 +165,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
 import { useAuthModal } from '../composables/useAuthModal';
 import { useReserva } from '../composables/useReserva';
-import { Building2, Calendar, DoorOpen, Hourglass, Loader2, Lock, MapPin, ShieldCheck, Timer, TriangleAlert } from 'lucide-vue-next';
+import { ArrowLeft, Building2, Calendar, DoorOpen, Hourglass, Loader2, Lock, MapPin, ShieldCheck, Timer, TriangleAlert } from 'lucide-vue-next';
 import { formatDuracion, formatFechaHora, horaApertura } from '../utils/format';
 import SeatMap from '../Components/SeatMap.vue';
 import { useApi } from '../composables/useApi';

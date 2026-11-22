@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\SolicitudOrganizadorException;
+use App\Http\Requests\RegistroRequest;
 use App\Http\Requests\SolicitudOrganizadorRequest;
 use App\Mail\CodigoVerificacionMail;
 use App\Models\User;
+use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
 use App\Services\SolicitudOrganizadorService;
 use Illuminate\Http\Request;
@@ -33,13 +35,9 @@ class AuthController extends Controller
         }
     }
 
-    public function register(Request $request)
+    public function register(RegistroRequest $request)
     {
-        $validated = $request->validate([
-            'nombre' => 'required|string|max:255',
-            'correo' => 'required|string|email|max:255|unique:usuarios,correo',
-            'contrasena' => 'required|string|min:8',
-        ]);
+        $validated = $request->validated();
 
         // 🛡️ RN-02: el registro público nunca debe permitir auto-asignación de rol.
         // Todo registro entra como 'cliente'; la promoción a 'organizador'/'admin'
@@ -75,14 +73,14 @@ class AuthController extends Controller
      */
     public function registerOrganizador(Request $request)
     {
-        $validated = $request->validate(array_merge([
-            'nombre' => 'required|string|max:255',
-            'correo' => 'required|string|email|max:255|unique:usuarios,correo',
-            'contrasena' => 'required|string|min:8',
-        ], SolicitudOrganizadorRequest::reglas(true)), array_merge(
-            (new SolicitudOrganizadorRequest)->messages(),
-            ['correo.unique' => 'Este correo electrónico ya está registrado.']
-        ));
+        // Mismas reglas de cuenta que el registro de cliente (RN-24); el correo se normaliza antes de validar.
+        if (is_string($request->input('correo'))) {
+            $request->merge(['correo' => strtolower(trim($request->input('correo')))]);
+        }
+        $validated = $request->validate(
+            array_merge(RegistroRequest::reglasCuenta(confirmar: false), SolicitudOrganizadorRequest::reglas(true)),
+            array_merge((new SolicitudOrganizadorRequest)->messages(), RegistroRequest::mensajesCuenta())
+        );
 
         $codigo = (string) random_int(100000, 999999);
 
@@ -281,10 +279,9 @@ class AuthController extends Controller
         $request->validate([
             'correo' => 'required|email|exists:usuarios,correo',
             'codigo' => 'required|string|size:6',
-            'contrasena' => 'required|string|min:8|confirmed',
-        ], [
+            'contrasena' => ['required', 'string', ...ReglasContrasena::reglas(), 'confirmed'],
+        ], ReglasContrasena::mensajes() + [
             'contrasena.confirmed' => 'Las contraseñas no coinciden.',
-            'contrasena.min' => 'La contraseña debe tener al menos 8 caracteres.',
         ]);
 
         $usuario = User::where('correo', $request->correo)->first();

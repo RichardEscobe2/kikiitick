@@ -31,3 +31,24 @@ export const sanearNombre = (valor) => (valor || '').replace(/[^a-zA-Záéíóú
 export const PATRON_TELEFONO = /^[0-9]{10}$/;
 export const PATRON_RFC = /^[A-Z0-9]{12,13}$/;
 export const PATRON_NOMBRE = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/;
+
+/**
+ * Correo completo de ALTA de cuenta (RN-24): dominio con TLD alfabético de 2+ letras. Misma expresión que
+ * `CorreoConDominio::PATRON` en el servidor; el servidor además aplica `email:rfc,strict`.
+ */
+export const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+export const MENSAJE_CORREO = 'Ingresa un correo completo, por ejemplo nombre@dominio.com.';
+
+/**
+ * Requisitos de contraseña (misma política que `ReglasContrasena` en el servidor: 8+, mayúscula, minúscula,
+ * número y símbolo). «Símbolo» = cualquier carácter de puntuación o símbolo Unicode, como `Password::symbols()`.
+ */
+export function requisitosContrasena(clave = '') {
+  return [
+    { clave: 'longitud', texto: 'Mínimo 8 caracteres', cumplido: clave.length >= 8 },
+    { clave: 'mayuscula', texto: 'Al menos una mayúscula (A-Z)', cumplido: /\p{Lu}/u.test(clave) },
+    { clave: 'minuscula', texto: 'Al menos una minúscula (a-z)', cumplido: /\p{Ll}/u.test(clave) },
+    { clave: 'numero', texto: 'Al menos un número (0-9)', cumplido: /\d/.test(clave) },
+    { clave: 'especial', texto: 'Un carácter especial (ej. !@#$%&*)', cumplido: /[\p{P}\p{S}]/u.test(clave) },
+  ];
+}

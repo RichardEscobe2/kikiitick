@@ -8,20 +8,20 @@ const LIMITES_FECHA = { hoy: 1, semana: 7, mes: 30 };
  * no inventa disponibilidad ni precios.
  *
  * @param {{ get: Function }} api   cliente de `useApi`
- * @param {{ query?: Record<string,unknown> }} route   ruta actual (el buscador global lleva `?q=`)
  */
-export function useCatalogoEventos(api, route) {
+export function useCatalogoEventos(api) {
   const eventos = ref([]);
   const categorias = ref([]); // catálogo oficial: GET /api/catalogos
   const cargando = ref(true);
   const error = ref('');
 
-  const busqueda = ref(String(route?.query?.q || ''));
-  watch(() => route?.query?.q, (q) => { busqueda.value = String(q || ''); });
+  const busqueda = ref('');
   const categoria = ref('');
   const fecha = ref('');
   const ciudad = ref('');
   const mostrarTodos = ref(false);
+  // Cambiar cualquier filtro devuelve la cartelera al resumen: «Ver menos» no tiene sentido sobre otra lista.
+  watch([busqueda, categoria, fecha, ciudad], () => { mostrarTodos.value = false; });
 
   async function cargar() {
     cargando.value = true;
@@ -97,6 +97,11 @@ export function useCatalogoEventos(api, route) {
   // «Próximos eventos»: el resto, por fecha; vacío si «Ver toda la cartelera» ya los mostró arriba.
   const proximos = computed(() => (mostrarTodos.value ? [] : resto.value.filter((e) => !destacados.value.includes(e))));
 
+  /** ¿Hay más eventos que los del resumen? (destacado + 3 destacados). */
+  const hayMas = computed(() => filtrados.value.length > 4);
+  /** «Ver toda la cartelera» ↔ «Ver menos». */
+  const alternarCartelera = () => { mostrarTodos.value = !mostrarTodos.value; };
+
   function limpiarFiltros() {
     busqueda.value = '';
     categoria.value = '';
@@ -107,7 +112,7 @@ export function useCatalogoEventos(api, route) {
 
   return {
     eventos, cargando, error, cargar, etiquetaDe,
-    busqueda, categoria, fecha, ciudad, mostrarTodos,
+    busqueda, categoria, fecha, ciudad, mostrarTodos, hayMas, alternarCartelera,
     categoriasDisponibles, ciudadesDisponibles, filtrados, destacado, destacados, proximos, limpiarFiltros,
   };
 }

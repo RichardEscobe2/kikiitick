@@ -10,7 +10,7 @@ Local (no Docker; `.env` from `.env.example` uses SQLite):
 
 ```bash
 composer setup                      # install, .env, key, migrate, npm install, build
-php artisan migrate --seed          # seed users: admin/organizador/taquilla/cliente@kikiitick.com, password `password123` (+ 3 venues, one an arena 360°, and 4 published events)
+php artisan migrate --seed          # exactly 5 users, one per role, all with password `KikiiTick#2026`: admin@ / organizador@ / vendedor@ (box-office cashier, tied to the organizer's taquilla) / acceso@ (gate staff) / cliente@kikiitick.com (+ 3 venues, one an arena 360°, and 4 published events)
 php artisan serve                   # API + SPA shell on :8000
 npm run dev                         # Vite HMR (needed when editing resources/js)
 npm run build                       # required after JS/Vue changes if not running `npm run dev`

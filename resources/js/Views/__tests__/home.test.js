@@ -67,6 +67,52 @@ describe('Home', () => {
         expect(w.find('#titulo-proximos').exists()).toBe(false);
     });
 
+    it('el control alterna «Ver toda la cartelera» ↔ «Ver menos» con aria-expanded y vuelve al resumen', async () => {
+        const w = await montar();
+        const boton = () => w.find('[data-testid="alternar-cartelera"]');
+        expect(boton().text()).toBe('Ver toda la cartelera');
+        expect(boton().attributes('aria-expanded')).toBe('false');
+        expect(boton().attributes('aria-controls')).toBe('rejilla-destacados');
+
+        await boton().trigger('click');
+        expect(boton().text()).toBe('Ver menos');
+        expect(boton().attributes('aria-expanded')).toBe('true');
+        expect(tarjetas(w)).toHaveLength(5);
+
+        await boton().trigger('click');
+        expect(boton().text()).toBe('Ver toda la cartelera');
+        expect(tarjetas(w)).toHaveLength(3);
+        expect(w.find('#titulo-proximos').exists()).toBe(true);
+    });
+
+    it('al contraer devuelve al usuario al título de la sección (sin animar con prefers-reduced-motion)', async () => {
+        window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+        const w = await montar();
+        const scroll = vi.fn();
+        w.find('#titulo-destacados').element.scrollIntoView = scroll;
+        await w.find('[data-testid="alternar-cartelera"]').trigger('click');
+        expect(scroll).not.toHaveBeenCalled();   // al expandir no se mueve la página
+        await w.find('[data-testid="alternar-cartelera"]').trigger('click');
+        await flushPromises();
+        expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'nearest' });
+    });
+
+    it('cambiar una categoría contrae la cartelera y con 4 eventos o menos el control no aparece', async () => {
+        const w = await montar();
+        await w.find('[data-testid="alternar-cartelera"]').trigger('click');
+        const chip = w.findAll('[role="group"][aria-label="Categorías"] button').find((b) => b.text() === 'Teatro');
+        await chip.trigger('click');
+        expect(w.find('[data-testid="alternar-cartelera"]').exists()).toBe(false);   // solo 2 eventos de Teatro
+
+        await w.findAll('[role="group"][aria-label="Categorías"] button')[0].trigger('click');
+        expect(w.find('[data-testid="alternar-cartelera"]').text()).toBe('Ver toda la cartelera');
+    });
+
+    it('el Home conserva exactamente un buscador (el del Hero)', async () => {
+        const w = await montar();
+        expect(w.findAll('[role="search"]')).toHaveLength(1);
+    });
+
     it('las categorías salen del catálogo con ícono y solo se ofrecen las que tienen eventos', async () => {
         const w = await montar();
         const chips = w.findAll('[role="group"][aria-label="Categorías"] button').map((b) => b.text());

@@ -8,6 +8,7 @@ use App\Http\Resources\UserResource;
 use App\Models\AuditoriaEvento;
 use App\Models\Teatro;
 use App\Models\User;
+use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -123,18 +124,8 @@ class AdminController extends Controller
     public function cambiarContrasena(Request $request, $id)
     {
         $request->validate([
-            'contrasena' => [
-                'required',
-                'string',
-                'min:8',
-                'regex:/[A-Z]/',                  // Al menos una mayúscula
-                'regex:/[0-9]/',                  // Al menos un número
-                'regex:/[!@#$%^&*(),.?":{}|<>]/', // Al menos un carácter especial
-            ],
-        ], [
-            'contrasena.min' => 'La contraseña debe tener al menos 8 caracteres.',
-            'contrasena.regex' => 'La contraseña debe tener al menos una mayúscula, un número y un carácter especial.',
-        ]);
+            'contrasena' => ['required', 'string', ...ReglasContrasena::reglas()],
+        ], ReglasContrasena::mensajes());
 
         $usuario = User::findOrFail($id);
         $usuario->contrasena = Hash::make($request->contrasena);

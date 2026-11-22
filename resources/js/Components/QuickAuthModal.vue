@@ -90,13 +90,7 @@
               </div>
               <div>
                 <label class="block text-xs font-bold text-ink uppercase mb-1">Contraseña</label>
-                <input
-                  v-model="loginForm.contrasena"
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  class="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all"
-                />
+                <InputContrasena v-model="loginForm.contrasena" autocomplete="current-password" required placeholder="••••••••" clase-input="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all" />
               </div>
               <button
                 type="submit"
@@ -131,14 +125,12 @@
               </div>
               <div>
                 <label class="block text-xs font-bold text-ink uppercase mb-1">Contraseña</label>
-                <input
-                  v-model="registerForm.contrasena"
-                  type="password"
-                  required
-                  minlength="8"
-                  placeholder="Mínimo 8 caracteres"
-                  class="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all"
-                />
+                <InputContrasena v-model="registerForm.contrasena" autocomplete="new-password" required placeholder="Mínimo 8 caracteres" clase-input="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all" />
+                <p class="mt-1 text-xs text-ink-muted">8+ caracteres con mayúscula, minúscula, número y un carácter especial.</p>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-ink uppercase mb-1">Confirmar contraseña</label>
+                <InputContrasena v-model="registerForm.contrasena_confirmation" autocomplete="new-password" required placeholder="Repite la contraseña" clase-input="w-full px-4 py-3 bg-surface-low border border-line rounded-xl text-sm focus:bg-surface focus:ring-2 focus:ring-brand focus:outline-none transition-all" />
               </div>
               <button
                 type="submit"
@@ -194,6 +186,8 @@
 import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { useAuth, axios } from '../composables/useAuth';
 import { useAuthModal } from '../composables/useAuthModal';
+import InputContrasena from './ui/InputContrasena.vue';
+import { MENSAJE_CORREO, PATRON_CORREO, requisitosContrasena } from '../composables/useSaneoFormulario';
 
 const { fetchUser } = useAuth();
 const { isOpen, activeTab, closeAuthModal, handleSuccess } = useAuthModal();
@@ -206,7 +200,7 @@ const cargando = ref(false);
 const errorMsg = ref('');
 
 const loginForm = ref({ correo: '', contrasena: '' });
-const registerForm = ref({ nombre: '', correo: '', contrasena: '' });
+const registerForm = ref({ nombre: '', correo: '', contrasena: '', contrasena_confirmation: '' });
 const codigoVerificacion = ref('');
 const correoAVerificar = ref('');
 
@@ -214,7 +208,7 @@ const resetForms = () => {
   errorMsg.value = '';
   cargando.value = false;
   loginForm.value = { correo: '', contrasena: '' };
-  registerForm.value = { nombre: '', correo: '', contrasena: '' };
+  registerForm.value = { nombre: '', correo: '', contrasena: '', contrasena_confirmation: '' };
   codigoVerificacion.value = '';
   correoAVerificar.value = '';
 };
@@ -261,8 +255,15 @@ const handleLogin = async () => {
 };
 
 const handleRegister = async () => {
-  cargando.value = true;
   errorMsg.value = '';
+  // Ayuda de UX con las mismas reglas del servidor (el servidor sigue siendo la autoridad).
+  if (!PATRON_CORREO.test(registerForm.value.correo.trim())) { errorMsg.value = MENSAJE_CORREO; return; }
+  if (!requisitosContrasena(registerForm.value.contrasena).every((r) => r.cumplido)) {
+    errorMsg.value = 'La contraseña debe tener 8+ caracteres con mayúscula, minúscula, número y un carácter especial.';
+    return;
+  }
+  if (registerForm.value.contrasena !== registerForm.value.contrasena_confirmation) { errorMsg.value = 'Las contraseñas no coinciden.'; return; }
+  cargando.value = true;
   try {
     // AuthController::register() siempre fuerza rol='cliente' en el servidor (RN-02);
     // no hace login automático, envía un código OTP por correo que hay que verificar.

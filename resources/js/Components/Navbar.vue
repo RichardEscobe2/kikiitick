@@ -8,7 +8,7 @@ import ThemeToggle from './ui/ThemeToggle.vue';
  * Navbar corporativo único (todos los layouts): marca a la izquierda; a la derecha el interruptor de tema y,
  * según haya sesión, «Iniciar sesión / Crear cuenta» o el menú de cuenta con las opciones del rol.
  * Sin buscador (el de la cartelera vive en el Hero de Home) y sin fila de enlaces: la navegación del rol está
- * en el menú de cuenta y la del módulo en la sub-barra (SubNavegacion).
+ * en el menú de cuenta (la barra de herramientas solo existe en Operación en sitio).
  */
 const { isAuthenticated } = useAuth();
 </script>
