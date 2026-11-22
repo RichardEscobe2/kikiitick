@@ -58,3 +58,7 @@ Money-bearing FKs are `restrictOnDelete`; nothing financial cascades. `GET /api/
 Frontend: pages in `resources/js/Views`, shared UI in `Components`, state in `composables` (`useAuth`, `useAuthModal` — the "frictionless" modal that asks for login at reservation time instead of redirecting; `useReserva` — the active reservation shared between the event page and the payment page). The event page (`EventoLanding`) holds the seat map + "Tu Selección" panel and `EventoCheckout` is the payment step. The seat map (`MapaAsientos`) is shared by buyers and the POS. The organizer panel (`Views/Organizador.vue`) is a thin shell over `Components/organizador/*` (venues → `RecintoWizard` + `EditorLayoutRecinto`; events → `EventoWizard` → `ConfiguradorZonasEvento`); both editors paint on the generic `LienzoCeldas` grid. Checkout is intentionally public to browse; login is requested when reserving.
 
 API reference: `KikiiTick_API_Postman.json`.
+
+## Git
+
+- **Nunca incluir `Co-Authored-By` ni atribución a Claude/IA en los mensajes de commit.** Todos los commits van exclusivamente a nombre del autor configurado en `git config user.name` / `user.email`.
