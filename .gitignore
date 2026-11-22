@@ -35,3 +35,4 @@ Thumbs.db
 aistudio-prototype.zip
 documentacion/
 __pycache__/
+.env.docker

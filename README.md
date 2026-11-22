@@ -1,6 +1,6 @@
 # KikiiTick
 
-Plataforma de venta de boletos para eventos en vivo (conciertos, teatro, deportes) con selección interactiva de asientos, checkout con Mercado Pago (tarjeta/OXXO), y venta directa en taquilla física (POS). Backend en **Laravel 13** (PHP 8.3), frontend **Vue 3** (SPA con Vue Router), base de datos **MySQL 8.0**, todo orquestado con **Docker Compose**.
+Plataforma de venta de boletos para eventos en vivo (conciertos, teatro, deportes) con selección interactiva de asientos, checkout con Mercado Pago (tarjeta/OXXO), y venta directa en taquilla física (POS). Backend en **Laravel 13** (PHP 8.3), frontend **Vue 3** (SPA con Vue Router), base de datos **MariaDB 12.3**, todo orquestado con **Docker Compose**.
 
 ---
 
@@ -9,6 +9,7 @@ Plataforma de venta de boletos para eventos en vivo (conciertos, teatro, deporte
 - [Prerrequisitos](#prerrequisitos)
 - [Guía de inicio rápido](#guía-de-inicio-rápido)
 - [Arquitectura (Diagrama de Contenedores C4)](#arquitectura-diagrama-de-contenedores-c4)
+- [Docker (3 contenedores)](#docker-3-contenedores)
 - [Servicios de Docker Compose](#servicios-de-docker-compose)
 - [Ejecutar la suite de tests](#ejecutar-la-suite-de-tests)
 - [Análisis estático (PHPStan / Larastan)](#análisis-estático-phpstan--larastan)
@@ -23,60 +24,72 @@ Plataforma de venta de boletos para eventos en vivo (conciertos, teatro, deporte
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o Docker Engine + Docker Compose v2 en Linux)
 - [Git](https://git-scm.com/)
 
-No se requiere PHP, Composer, Node ni MySQL instalados localmente — todo corre dentro de los contenedores.
+No se requiere PHP, Composer, Node ni MariaDB instalados localmente para ejecutar la aplicación — todo corre dentro de los contenedores.
 
 ---
 
 ## Guía de inicio rápido
 
-```bash
-# 1. Clonar el repositorio
-git clone <url-del-repositorio> kikiitick
-cd kikiitick
-
-# 2. Configurar el entorno
-cp .env.example .env
-# Edita .env: como mínimo define APP_KEY (paso 4), y las credenciales de
-# Mercado Pago si vas a probar el flujo de pagos (MERCADOPAGO_ACCESS_TOKEN,
-# MERCADOPAGO_PUBLIC_KEY, MERCADOPAGO_WEBHOOK_SECRET).
-
-# 3. Levantar los contenedores (build + arranque)
-docker compose up -d --build
-
-# 4. Generar la clave de aplicación (si .env.example no trae una ya)
-docker compose exec app php artisan key:generate
-
-# 5. Ejecutar las migraciones
-docker compose exec app php artisan migrate --force
-
-# 6. (Opcional) Poblar datos de ejemplo
-docker compose exec app php artisan db:seed
-
-# 7. Limpiar cachés tras cualquier cambio de configuración
-docker compose exec app php artisan config:clear
-docker compose exec app php artisan route:clear
-docker compose exec app php artisan view:clear
-docker compose exec app php artisan cache:clear
-```
-
-La aplicación queda disponible en **http://localhost** (servida por Nginx). El panel de correos de prueba (Mailpit) queda en **http://localhost:8025**.
-
-### Reconstruir después de cambiar código PHP o Vue
-
-El código de la aplicación se hornea dentro de la imagen en build time (no hay bind-mount de `app/`/`resources/`) — cualquier cambio requiere reconstruir:
+KikiiTick corre en **3 contenedores** (`db`, `backend`, `frontend`). Detalle en [Docker (3 contenedores)](#docker-3-contenedores).
 
 ```bash
-docker compose build app
+# 1. Clonar
+git clone <url-del-repositorio> kikiitick && cd kikiitick
+
+# 2. Entorno de Docker (el archivo real NO se versiona)
+cp .env.docker.example .env.docker
+#   → define DB_PASSWORD y DB_ROOT_PASSWORD, y la clave de la app:
+docker compose --env-file .env.docker build backend
+docker compose --env-file .env.docker run --rm --no-deps --entrypoint "php artisan key:generate --show" backend   # pega el resultado en APP_KEY
+
+# 3. Levantar (build + arranque; el backend espera a la BD y migra solo)
+docker compose --env-file .env.docker up -d --build
+
+# 4. Datos de ejemplo (5 usuarios, contraseña KikiiTick#2026, recintos y eventos)
+docker compose --env-file .env.docker exec backend php artisan migrate:fresh --seed --force
 ```
 
-> ⚠️ **Importante:** `public/` es un volumen Docker con nombre (`app-public`), y Docker solo lo siembra desde la imagen la **primera vez** que se crea — reconstruir la imagen NO actualiza por sí solo los assets ya servidos. Si tras un `docker compose build app` los cambios de frontend no se reflejan en el navegador, hay que recrear el volumen:
->
-> ```bash
-> docker compose stop app web queue-worker scheduler
-> docker compose rm -f app web queue-worker scheduler
-> docker volume rm kikiitick_app-public
-> docker compose up -d app web queue-worker scheduler
-> ```
+La aplicación queda en **http://localhost:8080** (cambia `FRONTEND_PORT` en `.env.docker`; usa `80` si está libre).
+
+---
+
+## Docker (3 contenedores)
+
+```mermaid
+flowchart LR
+  N["Navegador"] -->|":8080"| F["frontend<br/>Nginx + assets de Vue"]
+  F -->|"FastCGI backend:9000"| B["backend<br/>PHP-FPM + queue + scheduler"]
+  B -->|"SQL 3306 (red interna)"| D[("db<br/>MariaDB 12.3")]
+```
+
+| Contenedor | Imagen | Rol |
+|---|---|---|
+| `db` | `mariadb:12.3` | Datos en el volumen `mariadb_data`; healthcheck `healthcheck.sh --connect --innodb_initialized`; el 3306 solo se publica en `127.0.0.1:3307` (quita el bloque `ports` en producción) |
+| `backend` | `Dockerfile`, destino `backend` (PHP 8.3-FPM Alpine: `pdo_mysql`, `gd` con JPEG/PNG/WebP, `zip`, `bcmath`, `intl`, `pcntl`, `opcache`, Composer) | `entrypoint.sh` espera a `db`, corre `migrate --force` y, en producción, cachea config/rutas/vistas; `supervisord` mantiene `php-fpm`, `queue:work --tries=3` y `schedule:work`. Volumen `backend_storage` para `storage/` |
+| `frontend` | `Dockerfile`, destino `frontend` (compila con `node:22-alpine`, sirve con `nginx:1.27-alpine`) | Assets de Vue, `/storage/*` (solo `app/public`; los documentos privados nunca se sirven) y proxy FastCGI de `/api`, `/sanctum` y `/up`. Conserva las reglas de seguridad de `docker/nginx/default.conf` (`server_tokens off`, `limit_req`, `client_max_body_size 12m`, IP real, cabeceras) |
+
+### Operación
+
+```bash
+alias dc='docker compose --env-file .env.docker'
+dc up -d --build                       # levantar / reconstruir tras cambiar código (la imagen lleva el código horneado)
+dc ps                                  # estado y salud (los 3 deben estar «healthy»)
+dc logs -f backend                     # php-fpm, cola y scheduler
+dc exec backend php artisan migrate:fresh --seed --force   # base nueva con datos de ejemplo
+dc exec backend php artisan tinker
+dc down                                # detener (conserva los datos); `dc down -v` los BORRA
+# Respaldo y restauración de la base
+dc exec db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" kikiitick' > respaldo-$(date +%F).sql
+dc exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" kikiitick' < respaldo-AAAA-MM-DD.sql
+# Respaldo de los archivos (portadas y documentos privados)
+dc run --rm --no-deps -v "$PWD":/respaldo backend tar czf /respaldo/storage-$(date +%F).tgz -C /var/www/html storage/app
+```
+
+> No uses `--remove-orphans` si conservas el stack anterior (`app`, `mysql`, `web`…): comparte el nombre de proyecto y se borraría.
+
+### Producción
+
+Fija en `.env.docker`: `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES=<IP del balanceador>` y `APP_URL` con `https://`. En producción la app redirige HTTP→HTTPS y envía HSTS, así que necesita un certificado TLS delante (balanceador, Cloudflare o un Nginx con certificado). Reglas de firewall y Nginx: ver el Vault, `06_Fase3_Seguridad_y_Endurecimiento`.
 
 ---
 
@@ -121,21 +134,14 @@ C4Container
 
 ## Servicios de Docker Compose
 
-| Servicio | Imagen | Rol |
-|---|---|---|
-| `mysql` | `mysql:8.0` | Base de datos (sin puerto expuesto al host) |
-| `mailpit` | `axllent/mailpit` | Captura de correos en desarrollo (UI en `:8025`) |
-| `app` | build propio (multi-stage) | PHP-FPM 8.3, procesa `/api/*` y sirve el shell de la SPA |
-| `queue-worker` | misma imagen que `app` | `php artisan queue:work` |
-| `scheduler` | misma imagen que `app` | `php artisan schedule:work` |
-| `web` | `nginx:1.27-alpine` | Reverse proxy, único puerto expuesto (`:80`) |
+Ver la tabla de [Docker (3 contenedores)](#docker-3-contenedores): `db`, `backend` (PHP-FPM + cola + scheduler) y `frontend` (Nginx). El stack anterior de 6 servicios queda reemplazado por esta arquitectura.
 
 ---
 
 ## Ejecutar la suite de tests
 
 ```bash
-docker compose exec app php artisan test
+composer install && php artisan test    # en el host (SQLite en memoria); la imagen `backend` es de producción y no trae PHPUnit
 ```
 
 > **Nota técnica:** la imagen `app` es un build de **producción** (`composer install --no-dev`), así que no incluye PHPUnit. Para correr los tests hay que instalar las dependencias de desarrollo primero (o usar un contenedor PHP efímero con las dependencias del `composer.json` completo — ver `.github/workflows/ci.yml` para el pipeline de referencia usado en CI). La suite usa **SQLite en memoria** (`phpunit.xml`), completamente aislada de la base de datos real — es seguro correrla en cualquier momento sin riesgo de tocar datos reales.

@@ -27,9 +27,9 @@ php artisan test tests/Feature/AdminProteccionTest.php
 
 CI (`.github/workflows/ci.yml`) runs PHPStan and `php artisan test`. Frontend: `npm run test -- --run` (Vitest) and Playwright E2E scripts in `tests/e2e/` (`tests/e2e/run.sh <script…>` against a disposable SQLite DB; run `fase21` alone, run `saas` after the role scripts; needs `npm run build` first). Tests never write to the real audit log: `tests/TestCase.php` redirects the `auditoria` channel to `storage/logs/testing/` (the admin viewer only shows the 500 newest real entries).
 
-Docker (`docker compose up -d --build`) is the documented production-like stack (MySQL 8, Nginx, php-fpm, queue-worker, scheduler, Mailpit). App code is **baked into the image** (no bind mount), so changes need `docker compose build app`; `public/` is a named volume seeded only on first creation — see README for recreating it. The `app` image is a `--no-dev` build, so it has no PHPUnit.
+Docker (`docker compose --env-file .env.docker up -d --build`, plantilla `.env.docker.example`) runs **3 containers**: `db` (MariaDB 12.3, volume `mariadb_data`, 3306 only on `127.0.0.1:3307`), `backend` (PHP-FPM + `queue:work` + `schedule:work` under supervisord; `entrypoint.sh` waits for the DB, runs `migrate --force` and caches config in production) and `frontend` (Nginx with the compiled Vue assets, `/storage/*` and FastCGI proxy to `backend:9000`, security rules in `docker/nginx/default.conf`). One `Dockerfile` with two targets (`backend`, `frontend`); code is **baked into the image**, so changes need `docker compose --env-file .env.docker up -d --build`. App on http://localhost:8080. Seed: `docker compose --env-file .env.docker exec backend php artisan migrate:fresh --seed --force`. The `app` image is a `--no-dev` build, so it has no PHPUnit.
 
-Mail: Mailpit SMTP `127.0.0.1:1025`, UI `:8025` (set `MAIL_MAILER=smtp` in `.env`; default `.env.example` logs mail instead).
+Mail: the Docker stack has no mail container (`MAIL_MAILER=log` in `.env.docker.example`); set `MAIL_MAILER=smtp` with your provider for real delivery. Local dev uses the `log` mailer by default (`.env.example`).
 
 ## Architecture
 
