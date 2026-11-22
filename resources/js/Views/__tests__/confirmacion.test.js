@@ -56,11 +56,39 @@ describe('ConfirmacionCompra', () => {
         expect(QRCode.toDataURL).toHaveBeenCalledWith('tok-1', expect.any(Object));
         expect(QRCode.toDataURL).toHaveBeenCalledWith('tok-2', expect.any(Object));
         expect(w.findAll('img[alt^="Código QR"]')).toHaveLength(2);
-        expect(w.find('[data-testid="monto-neto"]').text()).toBe('$600.00 MXN');
-        expect(w.find('[data-testid="comisiones"]').text()).toBe('$34.00 MXN');
+        expect(w.find('[data-testid="monto-neto"]').text()).toBe('$600.00');
+        expect(w.find('[data-testid="comisiones"]').text()).toBe('$34.00');
         expect(w.find('[data-testid="monto-total"]').text()).toBe('$634.00 MXN');
         expect(w.text()).toContain('Validado');
         expect(w.text()).toContain('Vigente');
+    });
+
+    it('pagada: desglosa por zona con los valores congelados, ofrece copiar el folio y menciona la factura solicitada', async () => {
+        const w = await montar(ConfirmacionCompra, ORDEN({
+            lineas: [{ zona_nombre: 'Ring', cantidad: 2, precio_unitario: 300, comision_unitaria: 17 }], requiere_factura: true,
+            evento: { id: 7, titulo: 'Torneo Estelar', subtitulo: 'Noche de campeones', fecha_hora: '2030-12-12T20:00:00', apertura_puertas_minutos: 90, teatro: { nombre: 'Arena Neza', ciudad: 'Nezahualcóyotl' } },
+        }));
+        expect(w.find('[data-testid="linea"]').text()).toContain('2 × Ring');
+        expect(w.find('[data-testid="linea"]').text()).toContain('$600.00');
+        expect(w.find('[data-testid="evento-resumen"]').text()).toContain('Arena Neza, Nezahualcóyotl');
+        expect(w.find('[data-testid="puertas"]').text()).toContain('18:30');
+        expect(w.find('[data-testid="factura"]').text()).toContain('Solicitaste factura');
+        expect(w.findAll('button[aria-label="Copiar número de control"]')).toHaveLength(2);
+    });
+
+    it('sin factura no la menciona y no promete CFDI, wallet ni seguros', async () => {
+        const t = (await montar(ConfirmacionCompra, ORDEN({ requiere_factura: false }))).text();
+        expect(t).not.toContain('Solicitaste factura');
+        expect(t).not.toMatch(/CFDI|wallet|seguro de reembolso|timbrad/i);
+    });
+
+    it('pendiente de OXXO: usa el vencimiento que informa el servidor y no muestra QR', async () => {
+        const w = await montar(ConfirmacionCompra, ORDEN({ estatus_pago: 'pendiente', metodo_pago: 'oxxo', pago_expira_at: '2030-12-02T15:30:00Z',
+            boletos: [{ seccion_pasillo: 'Ring', fila_palco: 'A', numero_asiento: 1 }] }));
+        expect(w.find('[data-testid="estado"]').attributes('data-estado')).toBe('pendiente_oxxo');
+        expect(w.findAll('img[alt^="Código QR"]')).toHaveLength(0);
+        expect(w.text()).toContain('Ring · Fila A · Asiento 1');
+        expect(w.text()).toContain('Los códigos QR aparecen aquí cuando se confirme el pago');
     });
 
     it('reenvía los parámetros de Mercado Pago al backend para que verifique el pago', async () => {

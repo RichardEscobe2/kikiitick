@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdatePerfilRequest;
+use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
@@ -28,5 +31,38 @@ class UserController extends Controller
             'message' => 'Perfil actualizado correctamente.',
             'user' => $usuario->fresh(),
         ], 200);
+    }
+
+    /**
+     * PUT /api/user/contrasena — cambio de contraseña del propio usuario. Exige la contraseña actual (una sesión
+     * robada no basta para cambiarla) y que la nueva sea distinta y esté confirmada. Nunca se registra la contraseña.
+     */
+    public function cambiarContrasena(Request $request)
+    {
+        $datos = $request->validate([
+            'contrasena_actual' => ['required', 'string'],
+            'contrasena' => ['required', 'string', ...ReglasContrasena::reglas(), 'confirmed', 'different:contrasena_actual'],
+        ], ReglasContrasena::mensajes() + [
+            'contrasena.confirmed' => 'La confirmación no coincide con la nueva contraseña.',
+            'contrasena.different' => 'La nueva contraseña debe ser distinta a la actual.',
+        ]);
+
+        $usuario = $request->user();
+
+        if (! Hash::check($datos['contrasena_actual'], $usuario->getAuthPassword())) {
+            app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_PASSWORD', 'Cambio de contraseña rechazado: la contraseña actual no coincide', [], 'WARN', $usuario, 'usuario', $usuario->id);
+
+            return response()->json([
+                'message' => 'La contraseña actual no es correcta.',
+                'errors' => ['contrasena_actual' => ['La contraseña actual no es correcta.']],
+            ], 422);
+        }
+
+        $usuario->contrasena = Hash::make($datos['contrasena']);
+        $usuario->save();
+
+        app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_PASSWORD', 'Contraseña cambiada por el propio usuario', [], 'INFO', $usuario, 'usuario', $usuario->id);
+
+        return response()->json(['message' => 'Contraseña actualizada correctamente.']);
     }
 }

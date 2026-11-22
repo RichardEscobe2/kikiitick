@@ -2,7 +2,10 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { Clock, Printer, Store, TriangleAlert } from 'lucide-vue-next';
+import DesgloseOrden from '../Components/orden/DesgloseOrden.vue';
+import EventoResumen from '../Components/orden/EventoResumen.vue';
 import MoneyText from '../Components/ui/MoneyText.vue';
+import SlaCountdown from '../Components/ui/SlaCountdown.vue';
 import { useApi } from '../composables/useApi';
 import { estadoOrden, vencimientoEfectivo } from '../utils/orden';
 
@@ -14,7 +17,8 @@ const error = ref('');
 const orden = ref(null);
 
 const estado = computed(() => (orden.value ? estadoOrden(orden.value) : null));
-const vencimiento = computed(() => vencimientoEfectivo(orden.value?.fecha_venta));
+// Límite real de pago que informa el servidor (butacas apartadas); respaldo: 24 h desde la compra.
+const vencimiento = computed(() => (orden.value?.pago_expira_at ? new Date(orden.value.pago_expira_at) : vencimientoEfectivo(orden.value?.fecha_venta)));
 const formatearFecha = (f) => (f ? f.toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
 
 const imprimir = () => window.print();
@@ -59,7 +63,10 @@ onMounted(async () => {
             <p data-testid="monto" class="text-3xl font-black text-brand-text"><MoneyText :valor="orden.monto_total" /></p>
           </div>
 
+          <EventoResumen :evento="orden.evento" />
+
           <template v-if="estado === 'pendiente_oxxo'">
+            <div class="flex justify-center"><SlaCountdown :hasta="vencimiento" formato="largo" etiqueta="Tiempo para pagar:" :umbral-urgente-seg="3600" /></div>
             <p class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
               <Clock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>Vence el <strong>{{ formatearFecha(vencimiento) }}</strong>. Tus asientos siguen apartados hasta entonces; si no se paga, se liberan solos.</span>
@@ -69,6 +76,10 @@ onMounted(async () => {
               <li>Acude a una tienda OXXO y paga el monto exacto en efectivo.</li>
               <li>Cuando Mercado Pago acredite el pago, tus boletos se activan en <router-link to="/mis-boletos" class="font-semibold text-brand-text underline">Mis boletos</router-link>.</li>
             </ol>
+            <ul v-if="orden.boletos?.length" class="rounded-xl bg-surface-low p-3 text-xs text-ink-muted" aria-label="Butacas apartadas">
+              <li v-for="(b, i) in orden.boletos" :key="i">{{ b.seccion_pasillo }} · Fila {{ b.fila_palco }} · Asiento {{ b.numero_asiento }}</li>
+            </ul>
+            <DesgloseOrden :lineas="orden.lineas" :neto="orden.monto_neto" :comisiones="orden.total_comisiones" :total="orden.monto_total" />
             <p class="text-xs text-ink-muted">Esta página es un resumen de tu orden: la referencia de pago es la de Mercado Pago, no el folio de KikiiTick.</p>
           </template>
 

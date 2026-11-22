@@ -3,7 +3,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { CircleCheck, CircleX, Clock, Download, Ticket, TriangleAlert } from 'lucide-vue-next';
 import QrBoleto from '../Components/QrBoleto.vue';
-import MoneyText from '../Components/ui/MoneyText.vue';
+import BotonCopiar from '../Components/ui/BotonCopiar.vue';
+import DesgloseOrden from '../Components/orden/DesgloseOrden.vue';
+import EventoResumen from '../Components/orden/EventoResumen.vue';
 import StatusBadge from '../Components/ui/StatusBadge.vue';
 import { useApi } from '../composables/useApi';
 import { estadoOrden, vencimientoEfectivo } from '../utils/orden';
@@ -18,7 +20,8 @@ const orden = ref(null);
 let timer = null;
 
 const estado = computed(() => (orden.value ? estadoOrden(orden.value) : null));
-const vencimiento = computed(() => vencimientoEfectivo(orden.value?.fecha_venta));
+// El servidor informa hasta cuándo siguen apartadas las butacas; el cálculo local solo es respaldo.
+const vencimiento = computed(() => (orden.value?.pago_expira_at ? new Date(orden.value.pago_expira_at) : vencimientoEfectivo(orden.value?.fecha_venta)));
 const formatearFecha = (f) => {
   const d = f instanceof Date ? f : f ? new Date(f) : null;
 
@@ -100,37 +103,32 @@ onUnmounted(detener);
 
       <!-- Boletos con QR: solo con el pago confirmado (RN-11) -->
       <section v-if="estado === 'pagada'" id="ticket-card" class="card mb-6 overflow-hidden" aria-label="Tus boletos">
-        <div class="relative h-32 bg-night-1">
-          <img v-if="orden.evento?.imagen_url" :src="orden.evento.imagen_url" alt="" class="size-full object-cover opacity-60" />
-          <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
-          <div class="absolute bottom-3 left-5 right-5 text-white">
-            <h2 class="text-lg font-black leading-tight">{{ orden.evento?.titulo }}</h2>
-            <p class="text-xs text-gray-200">{{ formatearFecha(orden.evento?.fecha_hora) }} · {{ orden.evento?.teatro?.nombre }}</p>
-          </div>
-        </div>
+        <div class="border-b border-line/50 p-5"><EventoResumen :evento="orden.evento" /></div>
         <ul class="divide-y divide-line/50 p-5">
-          <li v-for="b in orden.boletos" :key="b.numero_control" class="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
+          <li v-for="b in orden.boletos" :key="b.numero_control" data-testid="boleto" class="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
             <QrBoleto :token="b.token_qr" :etiqueta="b.numero_control" :tamano="88" />
             <div class="min-w-0 flex-1">
               <p class="text-sm font-bold text-ink">{{ b.seccion_pasillo }}</p>
               <p class="text-xs text-ink-muted">Fila {{ b.fila_palco }} · Asiento {{ b.numero_asiento }}</p>
-              <p class="mt-0.5 font-mono text-xs text-ink-muted">Folio {{ b.numero_control }}</p>
+              <p class="mt-0.5 flex flex-wrap items-center gap-x-1 font-mono text-xs text-ink-muted">Folio {{ b.numero_control }} <BotonCopiar :texto="b.numero_control" etiqueta="número de control" class="print:hidden" /></p>
             </div>
             <StatusBadge dominio="acceso" :valor="b.estatus" />
           </li>
         </ul>
-        <dl class="space-y-1.5 bg-surface-low p-5 text-sm">
-          <div class="flex justify-between text-ink-muted"><dt>Subtotal boletos</dt><dd data-testid="monto-neto"><MoneyText :valor="orden.monto_neto" /></dd></div>
-          <div class="flex justify-between text-ink-muted"><dt>Cargos por servicio</dt><dd data-testid="comisiones"><MoneyText :valor="orden.total_comisiones" /></dd></div>
-          <div class="flex justify-between border-t border-line pt-1.5 font-black text-ink"><dt>Total pagado</dt><dd data-testid="monto-total" class="text-brand-text"><MoneyText :valor="orden.monto_total" /></dd></div>
-        </dl>
+        <div class="space-y-3 bg-surface-low p-5">
+          <DesgloseOrden :lineas="orden.lineas" :neto="orden.monto_neto" :comisiones="orden.total_comisiones" :total="orden.monto_total" etiqueta-total="Total pagado" />
+          <p v-if="orden.requiere_factura" data-testid="factura" class="text-xs text-ink-muted">Solicitaste factura: quedó registrada con los datos fiscales de tu perfil.</p>
+        </div>
       </section>
 
       <!-- Resumen sin QR mientras no esté pagada -->
-      <section v-else-if="orden.evento" class="card mb-6 p-5 text-sm text-ink-muted" aria-label="Resumen de la orden">
-        <h2 class="font-bold text-ink">{{ orden.evento.titulo }}</h2>
-        <p>{{ formatearFecha(orden.evento.fecha_hora) }} · {{ orden.evento.teatro?.nombre }}</p>
-        <p class="mt-2">{{ orden.boletos?.length || 0 }} boleto(s) · Total <MoneyText :valor="orden.monto_total" /> — los códigos QR aparecen aquí cuando se confirme el pago.</p>
+      <section v-else-if="orden.evento" class="card mb-6 space-y-4 p-5 text-sm text-ink-muted" aria-label="Resumen de la orden">
+        <EventoResumen :evento="orden.evento" />
+        <ul v-if="orden.boletos?.length" class="text-xs">
+          <li v-for="(b, i) in orden.boletos" :key="i">{{ b.seccion_pasillo }} · Fila {{ b.fila_palco }} · Asiento {{ b.numero_asiento }}</li>
+        </ul>
+        <DesgloseOrden :lineas="orden.lineas" :neto="orden.monto_neto" :comisiones="orden.total_comisiones" :total="orden.monto_total" />
+        <p>Los códigos QR aparecen aquí cuando se confirme el pago.</p>
       </section>
 
       <div class="flex flex-col gap-3 sm:flex-row print:hidden">

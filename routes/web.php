@@ -117,6 +117,7 @@ Route::prefix('api')->group(function () {
         // correo, contraseña ni rol). Cualquier rol autenticado puede editar
         // SU PROPIO perfil.
         Route::patch('/user/perfil', [UserController::class, 'actualizarPerfil']);
+        Route::put('/user/contrasena', [UserController::class, 'cambiarContrasena'])->middleware('throttle:cambio-contrasena');
         Route::get('/perfil/datos-fiscales', [DatosFiscalesController::class, 'show']);
         Route::put('/perfil/datos-fiscales', [DatosFiscalesController::class, 'update']);
 

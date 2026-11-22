@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\CompraException;
 use App\Mail\ConfirmacionCompraMail;
+use App\Models\Acceso;
 use App\Models\DetalleVenta;
 use App\Models\Evento;
 use App\Models\Venta;
@@ -33,7 +34,7 @@ class CompraController extends Controller
      */
     public function mostrarVenta(Request $request, $id)
     {
-        $venta = Venta::with(['accesos', 'evento.teatro'])->find($id);
+        $venta = Venta::with(['accesos.detalleVenta', 'evento.teatro'])->find($id);
 
         if (! $venta) {
             return response()->json(['message' => 'Orden no encontrada.'], 404);
@@ -65,7 +66,7 @@ class CompraController extends Controller
 
         return response()->json([
             'id' => $venta->id,
-            'folio' => 'KT-'.str_pad((string) $venta->id, 6, '0', STR_PAD_LEFT),
+            'folio' => $venta->folio,
             'estatus_pago' => $venta->estatus_pago,
             'metodo_pago' => $venta->metodo_pago,
             'monto_neto' => (float) $venta->monto_neto,
@@ -77,24 +78,11 @@ class CompraController extends Controller
             // pago (POST /api/ventas/{id}/simular-pago), que el propio endpoint también
             // vuelve a verificar server-side antes de hacer nada.
             'entorno_pruebas' => ! app()->environment('production'),
-            'evento' => $evento ? [
-                'id' => $evento->id,
-                'titulo' => $evento->titulo,
-                'imagen_url' => $evento->imagen_url,
-                'fecha_hora' => $evento->fecha_hora,
-                'teatro' => [
-                    'nombre' => $evento->teatro->nombre ?? '',
-                    'ubicacion' => $evento->teatro->ubicacion ?? '',
-                ],
-            ] : null,
-            'boletos' => $venta->accesos->map(fn ($acceso) => [
-                'numero_control' => $acceso->numero_control,
-                'token_qr' => $acceso->token_qr,
-                'seccion_pasillo' => $acceso->seccion_pasillo,
-                'fila_palco' => $acceso->fila_palco,
-                'numero_asiento' => $acceso->numero_asiento,
-                'estatus' => $acceso->estatus,
-            ]),
+            'requiere_factura' => (bool) $venta->requiere_factura,
+            'pago_expira_at' => $venta->estatus_pago === 'pendiente' ? $venta->pagoExpiraAt()?->toIso8601String() : null,
+            'lineas' => $venta->lineasResumen(),
+            'evento' => $this->eventoDeOrden($venta),
+            'boletos' => $venta->accesos->map(fn ($a) => $this->boletoDeOrden($a, $venta->estatus_pago === 'pagado'))->values(),
         ], 200);
     }
 
@@ -200,41 +188,74 @@ class CompraController extends Controller
      */
     public function misBoletos(Request $request)
     {
-        $ventas = Venta::with(['accesos', 'evento.teatro'])
+        // Pagadas + órdenes de efectivo (OXXO) todavía pendientes con butacas apartadas: sin estas últimas, quien cierra la
+        // pestaña pierde el acceso a su ficha y a su cuenta regresiva (la reserva de efectivo dura 24 h).
+        $ventas = Venta::with(['accesos.detalleVenta', 'evento.teatro'])
             ->where('usuario_id', $request->user()->id)
-            ->where('estatus_pago', 'pagado')
+            ->where(fn ($q) => $q->where('estatus_pago', 'pagado')
+                ->orWhere(fn ($p) => $p->where('estatus_pago', 'pendiente')->where('metodo_pago', 'oxxo')))
             ->orderByDesc('fecha_venta')
-            ->get();
+            ->get()
+            ->map(fn (Venta $v) => [$v, $v->estatus_pago === 'pendiente' ? $v->pagoExpiraAt() : null])
+            ->filter(fn ($par) => $par[0]->estatus_pago === 'pagado' || $par[1]?->isFuture());
 
-        return response()->json($ventas->map(function ($venta) {
-            $evento = $venta->evento;
+        return response()->json($ventas->map(fn ($par) => [
+            'id' => $par[0]->id,
+            'folio' => $par[0]->folio,
+            'estatus_pago' => $par[0]->estatus_pago,
+            'metodo_pago' => $par[0]->metodo_pago,
+            'monto_total' => (float) $par[0]->monto_total,
+            'fecha_venta' => $par[0]->fecha_venta,
+            'pago_expira_at' => $par[1]?->toIso8601String(),
+            'evento' => $this->eventoDeOrden($par[0]),
+            'boletos' => $par[0]->accesos->map(fn ($a) => $this->boletoDeOrden($a, $par[0]->estatus_pago === 'pagado'))->values(),
+        ])->values(), 200);
+    }
 
-            return [
-                'id' => $venta->id,
-                'folio' => 'KT-'.str_pad((string) $venta->id, 6, '0', STR_PAD_LEFT),
-                'metodo_pago' => $venta->metodo_pago,
-                'monto_total' => (float) $venta->monto_total,
-                'fecha_venta' => $venta->fecha_venta,
-                'evento' => $evento ? [
-                    'id' => $evento->id,
-                    'titulo' => $evento->titulo,
-                    'imagen_url' => $evento->imagen_url,
-                    'fecha_hora' => $evento->fecha_hora,
-                    'teatro' => [
-                        'nombre' => $evento->teatro->nombre ?? '',
-                        'ubicacion' => $evento->teatro->ubicacion ?? '',
-                    ],
-                ] : null,
-                'boletos' => $venta->accesos->map(fn ($acceso) => [
-                    'numero_control' => $acceso->numero_control,
-                    'token_qr' => $acceso->token_qr,
-                    'seccion_pasillo' => $acceso->seccion_pasillo,
-                    'fila_palco' => $acceso->fila_palco,
-                    'numero_asiento' => $acceso->numero_asiento,
-                    'estatus' => $acceso->estatus,
-                ]),
-            ];
-        }), 200);
+    /** Evento de una orden para el comprador: nada interno (ni comisión ni plano). */
+    private function eventoDeOrden(Venta $venta): ?array
+    {
+        $evento = $venta->evento;
+
+        return $evento ? [
+            'id' => $evento->id,
+            'titulo' => $evento->titulo,
+            'subtitulo' => $evento->subtitulo,
+            'imagen_url' => $evento->imagen_url,
+            'fecha_hora' => $evento->fecha_hora,
+            'apertura_puertas_minutos' => $evento->apertura_puertas_minutos,
+            'teatro' => [
+                'nombre' => $evento->teatro->nombre ?? '',
+                'ubicacion' => $evento->teatro->ubicacion ?? '',
+                'ciudad' => $evento->teatro->ciudad ?? null,
+            ],
+        ] : null;
+    }
+
+    /**
+     * Boleto de una orden. Mientras la orden NO esté pagada solo se informa la butaca: ni el código QR ni el número de
+     * control salen del servidor (un boleto apartado no es un pase de entrada).
+     */
+    private function boletoDeOrden(Acceso $acceso, bool $pagada): array
+    {
+        $butaca = [
+            'seccion_pasillo' => $acceso->seccion_pasillo,
+            'fila_palco' => $acceso->fila_palco,
+            'numero_asiento' => $acceso->numero_asiento,
+        ];
+
+        if (! $pagada) {
+            return $butaca;
+        }
+
+        return [
+            'numero_control' => $acceso->numero_control,
+            'token_qr' => $acceso->token_qr,
+        ] + $butaca + [
+            'estatus' => $acceso->estatus,
+            'escaneado_at' => $acceso->escaneado_at?->toIso8601String(),
+            'precio_unitario' => $acceso->detalleVenta ? (float) $acceso->detalleVenta->precio_unitario : null,
+        ];
     }
 
     /**
@@ -503,7 +524,7 @@ class CompraController extends Controller
             return response()->json([
                 'message' => 'Venta de taquilla registrada exitosamente.',
                 'venta_id' => $venta->id,
-                'folio' => 'KT-'.str_pad((string) $venta->id, 6, '0', STR_PAD_LEFT),
+                'folio' => $venta->folio,
                 'estatus_pago' => $venta->estatus_pago,
                 'metodo_pago' => $venta->metodo_pago,
                 'total' => (float) $venta->monto_total,

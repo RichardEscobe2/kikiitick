@@ -10,7 +10,7 @@ import QrBoleto from '../../Components/QrBoleto.vue';
 import MisBoletos from '../MisBoletos.vue';
 
 const ORDENES = [{
-    id: 1, folio: 'KT-000001', monto_total: 634, metodo_pago: 'tarjeta',
+    id: 1, folio: 'KT-000001', estatus_pago: 'pagado', monto_total: 634, metodo_pago: 'tarjeta',
     evento: { id: 7, titulo: 'Torneo Estelar', imagen_url: 'x.jpg', fecha_hora: '2030-12-12T20:00:00', teatro: { nombre: 'Arena Neza' } },
     boletos: [
         { numero_control: 'KT-1', token_qr: 'tok-1', seccion_pasillo: 'Ring', fila_palco: 'A', numero_asiento: 1, estatus: 'pendiente' },
@@ -93,7 +93,7 @@ describe('MisBoletos', () => {
     });
 
     it('sin boletos invita a explorar; con error lo anuncia', async () => {
-        expect((await montar([])).text()).toContain('Aún no tienes boletos confirmados');
+        expect((await montar([])).text()).toContain('Aún no tienes boletos');
         api.get.mockRejectedValue(Object.assign(new Error('Sin conexión'), { status: 0 }));
         const w = mount(MisBoletos, { global: { stubs } });
         await flushPromises();
@@ -107,3 +107,61 @@ describe('MisBoletos', () => {
         expect(w.text()).not.toMatch(/wallet|nfc|rota|transferir|safepass|cada \d+ ?s/i);
     });
 });
+
+describe('MisBoletos · pestañas, pendientes y resumen', () => {
+    beforeEach(() => { vi.clearAllMocks(); document.body.innerHTML = ''; });
+    const manana = new Date(Date.now() + 86400000).toISOString();
+    const ayer = new Date(Date.now() - 2 * 86400000).toISOString();
+    const orden = (id, extra = {}) => ({ ...ORDENES[0], id, folio: `KT-00000${id}`, boletos: [ORDENES[0].boletos[0]], evento: { ...ORDENES[0].evento, titulo: `Evento ${id}`, fecha_hora: manana }, ...extra });
+    const PENDIENTE = (id = 9) => ({ id, folio: `KT-00000${id}`, estatus_pago: 'pendiente', metodo_pago: 'oxxo', monto_total: 300, pago_expira_at: new Date(Date.now() + 5 * 3600000).toISOString(),
+        evento: { ...ORDENES[0].evento, titulo: 'Evento OXXO', fecha_hora: manana, teatro: { nombre: 'Arena Neza', ciudad: 'Neza' } }, boletos: [{ seccion_pasillo: 'Ring', fila_palco: 'A', numero_asiento: 4 }] });
+
+    it('separa próximos y pasados en pestañas y muestra el resumen de boletos activos y próximo evento', async () => {
+        const w = await montar([orden(1), orden(2, { evento: { ...ORDENES[0].evento, titulo: 'Evento viejo', fecha_hora: ayer, teatro: { nombre: 'X' } } })]);
+        const tabs = w.findAll('[role="tab"]').map((t) => t.text());
+        expect(tabs).toEqual(['Próximos 1', 'Pasados 1']);
+        expect(w.text()).toContain('Evento 1');
+        expect(w.text()).not.toContain('Evento viejo');
+        expect(w.find('[data-testid="activos"]').text()).toBe('1');
+        expect(w.find('[data-testid="proximo"]').text()).toBe('Evento 1');
+        await w.findAll('[role="tab"]')[1].trigger('click');
+        expect(w.text()).toContain('Evento viejo');
+        expect(w.findAll('[role="tab"]')[1].attributes('aria-selected')).toBe('true');
+    });
+
+    it('una orden OXXO pendiente aparece en «Pendientes de pago» con cuenta regresiva y enlace a su ficha, sin QR', async () => {
+        const w = await montar([PENDIENTE()]);
+        expect(w.findAll('[role="tab"]').map((t) => t.text())).toContain('Pendientes de pago 1');
+        const tarjeta = w.find('[data-testid="orden-pendiente"]');
+        expect(tarjeta.exists()).toBe(true);
+        expect(tarjeta.text()).toContain('Pendiente de pago');
+        expect(tarjeta.text()).toContain('Ring · Fila A · Asiento 4');
+        expect(tarjeta.find('[role="timer"]').exists()).toBe(true);
+        expect(JSON.parse(tarjeta.find('a').attributes('data-to') ?? 'null')).toBeNull(); // el RouterLink de prueba no serializa; existe el enlace
+        expect(w.findAll('button[aria-label^="Ver QR"]')).toHaveLength(0);
+    });
+
+    it('con pendientes y sin próximos abre directamente la pestaña de pendientes', async () => {
+        const w = await montar([PENDIENTE()]);
+        expect(w.find('[role="tab"][aria-selected="true"]').text()).toContain('Pendientes de pago');
+    });
+
+    it('un boleto validado muestra cuándo se usó y el pase ofrece copiar el número de control', async () => {
+        const o = orden(1);
+        o.boletos = [{ ...ORDENES[0].boletos[1], escaneado_at: '2030-12-12T20:15:00Z' }];
+        const w = await montar([o]);
+        expect(w.find('[data-testid="validado-en"]').text()).toContain('Validado en puerta el');
+        await w.find('button[aria-label^="Ver QR"]').trigger('click');
+        await flushPromises();
+        expect(w.find('[data-testid="no-valido"]').text()).toContain('ya fue usado');
+        expect(w.find('button[aria-label="Copiar número de control"]').exists()).toBe(true);
+    });
+
+    it('muestra la hora de apertura de puertas calculada y el recinto con ciudad', async () => {
+        const o = orden(1, { evento: { ...ORDENES[0].evento, fecha_hora: new Date(Date.now() + 86400000).toISOString(), apertura_puertas_minutos: 60, teatro: { nombre: 'Arena Neza', ciudad: 'Nezahualcóyotl' } } });
+        const w = await montar([o]);
+        expect(w.find('[data-testid="puertas"]').text()).toMatch(/Puertas \d\d:\d\d hrs/);
+        expect(w.text()).toContain('Arena Neza, Nezahualcóyotl');
+    });
+});
+

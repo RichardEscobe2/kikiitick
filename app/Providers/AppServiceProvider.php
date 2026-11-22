@@ -43,5 +43,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('otp:'.$request->ip().'|'.strtolower((string) $request->input('correo'))),
             Limit::perMinute(30)->by('otp-ip:'.$request->ip()),
         ]);
+
+        // Cambio de contraseña: 5 intentos por minuto POR USUARIO con contador propio. Un `throttle:5,1` sin nombre compartiría
+        // el contador con todas las demás rutas limitadas del mismo usuario y lo bloquearía tras unas cuantas peticiones normales.
+        RateLimiter::for('cambio-contrasena', fn (Request $request) => Limit::perMinute(5)->by('contrasena:'.($request->user()?->id ?? $request->ip())));
     }
 }

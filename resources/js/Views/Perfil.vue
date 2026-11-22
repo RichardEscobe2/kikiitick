@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { CircleCheck, Lightbulb, LogOut } from 'lucide-vue-next';
+import { BadgeCheck, CircleCheck, Lightbulb, LogOut } from 'lucide-vue-next';
+import CambiarContrasena from '../Components/perfil/CambiarContrasena.vue';
+import ResumenCompras from '../Components/perfil/ResumenCompras.vue';
 import FormField from '../Components/ui/FormField.vue';
 import { useApi } from '../composables/useApi';
 import { useAuth } from '../composables/useAuth';
@@ -10,6 +12,8 @@ const api = useApi();
 const { user, logout, fetchUser } = useAuth();
 
 const inicial = computed(() => (user.value?.nombre || 'U').trim().charAt(0).toUpperCase());
+const correoVerificado = computed(() => !!user.value?.correo_verificado_at);
+const ordenes = ref([]);
 const faltaTelefono = computed(() => !!user.value && !user.value.telefono);
 
 // ───────── Datos personales ─────────
@@ -93,6 +97,7 @@ const guardarFiscal = async () => {
 };
 
 onMounted(async () => {
+  api.get('/api/mis-boletos', { silencioso: true }).then((o) => { ordenes.value = Array.isArray(o) ? o : []; }).catch(() => {});
   const [catalogo, datos] = await Promise.allSettled([
     api.get('/api/catalogos', { silencioso: true }),
     api.get('/api/perfil/datos-fiscales', { silencioso: true }),
@@ -112,12 +117,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto my-10 w-full max-w-2xl space-y-6 px-4">
+  <div class="mx-auto my-10 w-full max-w-5xl space-y-6 px-4">
     <header class="card flex items-center gap-4 p-6">
       <div class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-xl font-black text-brand-text" aria-hidden="true">{{ inicial }}</div>
       <div class="min-w-0">
         <h1 class="text-xl font-extrabold text-ink">Mi perfil</h1>
-        <p class="truncate text-sm text-ink-muted">{{ user?.correo }}</p>
+        <p class="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted"><span class="truncate">{{ user?.correo }}</span>
+          <span v-if="correoVerificado" data-testid="correo-verificado" class="badge-ok"><BadgeCheck class="size-3.5" aria-hidden="true" /> Correo verificado</span>
+        </p>
       </div>
     </header>
 
@@ -126,6 +133,8 @@ onMounted(async () => {
       Agrega tu teléfono de 10 dígitos para completar tu perfil.
     </p>
 
+    <div class="grid items-start gap-6 lg:grid-cols-2">
+    <div class="space-y-6">
     <!-- Datos personales -->
     <section class="card p-6" aria-labelledby="t-personal">
       <h2 id="t-personal" class="text-lg font-bold text-ink">Datos personales</h2>
@@ -145,13 +154,30 @@ onMounted(async () => {
       </form>
     </section>
 
+    <!-- Seguridad -->
+    <section class="card p-6" aria-labelledby="t-seguridad">
+      <h2 id="t-seguridad" class="text-lg font-bold text-ink">Seguridad</h2>
+      <p class="mt-1 text-sm text-ink-muted">Cambia la contraseña con la que inicias sesión.</p>
+      <CambiarContrasena />
+    </section>
+
+    <!-- Resumen de compras -->
+    <section class="card p-6" aria-labelledby="t-compras">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="t-compras" class="text-lg font-bold text-ink">Resumen de compras</h2>
+        <router-link to="/mis-boletos" class="text-sm font-semibold text-brand-text hover:underline">Ver mis boletos</router-link>
+      </div>
+      <ResumenCompras :ordenes="ordenes" />
+    </section>
+    </div>
+
     <!-- Datos fiscales -->
     <section class="card p-6" aria-labelledby="t-fiscal">
       <h2 id="t-fiscal" class="text-lg font-bold text-ink">Datos para factura</h2>
       <p class="mt-1 text-sm text-ink-muted">
         Se usan cuando marcas «Requiero factura» al comprar. Registramos tu solicitud de factura con estos datos; no se emite automáticamente al pagar.
       </p>
-      <form class="mt-4 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="guardarFiscal">
+      <form class="mt-4 grid gap-4" novalidate @submit.prevent="guardarFiscal">
         <FormField v-slot="{ id, describedby, invalid }" label="RFC" requerido :error="errFiscal.rfc" ayuda="12 caracteres (moral) o 13 (física)">
           <input :id="id" v-model="fiscal.rfc" type="text" maxlength="13" autocomplete="off" class="field uppercase" :aria-invalid="invalid" :aria-describedby="describedby" @input="fiscal.rfc = fiscal.rfc.toUpperCase().replace(/[^A-ZÑ&0-9]/g, '')" />
         </FormField>
@@ -177,13 +203,14 @@ onMounted(async () => {
           <input :id="id" v-model="fiscal.correo_facturacion" type="email" autocomplete="email" class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
         </FormField>
 
-        <div class="space-y-3 sm:col-span-2">
+        <div class="space-y-3">
           <p v-if="falloFiscal" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ falloFiscal }}</p>
           <p v-if="okFiscal" role="status" class="flex items-center gap-1.5 text-sm font-semibold text-cta dark:text-emerald-300"><CircleCheck class="size-4" aria-hidden="true" /> {{ okFiscal }}</p>
           <button type="submit" class="btn-primary px-5 py-2.5" :disabled="guardandoFiscal">{{ guardandoFiscal ? 'Guardando…' : tieneFiscales ? 'Actualizar datos fiscales' : 'Guardar datos fiscales' }}</button>
         </div>
       </form>
     </section>
+    </div>
 
     <button type="button" class="btn-ghost px-5 py-2.5 text-sm text-danger dark:text-rose-300" @click="logout">
       <LogOut class="size-4" aria-hidden="true" /> Cerrar sesión

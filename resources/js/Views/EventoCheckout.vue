@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, toRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { CreditCard, Lock, Store } from 'lucide-vue-next';
+import EventoResumen from '../Components/orden/EventoResumen.vue';
 import MoneyText from '../Components/ui/MoneyText.vue';
 import { useApi } from '../composables/useApi';
 import { useCountdown } from '../composables/useCountdown';
@@ -103,6 +104,7 @@ onMounted(async () => {
 
     <div v-else class="grid grid-cols-1 items-start gap-6 lg:grid-cols-5">
       <section class="card p-6 lg:col-span-3" aria-labelledby="t-resumen">
+        <EventoResumen :evento="evento" :teatro="teatro" class="mb-5 border-b border-line/50 pb-5" />
         <h2 id="t-resumen" class="border-b border-line/50 pb-3 text-sm font-bold text-ink">Resumen de tu orden</h2>
         <ul class="divide-y divide-line/50">
           <li v-for="s in reserva.asientos" :key="s.id" class="flex items-center justify-between gap-3 py-3 text-sm">
@@ -116,7 +118,7 @@ onMounted(async () => {
         <dl class="space-y-2 border-t border-line/50 pt-4 text-sm">
           <div class="flex justify-between text-ink-muted"><dt>Cantidad de boletos</dt><dd data-testid="cantidad">{{ reserva.asientos.length }}</dd></div>
           <div class="flex justify-between text-ink-muted"><dt>Subtotal boletos</dt><dd data-testid="subtotal"><MoneyText :valor="subtotal" :mostrar-moneda="false" /></dd></div>
-          <div class="flex justify-between text-ink-muted"><dt>Cargos por servicio</dt><dd data-testid="comisiones"><MoneyText :valor="comisionTotal" :mostrar-moneda="false" /></dd></div>
+          <div class="flex justify-between text-ink-muted"><dt>Cargo por servicio</dt><dd data-testid="comisiones"><MoneyText :valor="comisionTotal" :mostrar-moneda="false" /></dd></div>
           <div class="flex justify-between border-t border-line/50 pt-2 text-lg font-black text-ink">
             <dt>Total a pagar</dt><dd data-testid="total" class="text-brand-text"><MoneyText :valor="total" /></dd>
           </div>

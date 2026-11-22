@@ -14,7 +14,7 @@ const CATALOGO = { regimenes_fiscales: [{ clave: '605', descripcion: 'Sueldos y 
 const err = (status, message, errores = {}) => Object.assign(new Error(message), { status, errores });
 
 async function montar(datos = { data: null }) {
-    api.get.mockImplementation(async (url) => (url === '/api/catalogos' ? CATALOGO : datos));
+    api.get.mockImplementation(async (url) => (url === '/api/catalogos' ? CATALOGO : url === '/api/mis-boletos' ? [] : datos));
     const w = mount(Perfil);
     await flushPromises();
 
@@ -28,7 +28,7 @@ const llenarFiscal = async (w) => {
     await cp.setValue('06000');
     await w.findAll('select')[1].setValue('G03');
 };
-const formFiscal = (w) => w.findAll('form')[1];
+const formFiscal = (w) => w.findAll('form')[2];
 
 describe('Perfil', () => {
     beforeEach(() => {
