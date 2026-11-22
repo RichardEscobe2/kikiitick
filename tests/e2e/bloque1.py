@@ -112,9 +112,9 @@ def recorrer(browser, tema, ancho):
     page.goto(f"{BASE}/solicitud/nueva", wait_until="networkidle")
     ok(page.locator('[data-layout="onboarding"]').count() == 1, f"Alta B2B [{etiqueta}]: layout onboarding")
     ok(page.locator('header [data-testid="brand-logo"]').count() >= 1, f"Alta B2B [{etiqueta}]: logo de marca en la barra")
-    if ancho >= 768:
-        ok(page.locator('nav[aria-label="Principal"] >> text=Explorar').count() == 1, f"Alta B2B [{etiqueta}]: navegación del sitio (Explorar)")
-        ok(page.locator('button[aria-label="Menú de perfil"]').count() == 1, f"Alta B2B [{etiqueta}]: menú de sesión")
+    ok(page.locator('header [data-testid="tema"]').count() == 1, f"Alta B2B [{etiqueta}]: interruptor de tema en la barra")
+    ok(page.locator('button[aria-label="Menú de perfil"]').count() == 1, f"Alta B2B [{etiqueta}]: menú de cuenta")
+    ok(page.locator('header [role="search"]').count() == 0, f"Alta B2B [{etiqueta}]: sin buscador duplicado en la barra")
     cab = page.locator("header").first.bounding_box()
     paso = page.locator('[data-testid="avance-solicitud"]').bounding_box()
     ok(paso["y"] >= cab["y"] + cab["height"] - 1, f"Alta B2B [{etiqueta}]: avance de 3 pasos debajo de la barra")

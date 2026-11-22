@@ -135,8 +135,8 @@ with sync_playwright() as p:
             if area:
                 ok(page.locator('[data-layout="backoffice"]').get_attribute("data-area") == area, f"{rol}: {path} debe ser del área {area}")
                 esperado = MENU[area]
-                menu = page.locator('nav[aria-label="Navegación principal"]').first.locator("a").all_inner_texts()
-                ok([m.strip() for m in menu] == esperado, f"{rol}: menú de {path} = {menu}, esperado {esperado}")
+                menu = page.locator('[data-testid="subnavegacion"] nav').first.locator("a").all_inner_texts()
+                ok([m.strip() for m in menu] == esperado, f"{rol}: pestañas de {path} = {menu}, esperado {esperado}")
                 ok("Finanzas" not in " ".join(menu) and "Configuración" not in " ".join(menu), f"{rol}: el menú no debe tener Finanzas/Configuración")
             ok(page.locator("main").count() >= 1, f"{rol}: {path} debe tener <main>")
             nombre = f"{rol}_{layout}_{path.strip('/').replace('/', '-') or 'home'}.png"
@@ -173,13 +173,16 @@ with sync_playwright() as p:
     page.wait_for_load_state("networkidle")
     ok(esperar_layout(page, "backoffice"), "móvil: el backoffice monta")
     ok(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "móvil: sin scroll horizontal en el backoffice")
-    page.click('[data-testid="abrir-menu"]')
+    # El menú del rol vive en el menú de cuenta del Navbar (ya no hay cajón lateral).
+    ok(page.locator("aside").count() == 0, "móvil: el backoffice ya no tiene barra lateral")
+    page.click('button[aria-label="Menú de perfil"]')
     page.wait_for_timeout(300)
-    ok(page.locator('aside.fixed').get_attribute("inert") is None, "móvil: el cajón de navegación debe quedar interactivo al abrirse")
+    ok(page.locator('[role="menu"] [role="menuitem"]').count() >= 4, "móvil: el menú de cuenta abre con las opciones del rol")
+    ok(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "móvil: el menú abierto no genera scroll horizontal")
     page.screenshot(path=f"{OUT}/backoffice_movil_menu.png")
     page.keyboard.press("Escape")
     page.wait_for_timeout(300)
-    ok(page.locator('aside.fixed').get_attribute("inert") is not None, "móvil: Esc cierra el cajón")
+    ok(page.locator('[role="menu"]').count() == 0, "móvil: Esc cierra el menú de cuenta")
     ctx.close()
 
     # Modo oscuro del backoffice
@@ -188,8 +191,8 @@ with sync_playwright() as p:
     page.click('[data-testid="tema"]')
     ok(page.evaluate("document.documentElement.classList.contains('dark')"), "backoffice: el interruptor activa el modo oscuro")
     page.wait_for_timeout(500)  # deja terminar la transición de colores antes de medir/capturar
-    muted = page.evaluate("getComputedStyle(document.querySelectorAll('nav[aria-label=\"Navegación principal\"] a')[1]).color")
-    ok(muted != "rgb(70, 69, 85)", f"backoffice oscuro: el texto secundario del menú sigue con el color claro ({muted})")
+    muted = page.evaluate("getComputedStyle(document.querySelectorAll('[data-testid=\"subnavegacion\"] nav a')[1]).color")
+    ok(muted != "rgb(70, 69, 85)", f"backoffice oscuro: el texto secundario de la sub-barra sigue con el color claro ({muted})")
     page.screenshot(path=f"{OUT}/backoffice_oscuro.png")
     ctx.close()
     browser.close()

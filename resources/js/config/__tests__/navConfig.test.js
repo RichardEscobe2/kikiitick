@@ -1,32 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { AREAS, homeParaRol, menuPara, puedeEntrarAArea } from '../navConfig';
-
-const planos = (grupos) => grupos.flatMap((g) => g.items);
+import { AREAS, MENU_CUENTA, homeParaRol, menuCuentaPara, puedeEntrarAArea, seccionesPara } from '../navConfig';
 
 describe('navConfig', () => {
     it('el área de administración ofrece solicitudes, usuarios y bitácora', () => {
-        const etiquetas = planos(menuPara('admin', 'admin')).map((i) => i.label);
+        const etiquetas = seccionesPara('admin', 'admin').map((i) => i.label);
         expect(etiquetas).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría']);
     });
 
     it('el área de organizador ofrece su operación y nada de administración', () => {
-        const items = planos(menuPara('organizador', 'organizador'));
+        const items = seccionesPara('organizador', 'organizador');
         expect(items.map((i) => i.label)).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas', 'Personal de puerta', 'Mis solicitudes']);
         expect(items.every((i) => !i.to.startsWith('/admin'))).toBe(true);
     });
 
     it('nunca incluye "Finanzas" ni "Configuración" (no existen módulos que los respalden)', () => {
         for (const area of Object.keys(AREAS)) {
-            const etiquetas = planos(menuPara(area, area === 'admin' ? 'admin' : 'organizador')).map((i) => i.label.toLowerCase());
+            const etiquetas = seccionesPara(area, area === 'admin' ? 'admin' : 'organizador').map((i) => i.label.toLowerCase());
             expect(etiquetas.some((e) => e.includes('finanzas') || e.includes('configuraci'))).toBe(false);
         }
     });
 
     it('un rol sin acceso al área recibe un menú vacío', () => {
-        expect(menuPara('admin', 'organizador')).toEqual([]);
-        expect(menuPara('organizador', 'cliente')).toEqual([]);
-        expect(menuPara('organizador', 'vendedor')).toEqual([]);
-        expect(menuPara('inexistente', 'admin')).toEqual([]);
+        expect(seccionesPara('admin', 'organizador')).toEqual([]);
+        expect(seccionesPara('organizador', 'cliente')).toEqual([]);
+        expect(seccionesPara('organizador', 'vendedor')).toEqual([]);
+        expect(seccionesPara('inexistente', 'admin')).toEqual([]);
     });
 
     it('el admin también puede entrar al área de organizador (soporte), no al revés', () => {
@@ -36,9 +34,44 @@ describe('navConfig', () => {
     });
 
     it('cada entrada tiene ruta única, ícono y etiqueta', () => {
-        const todos = Object.keys(AREAS).flatMap((a) => planos(menuPara(a, 'admin')));
-        expect(new Set(todos.map((i) => i.to)).size).toBe(todos.length);
+        const todos = Object.keys(AREAS).flatMap((a) => seccionesPara(a, 'admin'));
+        expect(new Set(todos.map((i) => `${i.to}`)).size).toBe(todos.length);
         todos.forEach((i) => { expect(i.icon).toBeTruthy(); expect(i.label.length).toBeGreaterThan(2); });
+    });
+
+    it('el área de operación en sitio ofrece a cada rol solo su herramienta', () => {
+        expect(seccionesPara('sitio', 'vendedor').map((i) => i.to)).toEqual(['/pos']);
+        expect(seccionesPara('sitio', 'acceso').map((i) => i.to)).toEqual(['/puerta']);
+        expect(seccionesPara('sitio', 'organizador').map((i) => i.to)).toEqual(['/pos', '/puerta']);
+        expect(seccionesPara('sitio', 'cliente')).toEqual([]);
+    });
+
+    describe('menú de cuenta por rol', () => {
+        const etiquetas = (rol) => menuCuentaPara(rol).flat().map((i) => i.label);
+
+        it('cliente: boletos, perfil y solicitud de organizador', () => {
+            expect(etiquetas('cliente')).toEqual(['Mis boletos', 'Mi perfil', 'Solicitar ser organizador', 'Mis solicitudes']);
+        });
+
+        it('admin: solicitudes, usuarios, bitácora y su perfil', () => {
+            expect(etiquetas('admin')).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Mi perfil']);
+        });
+
+        it('organizador: su operación, taquillas y personal, herramientas de sitio y cuenta', () => {
+            expect(etiquetas('organizador')).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Taquilla POS', 'Control de acceso', 'Mis boletos', 'Mi perfil', 'Mis solicitudes']);
+        });
+
+        it('vendedor solo ve la taquilla y personal de acceso solo la puerta', () => {
+            expect(etiquetas('vendedor')).toEqual(['Taquilla POS']);
+            expect(etiquetas('acceso')).toEqual(['Control de acceso']);
+        });
+
+        it('un rol desconocido se trata como cliente y ninguna ruta de admin aparece fuera del admin', () => {
+            expect(etiquetas('raro')).toEqual(etiquetas('cliente'));
+            for (const rol of Object.keys(MENU_CUENTA).filter((r) => r !== 'admin')) {
+                expect(menuCuentaPara(rol).flat().some((i) => i.to.startsWith('/admin'))).toBe(false);
+            }
+        });
     });
 
     it('homeParaRol lleva a cada rol a su herramienta de trabajo', () => {

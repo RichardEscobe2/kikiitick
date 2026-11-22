@@ -55,10 +55,11 @@ describe('PublicLayout', () => {
 describe('CheckoutLayout', () => {
     beforeEach(() => { sessionStorage.clear(); useReserva().limpiar(); });
 
-    it('muestra el progreso Asientos → Pago → Confirmación según meta.paso, sin navbar de sitio', async () => {
+    it('muestra el progreso Asientos → Pago → Confirmación según meta.paso, bajo el Navbar corporativo', async () => {
         const w = await montar(CheckoutLayout, { paso: 'pago' });
         expect(w.find('[data-layout="checkout"]').exists()).toBe(true);
-        expect(w.find('navbar-stub').exists()).toBe(false);
+        expect(w.find('navbar-stub').exists()).toBe(true);
+        expect(w.html().indexOf('<navbar-stub')).toBeLessThan(w.html().indexOf('data-testid="seguridad"'));
         const estados = w.findAll('ol[aria-label="Progreso"] li').map((li) => li.attributes('data-estado'));
         expect(estados).toEqual(['completado', 'actual', 'pendiente']);
         expect(w.text()).toContain('Mercado Pago');
@@ -97,10 +98,10 @@ describe('OnboardingB2BLayout', () => {
         expect(w.find('main #hijo').exists()).toBe(true);
     });
 
-    it('el Navbar real conserva la marca, la navegación y el menú de sesión', async () => {
+    it('el Navbar real conserva la marca, el interruptor de tema y el menú de cuenta', async () => {
         const w = await montar(OnboardingB2BLayout, {}, 'cliente', { Navbar: false });
         expect(w.find('header [data-testid="brand-logo"]').exists()).toBe(true);
-        expect(w.find('nav[aria-label="Principal"] a[href="/"]').text()).toBe('Explorar');
+        expect(w.find('header [data-testid="tema"]').exists()).toBe(true);
         expect(w.find('button[aria-label="Menú de perfil"]').exists()).toBe(true);
     });
 
@@ -119,64 +120,56 @@ describe('OnboardingB2BLayout', () => {
 });
 
 describe('BackofficeLayout', () => {
-    beforeEach(() => { document.documentElement.classList.remove('dark'); axios.post.mockClear(); });
+    const pestanas = (w) => w.find('[data-testid="subnavegacion"] nav').findAll('a').map((a) => a.text());
 
-    it('área admin con rol admin: menú de administración y sin entradas de organizador', async () => {
+    it('usa el Navbar corporativo y no tiene barra lateral ni barra superior propia', async () => {
         const w = await montar(BackofficeLayout, { area: 'admin' }, 'admin');
-        expect(w.find('[data-layout="backoffice"]').attributes('data-area')).toBe('admin');
-        const enlaces = w.find('nav[aria-label="Navegación principal"]').findAll('a').map((a) => a.text());
-        expect(enlaces).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría']);
+        expect(w.find('navbar-stub').exists()).toBe(true);
+        expect(w.find('aside').exists()).toBe(false);
+        expect(w.find('[data-testid="abrir-menu"]').exists()).toBe(false);
+        expect(w.find('nav[aria-label="Navegación principal"]').exists()).toBe(false);
     });
 
-    it('área organizador: menú de organizador, también para un admin que entra a soportarlo', async () => {
+    it('área admin con rol admin: sub-barra de administración y sin entradas de organizador', async () => {
+        const w = await montar(BackofficeLayout, { area: 'admin' }, 'admin');
+        expect(w.find('[data-layout="backoffice"]').attributes('data-area')).toBe('admin');
+        expect(w.find('[data-testid="subnavegacion"]').text()).toContain('Administración');
+        expect(pestanas(w)).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría']);
+    });
+
+    it('área organizador: pestañas del organizador, también para un admin que entra a soportarlo', async () => {
         for (const rol of ['organizador', 'admin']) {
             const w = await montar(BackofficeLayout, { area: 'organizador' }, rol);
-            const enlaces = w.find('nav[aria-label="Navegación principal"]').findAll('a').map((a) => a.text());
-            expect(enlaces).toContain('Mis recintos');
-            expect(enlaces).toContain('Personal de puerta');
-            expect(enlaces.join()).not.toMatch(/Finanzas|Configuración|Usuarios/);
+            expect(pestanas(w)).toContain('Mis recintos');
+            expect(pestanas(w)).toContain('Personal de puerta');
+            expect(pestanas(w).join()).not.toMatch(/Finanzas|Configuración|Usuarios/);
         }
     });
 
-    it('muestra al usuario y su rol, las migas de la ruta y la vista dentro de main', async () => {
-        const w = await montar(BackofficeLayout, { area: 'admin', migas: [{ label: 'Administración' }, { label: 'Usuarios' }] }, 'admin');
-        expect(w.text()).toContain('Rodrigo Valdés');
-        expect(w.text()).toContain('Administrador');
-        expect(w.find('nav[aria-label="Migas de pan"]').text()).toContain('Usuarios');
+    it('la sub-barra queda justo debajo del Navbar y la vista dentro de main', async () => {
+        const w = await montar(BackofficeLayout, { area: 'admin' }, 'admin');
+        const html = w.html();
+        expect(html.indexOf('<navbar-stub')).toBeLessThan(html.indexOf('data-testid="subnavegacion"'));
+        expect(w.findAll('main')).toHaveLength(1);
         expect(w.find('main #hijo').exists()).toBe(true);
     });
 
-    it('en móvil el cajón de navegación se abre y se cierra desde la barra superior', async () => {
-        const w = await montar(BackofficeLayout, { area: 'admin' }, 'admin');
-        const cajon = () => w.findAll('aside').find((a) => a.classes().includes('fixed'));
-        expect(cajon().classes()).toContain('-translate-x-full');
-        await w.find('[data-testid="abrir-menu"]').trigger('click');
-        expect(cajon().classes()).toContain('translate-x-0');
-        await w.find('[data-testid="cerrar-menu"]').trigger('click');
-        expect(cajon().classes()).toContain('-translate-x-full');
-    });
+    it('las migas solo aparecen en pantallas de detalle (las principales ya tienen título y pestaña activa)', async () => {
+        const principal = await montar(BackofficeLayout, { area: 'admin', migas: [{ label: 'Administración' }, { label: 'Usuarios' }] }, 'admin');
+        expect(principal.find('nav[aria-label="Migas de pan"]').exists()).toBe(false);
 
-    it('cerrar sesión llama al backend', async () => {
-        const w = await montar(BackofficeLayout, { area: 'admin' }, 'admin');
-        await w.find('[data-testid="salir"]').trigger('click');
-        expect(axios.post).toHaveBeenCalledWith('/api/logout');
-    });
-
-    it('el interruptor de tema funciona dentro del backoffice', async () => {
-        const w = await montar(BackofficeLayout, { area: 'admin' }, 'admin');
-        await w.find('[data-testid="tema"]').trigger('click');
-        expect(document.documentElement.classList.contains('dark')).toBe(true);
-        document.documentElement.classList.remove('dark');
+        const detalle = await montar(BackofficeLayout, { area: 'admin', migas: [{ label: 'Solicitudes', to: '/admin/solicitudes' }, { label: 'Expediente' }] }, 'admin');
+        expect(detalle.find('nav[aria-label="Migas de pan"]').text()).toContain('Expediente');
     });
 });
 
 describe('OperacionSitioLayout', () => {
-    it('muestra el título de la herramienta, al operador y el estado de conexión', async () => {
+    it('usa el Navbar corporativo y muestra el título de la herramienta y el estado de conexión', async () => {
         vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
         const w = await montar(OperacionSitioLayout, { titulo: 'Punto de venta' }, 'vendedor');
         expect(w.find('[data-layout="sitio"]').exists()).toBe(true);
+        expect(w.find('navbar-stub').exists()).toBe(true);
         expect(w.find('h1').text()).toBe('Punto de venta');
-        expect(w.text()).toContain('Rodrigo Valdés');
         expect(w.find('[data-testid="conexion"]').text()).toContain('En línea');
         expect(w.find('main #hijo').exists()).toBe(true);
     });
@@ -197,12 +190,5 @@ describe('OperacionSitioLayout', () => {
         expect(await enlaces('acceso')).toEqual([]);
         expect(await enlaces('organizador')).toEqual(['Punto de venta', 'Control de acceso']);
         expect(await enlaces('admin')).toEqual(['Punto de venta', 'Control de acceso']);
-    });
-
-    it('cerrar sesión llama al backend', async () => {
-        axios.post.mockClear();
-        const w = await montar(OperacionSitioLayout, { titulo: 'x' }, 'vendedor');
-        await w.find('[data-testid="salir"]').trigger('click');
-        expect(axios.post).toHaveBeenCalledWith('/api/logout');
     });
 });

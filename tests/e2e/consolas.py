@@ -109,8 +109,9 @@ with sync_playwright() as p:
                         if page.get_attribute('[data-testid="resultado"]', "data-resultado") != "invalido":
                             fallos.append(f"{ruta} [{tema}/{ancho}]: un código inexistente no se mostró como inválido")
                     if rol == "vendedor" and "/pos/evento/" in ruta:
-                        page.wait_for_selector('button[aria-pressed="false"]:not([disabled])', timeout=8000)
-                        page.locator('button[aria-pressed="false"]:not([disabled])').first.dispatch_event("click")
+                        # Dentro de <main>: el interruptor de tema del Navbar también es un botón aria-pressed.
+                        page.wait_for_selector('main button[aria-pressed="false"]:not([disabled])', timeout=8000)
+                        page.locator('main button[aria-pressed="false"]:not([disabled])').first.dispatch_event("click")
                         page.fill("#mail", "cliente@e.com")
                     revisar(page, errores, ruta, layout, tema, ancho)
         ctx.close()

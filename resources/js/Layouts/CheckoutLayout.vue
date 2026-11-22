@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { Lock } from 'lucide-vue-next';
-import BrandLogo from '../Components/ui/BrandLogo.vue';
+import Navbar from '../Components/Navbar.vue';
 import StepperHorizontal from '../Components/ui/StepperHorizontal.vue';
 import SlaCountdown from '../Components/ui/SlaCountdown.vue';
 import { useReserva } from '../composables/useReserva';
@@ -21,11 +21,12 @@ const mostrarReloj = computed(() => route.meta.temporizador === true && reserva.
 </script>
 
 <template>
-  <!-- Flujo de compra: sin menú de sitio para que nada distraiga entre elegir asientos y pagar. -->
+  <!-- Flujo de compra: mismo Navbar corporativo que el resto del sitio; debajo, el avance de 3 pasos. -->
   <div data-layout="checkout" class="flex min-h-screen flex-col bg-canvas">
-    <header class="border-b border-line/60 bg-surface">
-      <div class="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
-        <router-link to="/" aria-label="KikiiTick, ir al inicio"><BrandLogo tamano="sm" /></router-link>
+    <Navbar />
+
+    <div class="border-b border-line/60 bg-surface">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
         <p data-testid="seguridad" class="flex items-center gap-1.5 text-sm font-medium text-ink-muted">
           <Lock class="size-4 text-cta-accent" aria-hidden="true" />
           <span>Pago seguro<span class="max-sm:sr-only"> con Mercado Pago</span></span>
@@ -35,7 +36,7 @@ const mostrarReloj = computed(() => route.meta.temporizador === true && reserva.
       <div class="mx-auto max-w-5xl px-4 pb-4">
         <StepperHorizontal :pasos="PASOS" :actual="route.meta.paso ?? 'asientos'" />
       </div>
-    </header>
+    </div>
 
     <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6">
       <router-view />
