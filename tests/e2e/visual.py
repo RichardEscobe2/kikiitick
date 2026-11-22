@@ -19,8 +19,8 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8000")
 OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-visual")
 os.makedirs(OUT, exist_ok=True)
-PASSWORD = "password123"
-USUARIOS = {"admin": "admin@kikiitick.com", "organizador": "organizador@kikiitick.com", "vendedor": "taquilla@kikiitick.com",
+PASSWORD = "KikiiTick#2026"
+USUARIOS = {"admin": "admin@kikiitick.com", "organizador": "organizador@kikiitick.com", "vendedor": "vendedor@kikiitick.com",
             "acceso": "acceso@kikiitick.com", "cliente": "cliente@kikiitick.com"}
 
 # (rol, ruta, layout, ¿pantalla nueva (auditable completa en oscuro)?)

@@ -26,7 +26,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8000")
 OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-recorridos")
 os.makedirs(OUT, exist_ok=True)
-PASSWORD = "password123"
+PASSWORD = "KikiiTick#2026"
 CLIENTE = "cliente@kikiitick.com"
 ruido = ("401", "Unauthorized", "Failed to load resource", "net::ERR", "404 (Not Found)")
 

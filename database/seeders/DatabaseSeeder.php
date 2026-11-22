@@ -11,9 +11,22 @@ use App\Models\User;
 use App\Services\EventoComercialService;
 use App\Services\LayoutRecintoService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
+    /** Contraseña de los usuarios base (cumple la política: 8+, mayúscula, número y símbolo). */
+    public const CONTRASENA_BASE = 'KikiiTick#2026';
+
+    /** @var list<array{0: string, 1: string, 2: string}> [correo, nombre, rol] — orden: admin, organizador, vendedor, cliente, acceso */
+    public const USUARIOS_BASE = [
+        ['admin@kikiitick.com', 'Administrador KikiiTick', 'admin'],
+        ['organizador@kikiitick.com', 'Organizador Principal', 'organizador'],
+        ['vendedor@kikiitick.com', 'Cajero Taquilla', 'vendedor'],
+        ['cliente@kikiitick.com', 'Cliente Demo', 'cliente'],
+        ['acceso@kikiitick.com', 'Personal de Acceso', 'acceso'],
+    ];
+
     public function run(): void
     {
         [$admin, $organizador, $taquillaVendedor, $cliente, $personalAcceso] = $this->crearUsuariosDelSistema();
@@ -244,48 +257,26 @@ class DatabaseSeeder extends Seeder
      */
     private function crearUsuariosDelSistema(): array
     {
-        $admin = User::create([
-            'nombre' => 'Administrador KikiiTick',
-            'correo' => 'admin@kikiitick.com',
-            'contrasena' => 'password123',
-            'rol' => 'admin',
-            'correo_verificado_at' => now(),
-        ]);
+        // Garantiza arranque limpio: solo existen los 5 usuarios base, uno por rol.
+        User::query()->whereNotIn('correo', array_column(self::USUARIOS_BASE, 0))->delete();
 
-        $organizador = User::create([
-            'nombre' => 'Organizador Principal',
-            'correo' => 'organizador@kikiitick.com',
-            'contrasena' => 'password123',
-            'rol' => 'organizador',
-            'estatus_organizador' => 'aprobado',
-            'correo_verificado_at' => now(),
-        ]);
+        $crear = fn (int $i, array $extra = []): User => User::updateOrCreate(
+            ['correo' => self::USUARIOS_BASE[$i][0]],
+            [
+                'nombre' => self::USUARIOS_BASE[$i][1],
+                'contrasena' => Hash::make(self::CONTRASENA_BASE),
+                'rol' => self::USUARIOS_BASE[$i][2],
+                'correo_verificado_at' => now(),
+            ] + $extra
+        );
 
-        $vendedor = User::create([
-            'nombre' => 'Cajero Taquilla',
-            'correo' => 'taquilla@kikiitick.com',
-            'contrasena' => 'password123',
-            'rol' => 'vendedor',
-            'correo_verificado_at' => now(),
-        ]);
-
-        $cliente = User::create([
-            'nombre' => 'Cliente Demo',
-            'correo' => 'cliente@kikiitick.com',
-            'contrasena' => 'password123',
-            'rol' => 'cliente',
-            'correo_verificado_at' => now(),
-        ]);
-
-        $acceso = User::create([
-            'nombre' => 'Personal de Acceso',
-            'correo' => 'acceso@kikiitick.com',
-            'contrasena' => 'password123',
-            'rol' => 'acceso',
-            'correo_verificado_at' => now(),
-        ]);
-
-        return [$admin, $organizador, $vendedor, $cliente, $acceso];
+        return [
+            $crear(0),
+            $crear(1, ['estatus_organizador' => 'aprobado']),
+            $crear(2),
+            $crear(3),
+            $crear(4),
+        ];
     }
 
     /** Zonas comerciales por recinto (nombre → rango de filas). Se aplican a cada evento del recinto. */
