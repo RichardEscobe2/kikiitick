@@ -17,7 +17,7 @@ use Tests\TestCase;
  * OWASP A01 / API1 (BOLA/IDOR): ningún rol puede consultar, modificar ni dictaminar recursos AJENOS cambiando ids en la URL o
  * en el payload. Un recurso ajeno responde 403 o 404 (nunca 2xx) y no se modifica.
  */
-class IdorBolaTest extends TestCase
+class IdorAndAccessControlTest extends TestCase
 {
     use CreaEventosModeloNuevo, CreaSolicitudesSaaS, RefreshDatabase;
 

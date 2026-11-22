@@ -12,6 +12,9 @@ class SolicitudDocumento extends Model
 
     protected $fillable = ['solicitud_id', 'tipo', 'disco', 'ruta', 'nombre_original', 'mime', 'tamano_bytes', 'subido_por', 'verificado_at', 'estatus', 'motivo_rechazo', 'revisado_por', 'revisado_at'];
 
+    /** La ruta física y el disco nunca salen en un JSON: los archivos se piden con enlace firmado. */
+    protected $hidden = ['ruta', 'disco'];
+
     protected $casts = ['verificado_at' => 'datetime', 'revisado_at' => 'datetime', 'tamano_bytes' => 'integer'];
 
     public function estaVerificado(): bool

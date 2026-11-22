@@ -242,4 +242,5 @@ Route::prefix('api')->group(function () {
 // 2. RUTA CATCH-ALL PARA VUE (SPA)
 Route::get('/{any?}', function () {
     return view('welcome');
-})->where('any', '.*');
+    // Una URL /api/* desconocida es un 404 JSON de la API, no el shell de la SPA (que devolvería 200 con HTML).
+})->where('any', '^(?!api(/|$)).*$');

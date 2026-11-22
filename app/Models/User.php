@@ -42,6 +42,7 @@ class User extends Authenticatable
     protected $hidden = [
         'contrasena',
         'codigo_verificacion',
+        'codigo_expira_en',
         'remember_token',
     ];
 
@@ -72,6 +73,8 @@ class User extends Authenticatable
         return [
             'correo_verificado_at' => 'datetime',
             'contrasena' => 'hashed',
+            // PII cifrada en reposo (APP_KEY): el teléfono nunca se busca por índice.
+            'telefono' => 'encrypted',
         ];
     }
 

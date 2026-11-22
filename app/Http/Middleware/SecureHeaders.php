@@ -35,7 +35,7 @@ class SecureHeaders
 
         // HSTS solo con APP_ENV=production: nunca en local, donde fijaría https en localhost.
         if (app()->environment('production')) {
-            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
         }
 
         return $response;

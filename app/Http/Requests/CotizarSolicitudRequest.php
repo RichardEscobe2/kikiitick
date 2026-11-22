@@ -16,7 +16,7 @@ class CotizarSolicitudRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'rentas_por_recinto' => ['required', 'array', 'min:1'],
+            'rentas_por_recinto' => ['required', 'array', 'min:1', 'max:50'],
             'rentas_por_recinto.*' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
             // RN-21: porcentaje del precio del boleto; el tope sale de la configuración (una sola definición).
             'comision_porcentaje' => ['required', 'numeric', 'min:0', 'max:'.config('kikitick.comision_maxima')],
@@ -24,10 +24,10 @@ class CotizarSolicitudRequest extends FormRequest
             'meses_contrato' => ['required', 'integer', 'min:1', 'max:'.config('kikitick.contrato_meses_maximo')],
             'vigencia_dias' => ['nullable', 'integer', 'min:1', 'max:90'],
             'notas_cotizacion' => ['nullable', 'string', 'max:2000'],
-            'datos_bancarios' => ['required', 'array'],
+            'datos_bancarios' => ['required', 'array', 'max:5'],
             'datos_bancarios.banco' => ['required', 'string', 'max:80'],
             'datos_bancarios.beneficiario' => ['required', 'string', 'max:150'],
-            'datos_bancarios.clabe' => ['required', 'string', new ClabeInterbancaria],
+            'datos_bancarios.clabe' => ['required', 'string', 'max:30', new ClabeInterbancaria],
         ];
     }
 

@@ -56,7 +56,7 @@ class LayoutRecintoController extends Controller
             'tipo_escenario' => 'required_if:modo,generar|nullable|in:frontal,centro',
             'filas' => 'required_if:modo,generar|nullable|integer|min:1|max:26',
             'asientos_por_fila' => 'required_if:modo,generar|nullable|integer|min:1|max:40',
-            'pasillos_slots' => 'nullable|array',
+            'pasillos_slots' => 'nullable|array|max:40',
             'pasillos_slots.*' => 'integer|min:1|max:40',
         ]);
 
@@ -88,7 +88,7 @@ class LayoutRecintoController extends Controller
             'tipo_escenario' => 'required|in:frontal,centro',
             'filas' => 'required|integer|min:1|max:26',
             'asientos_por_fila' => 'required|integer|min:1|max:40',
-            'pasillos_slots' => 'nullable|array',
+            'pasillos_slots' => 'nullable|array|max:40',
             'pasillos_slots.*' => 'integer|min:1|max:40',
         ]);
 

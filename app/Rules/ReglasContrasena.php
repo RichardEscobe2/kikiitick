@@ -18,7 +18,7 @@ final class ReglasContrasena
     /** @return array<int, Password> */
     public static function reglas(): array
     {
-        return [Password::min(8)->mixedCase()->numbers()->symbols()];
+        return [Password::min(8)->max(128)->mixedCase()->numbers()->symbols()];
     }
 
     /** @return array<string,string> mensajes en español para las reglas de `Password` */
@@ -26,6 +26,7 @@ final class ReglasContrasena
     {
         return [
             "{$campo}.min" => self::MENSAJE,
+            "{$campo}.max" => 'La contraseña no puede tener más de 128 caracteres.',
             "{$campo}.mixed" => self::MENSAJE,
             "{$campo}.numbers" => self::MENSAJE,
             "{$campo}.symbols" => self::MENSAJE,

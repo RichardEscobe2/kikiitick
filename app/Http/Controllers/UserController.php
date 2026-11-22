@@ -41,7 +41,7 @@ class UserController extends Controller
     public function cambiarContrasena(Request $request)
     {
         $datos = $request->validate([
-            'contrasena_actual' => ['required', 'string'],
+            'contrasena_actual' => ['required', 'string', 'max:128'],
             'contrasena' => ['required', 'string', ...ReglasContrasena::reglas(), 'confirmed', 'different:contrasena_actual'],
         ], ReglasContrasena::mensajes() + [
             'contrasena.confirmed' => 'La confirmación no coincide con la nueva contraseña.',

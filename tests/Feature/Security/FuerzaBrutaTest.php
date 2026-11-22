@@ -32,14 +32,14 @@ class FuerzaBrutaTest extends TestCase
 
     public function test_el_login_se_bloquea_con_429_tras_demasiados_intentos(): void
     {
-        $e = $this->repetir(21, fn () => $this->postJson('/api/login', ['correo' => 'victima@gmail.com', 'contrasena' => 'incorrecta']));
-        $this->assertSame(429, end($e), 'el 21.º intento fallido recibe 429');
-        $this->assertNotContains(429, array_slice($e, 0, 20));
+        $e = $this->repetir(11, fn () => $this->postJson('/api/login', ['correo' => 'victima@gmail.com', 'contrasena' => 'incorrecta']));
+        $this->assertSame(429, end($e), 'el 11.º intento fallido recibe 429 (límite de 10/min fuera de producción)');
+        $this->assertNotContains(429, array_slice($e, 0, 10));
     }
 
     public function test_el_limite_de_login_de_produccion_es_5_por_minuto(): void
     {
-        $this->assertSame(20, (int) config('kikitick.auth_throttle_por_minuto'), 'fuera de producción el valor por defecto es 20; en producción es 5 (AUTH_THROTTLE_POR_MINUTO)');
+        $this->assertSame(10, (int) config('kikitick.auth_throttle_por_minuto'), 'fuera de producción el valor por defecto es 10; en producción es 5 (AUTH_THROTTLE_POR_MINUTO)');
         config(['kikitick.auth_throttle_por_minuto' => 5]);
         $e = $this->repetir(6, fn () => $this->postJson('/api/login', ['correo' => 'victima@gmail.com', 'contrasena' => 'x']));
         $this->assertSame(429, end($e));

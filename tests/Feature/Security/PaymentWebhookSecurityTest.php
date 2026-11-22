@@ -16,7 +16,7 @@ use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\TestCase;
 
 /** OWASP A04/A08 · integridad financiera: firma HMAC, anti-repetición, idempotencia y coincidencia del monto cobrado. */
-class PagosWebhookTest extends TestCase
+class PaymentWebhookSecurityTest extends TestCase
 {
     use CreaEventosModeloNuevo, RefreshDatabase;
 

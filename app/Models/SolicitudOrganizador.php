@@ -35,6 +35,9 @@ class SolicitudOrganizador extends Model
 
     protected $table = 'solicitudes_organizador';
 
+    /** Nunca salen en un JSON del modelo (los recursos exponen solo lo que cada rol debe ver). */
+    protected $hidden = ['aceptacion_ip', 'aceptacion_huella'];
+
     protected $fillable = [
         'usuario_id',
         'tipo_solicitud',
@@ -74,7 +77,10 @@ class SolicitudOrganizador extends Model
         'monto_anual_cotizado' => 'decimal:2',
         'comision_por_boleto_cotizada' => 'decimal:2',
         'comision_porcentaje' => 'decimal:2',
-        'datos_bancarios' => 'array',
+        // Cifrado en reposo (APP_KEY): CLABE, banco y beneficiario, teléfono y datos de pago heredados.
+        'datos_bancarios' => 'encrypted:array',
+        'datos_bancarios_pago' => 'encrypted',
+        'telefono_contacto' => 'encrypted',
         'terminos_aceptados_at' => 'datetime',
         'cotizada_at' => 'datetime',
         'cotizacion_vigente_hasta' => 'datetime',

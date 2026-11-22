@@ -178,8 +178,7 @@ class AuditoriaEstructuradaTest extends TestCase
 
     public function test_la_ruta_vieja_del_parser_de_archivos_ya_no_existe(): void
     {
-        // Sin ruta API, el catch-all de la SPA responde HTML: ya no hay endpoint JSON con entradas de log.
-        $res = $this->actingAs(User::factory()->admin()->create())->get('/api/admin/logs/auditoria', ['Accept' => 'application/json']);
-        $this->assertStringContainsString('text/html', $res->headers->get('Content-Type'));
+        // Sin ruta API, la URL es un 404 JSON (ya no hay endpoint con entradas de log ni lo disfraza el shell de la SPA).
+        $this->actingAs(User::factory()->admin()->create())->getJson('/api/admin/logs/auditoria')->assertNotFound();
     }
 }

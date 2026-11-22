@@ -31,6 +31,11 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // OWASP A05: en producción JAMÁS se muestran trazas ni rutas internas, aunque `.env` traiga APP_DEBUG=true por error.
+        if ($this->app->isProduction()) {
+            config(['app.debug' => false]);
+        }
+
         // Login y registro: límite por IP Y por IP+correo (un atacante no puede probar muchas contraseñas de UNA cuenta
         // repartiéndolas, ni agotar el contador de otras cuentas de la misma IP).
         RateLimiter::for('auth-throttle', function (Request $request) {

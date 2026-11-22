@@ -121,7 +121,7 @@ class AuthController extends Controller
     {
         $request->validate([
             'correo' => 'required|email',
-            'contrasena' => 'required|string',
+            'contrasena' => 'required|string|max:128',
         ]);
 
         $usuario = User::where('correo', $request->correo)->first();

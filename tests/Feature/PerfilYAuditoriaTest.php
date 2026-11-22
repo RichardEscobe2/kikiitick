@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -45,11 +46,9 @@ class PerfilYAuditoriaTest extends TestCase
             ->assertJsonPath('user.nombre', 'Nombre Nuevo')
             ->assertJsonPath('user.telefono', '5512345678');
 
-        $this->assertDatabaseHas('usuarios', [
-            'id' => $usuario->id,
-            'nombre' => 'Nombre Nuevo',
-            'telefono' => '5512345678',
-        ]);
+        $this->assertDatabaseHas('usuarios', ['id' => $usuario->id, 'nombre' => 'Nombre Nuevo']);
+        $this->assertSame('5512345678', $usuario->fresh()->telefono, 'el modelo lo descifra');
+        $this->assertStringNotContainsString('5512345678', (string) DB::table('usuarios')->where('id', $usuario->id)->value('telefono'), 'en la base el teléfono está cifrado');
     }
 
     public function test_perfil_permite_telefono_vacio_por_ser_opcional(): void

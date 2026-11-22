@@ -17,7 +17,7 @@ return [
     'paths' => ['api/*', 'sanctum/csrf-cookie', 'login', 'logout'],
 
     // Permite los métodos HTTP estándar (GET, POST, PUT, DELETE, OPTIONS)
-    'allowed_methods' => ['*'],
+    'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 
     // 🛡️ DOMINIOS PERMITIDOS
     // Solo estas URLs tendrán permiso para consumir tu API.

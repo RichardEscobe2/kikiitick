@@ -25,7 +25,7 @@ class UpdateDatosFiscalesRequest extends FormRequest
     {
         return [
             // Persona moral (12) o física (13): 3-4 letras, 6 dígitos de fecha y homoclave de 3.
-            'rfc' => ['required', 'string', 'regex:/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/'],
+            'rfc' => ['required', 'string', 'max:13', 'regex:/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/'],
             'razon_social' => ['required', 'string', 'max:255'],
             'regimen_fiscal' => ['required', Rule::in(array_keys(config('catalogos.regimenes_fiscales')))],
             'codigo_postal' => ['required', 'digits:5'],

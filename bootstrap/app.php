@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Middleware\EnforcePayloadLimits;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\ForzarHttps;
 use App\Http\Middleware\InvalidarSesionSiCambiaContrasena;
-use App\Http\Middleware\SanitizarTextoLibre;
+use App\Http\Middleware\SanitizeStrings;
 use App\Http\Middleware\SecureHeaders;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
@@ -30,8 +32,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // request()->getHost() (usado por asset()/url() al quedar ASSET_URL
         // vacío) reflejan correctamente si el acceso real fue por
         // http://localhost o por https://*.ngrok-free.dev, sin tocar .env.
+        // 🔐 Proxies de confianza (balanceador / Nginx / Cloudflare): `TRUSTED_PROXIES` admite una lista de IP/CIDR separada por
+        // comas. Solo esos proxies pueden fijar `X-Forwarded-For/Proto/Host`; con una IP cualquiera el cliente NO puede falsear
+        // su dirección (y con ella el RateLimiter y la bitácora). `*` solo es válido si PHP-FPM únicamente es alcanzable por
+        // nuestro propio Nginx y este SOBRESCRIBE `X-Forwarded-For` con `$remote_addr` (ver nota de la Fase 3).
+        $proxies = trim((string) env('TRUSTED_PROXIES', '*'));
         $middleware->trustProxies(
-            at: '*',
+            at: $proxies === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', $proxies)))),
             headers: Request::HEADER_X_FORWARDED_FOR
                 | Request::HEADER_X_FORWARDED_HOST
                 | Request::HEADER_X_FORWARDED_PORT
@@ -44,7 +51,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // 🔒 RNF-09: una sesión deja de valer cuando cambia la contraseña de su usuario (cambio propio con
         // `logoutOtherDevices`, restablecimiento por OTP o por un administrador). Las rutas de la API viven en el grupo `web`,
         // así que el middleware de Sanctum para SPA no aplica: se añade el propio, ligado al guard `web`.
-        $middleware->web(append: [InvalidarSesionSiCambiaContrasena::class, SanitizarTextoLibre::class]);
+        $middleware->web(append: [InvalidarSesionSiCambiaContrasena::class, SanitizeStrings::class]);
+
+        // 🛡️ Transporte y tamaño: HTTPS obligatorio en producción y tope de bytes por petición (413) antes de procesarla.
+        $middleware->prepend([ForzarHttps::class, EnforcePayloadLimits::class]);
 
         // 🛡️ Cabeceras de seguridad HTTP (OWASP A05) en todas las respuestas
         $middleware->append(SecureHeaders::class);

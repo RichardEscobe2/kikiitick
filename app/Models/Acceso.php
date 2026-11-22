@@ -25,6 +25,9 @@ class Acceso extends Model
         'validado_por_usuario_id',
     ];
 
+    /** La firma interna del boleto no sale en ningún JSON. */
+    protected $hidden = ['hash_seguridad'];
+
     protected $casts = [
         'escaneado_at' => 'datetime',
     ];

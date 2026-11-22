@@ -41,7 +41,7 @@ class SolicitudOrganizadorRequest extends FormRequest
 
         return [
             'razon_social' => [$fiscal, 'string', 'max:255'],
-            'rfc' => [$fiscal, 'string', 'regex:/^[A-Z0-9]{12,13}$/'],
+            'rfc' => [$fiscal, 'string', 'max:13', 'regex:/^[A-Z0-9]{12,13}$/'],
             'regimen_fiscal' => [$fiscal, 'string', 'max:120'],
             'domicilio_fiscal' => [$fiscal, 'string', 'max:255'],
             'codigo_postal_fiscal' => [$fiscal, 'string', 'digits:5'],

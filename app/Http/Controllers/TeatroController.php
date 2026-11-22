@@ -70,7 +70,7 @@ class TeatroController extends Controller
             'capacidad_total' => 'required|integer|min:1',
             'filas_totales' => 'required|integer|min:1|max:26', // A - Z
             'asientos_por_fila' => 'required|integer|min:1|max:40',
-            'pasillos_slots' => 'nullable|array',
+            'pasillos_slots' => 'nullable|array|max:40',
             'pasillos_slots.*' => 'integer|min:1|max:40',
             'posicion_escenario' => 'required|in:arriba,centro',
         ], [
@@ -128,7 +128,7 @@ class TeatroController extends Controller
             'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/'],
             'ubicacion' => 'required|string|max:255',
             'ciudad' => 'nullable|string|max:80',
-            'telefono' => ['nullable', 'string', 'regex:/^[0-9+()\s-]{7,20}$/'],
+            'telefono' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+()\s-]{7,20}$/'],
             'capacidad_total' => 'nullable|integer|min:1',
         ], [
             'nombre.regex' => 'El nombre del recinto solo puede contener letras y espacios (sin números).',

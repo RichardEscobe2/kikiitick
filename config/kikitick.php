@@ -44,10 +44,14 @@ return [
     ],
 
     // Peticiones por minuto del límite estándar de la API (por usuario, o por IP sin sesión). Las pruebas E2E lo suben.
-    'api_throttle_por_minuto' => (int) env('API_THROTTLE_POR_MINUTO', 60),
+    'api_throttle_por_minuto' => (int) env('API_THROTTLE_POR_MINUTO', 120),   // API general autenticada
     // Fase 3 (seguridad): reserva/compra por usuario y escaneo de QR por escáner, por minuto.
     // Login/registro por IP y por IP+correo: 5 en producción, 20 fuera (se puede fijar con AUTH_THROTTLE_POR_MINUTO).
-    'auth_throttle_por_minuto' => (int) env('AUTH_THROTTLE_POR_MINUTO', env('APP_ENV') === 'production' ? 5 : 20),
-    'checkout_throttle_por_minuto' => (int) env('CHECKOUT_THROTTLE_POR_MINUTO', 30),
-    'acceso_throttle_por_minuto' => (int) env('ACCESO_THROTTLE_POR_MINUTO', 120),
+    'auth_throttle_por_minuto' => (int) env('AUTH_THROTTLE_POR_MINUTO', env('APP_ENV') === 'production' ? 5 : 10),
+    'checkout_throttle_por_minuto' => (int) env('CHECKOUT_THROTTLE_POR_MINUTO', 15),
+    'acceso_throttle_por_minuto' => (int) env('ACCESO_THROTTLE_POR_MINUTO', 60),
+
+    // Tope de tamaño de petición (middleware EnforcePayloadLimits, 413): JSON/API normal y multipart de documentos/portadas.
+    'payload_max_json_bytes' => (int) env('PAYLOAD_MAX_JSON_BYTES', 1024 * 1024),
+    'payload_max_multipart_bytes' => (int) env('PAYLOAD_MAX_MULTIPART_BYTES', 12 * 1024 * 1024),
 ];
