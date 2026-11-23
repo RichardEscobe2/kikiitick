@@ -11,6 +11,7 @@ use MercadoPago\Exceptions\MPApiException;
 use MercadoPago\MercadoPagoConfig;
 use MercadoPago\Net\MPSearchRequest;
 use MercadoPago\Resources\Payment;
+use MercadoPago\Resources\Payment\PaymentSearchResult;
 
 /**
  * Encapsula toda la integración con el SDK oficial de Mercado Pago (mercadopago/dx-php ^3.13).
@@ -190,7 +191,7 @@ class MercadoPagoService
      *
      * @throws MPApiException
      */
-    public function buscarPagoAprobado(Venta $venta): ?Payment
+    public function buscarPagoAprobado(Venta $venta): Payment|PaymentSearchResult|null
     {
         $resultado = (new PaymentClient)->search(new MPSearchRequest(10, 0, [
             'external_reference' => (string) $venta->id,
@@ -198,11 +199,25 @@ class MercadoPagoService
             'criteria' => 'desc',
         ]));
 
-        foreach ($resultado->results as $pago) {
+        return $this->primerPagoAprobado($resultado, $venta);
+    }
+
+    /**
+     * PaymentClient::search() devuelve un PaymentSearch cuyo ->results es una lista de PaymentSearchResult (no Payment).
+     * Extrae el primer pago aprobado de ESTA venta; null si no hay resultados o la lista no existe.
+     */
+    public function primerPagoAprobado(object $resultado, Venta $venta): Payment|PaymentSearchResult|null
+    {
+        $lista = $resultado->results ?? null;
+        if (! is_iterable($lista)) {
+            return null;
+        }
+
+        foreach ($lista as $pago) {
             // 🛡️ Mismo chequeo BOLA que reconciliarPagoPendiente(): el filtro de
             // búsqueda ya restringe por external_reference, pero se re-verifica aquí
             // por si la API alguna vez devolviera resultados de otra referencia.
-            if ($pago->status === 'approved' && (string) $pago->external_reference === (string) $venta->id) {
+            if (($pago->status ?? null) === 'approved' && (string) ($pago->external_reference ?? '') === (string) $venta->id) {
                 return $pago;
             }
         }
