@@ -1,6 +1,8 @@
 <script setup>
 import { useAuth } from '../composables/useAuth';
+import { useEsMovil } from '../composables/useDispositivo';
 import MenuCuenta from './layout/MenuCuenta.vue';
+import BarraSuperior from './movil/BarraSuperior.vue';
 import BrandLogo from './ui/BrandLogo.vue';
 import NotificacionesMenu from './ui/NotificacionesMenu.vue';
 import ThemeToggle from './ui/ThemeToggle.vue';
@@ -12,12 +14,14 @@ import ThemeToggle from './ui/ThemeToggle.vue';
  * en el menú de cuenta (la barra de herramientas solo existe en Operación en sitio).
  */
 const { isAuthenticated } = useAuth();
+const esMovil = useEsMovil();
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 border-b border-line/70 bg-surface/90 backdrop-blur">
+  <header class="sticky top-0 z-40 border-b border-line/70 bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
     <div class="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:px-6 md:h-16 lg:px-8">
-      <router-link to="/" class="shrink-0" aria-label="KikiiTick, inicio"><BrandLogo /></router-link>
+      <BarraSuperior v-if="esMovil" />
+      <router-link v-else to="/" class="shrink-0" aria-label="KikiiTick, inicio"><BrandLogo /></router-link>
 
       <div class="ml-auto flex items-center gap-1 sm:gap-2">
         <ThemeToggle />

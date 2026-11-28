@@ -25,7 +25,7 @@ const mostrarPestanas = computed(() => props.secciones.length > 1);
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 sm:px-6 lg:px-8">
       <component :is="comoH1 ? 'h1' : 'p'" class="py-3 text-sm font-bold text-ink">{{ titulo }}</component>
 
-      <nav v-if="mostrarPestanas" :aria-label="etiquetaNav || `Secciones de ${titulo}`" class="-mb-px min-w-0 flex-1 overflow-x-auto">
+      <nav v-if="mostrarPestanas" :aria-label="etiquetaNav || `Secciones de ${titulo}`" class="-mb-px hidden min-w-0 flex-1 overflow-x-auto escritorio:block">
         <ul class="flex gap-1">
           <li v-for="s in secciones" :key="s.to">
             <router-link v-slot="{ href, navigate }" :to="s.to" custom>

@@ -1,6 +1,7 @@
 <script setup>
 import { useRoute } from 'vue-router';
 import Navbar from '../Components/Navbar.vue';
+import BottomTabBar from '../Components/BottomTabBar.vue';
 import Footer from '../Components/Footer.vue';
 import BannerReservaActiva from '../Components/reserva/BannerReservaActiva.vue';
 import StepperHorizontal from '../Components/ui/StepperHorizontal.vue';
@@ -30,6 +31,8 @@ const route = useRoute();
       <router-view />
     </main>
 
+    <div class="con-barra-inferior" aria-hidden="true" />
     <Footer />
+    <BottomTabBar />
   </div>
 </template>

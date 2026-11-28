@@ -31,19 +31,19 @@ const routes = [
         meta: { layout: 'public' },
         children: [
             { path: '/', name: 'Home', component: () => import('../Views/Home.vue'), meta: {} },
-            { path: '/evento/:id', name: 'EventoLanding', component: () => import('../Views/EventoLanding.vue'), meta: {} },
-            { path: '/login', name: 'Login', component: () => import('../Views/Login.vue'), meta: { guestOnly: true } },
-            { path: '/registro', name: 'Register', component: () => import('../Views/Register.vue'), meta: { guestOnly: true } },
+            { path: '/evento/:id', name: 'EventoLanding', component: () => import('../Views/EventoLanding.vue'), meta: { sinBarra: true, tituloMovil: 'Evento'} },
+            { path: '/login', name: 'Login', component: () => import('../Views/Login.vue'), meta: { tituloMovil: 'Iniciar sesión', guestOnly: true } },
+            { path: '/registro', name: 'Register', component: () => import('../Views/Register.vue'), meta: { tituloMovil: 'Crear cuenta', guestOnly: true } },
             { path: '/verificar-codigo', name: 'VerificarCodigo', component: () => import('../Views/VerifyCode.vue'), meta: { guestOnly: true } },
             { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { guestOnly: true } },
             { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { guestOnly: true } },
-            { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { requiresAuth: true } },
+            { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { tituloMovil: 'Mi perfil', requiresAuth: true } },
             // Textos legales públicos (se abren en pestaña nueva desde los formularios).
             { path: '/terminos', name: 'Terminos', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Términos y Condiciones de Uso de KikiiTick', subtitulo: 'Para compradores y usuarios de la plataforma', secciones: TERMINOS_USO }, meta: {} },
             { path: '/contrato-organizadores', name: 'ContratoOrganizadores', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Contrato de Prestación de Servicios de Boletaje y Gestión de Recintos', subtitulo: 'Para organizadores de eventos', secciones: CONTRATO_ORGANIZADORES, conVersion: true }, meta: {} },
             { path: '/contrato-ampliacion', name: 'ContratoAmpliacion', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Adenda / Contrato de Ampliación de Recintos y Capacidad', subtitulo: 'Para organizadores que amplían sus recintos', secciones: CONTRATO_AMPLIACION, conVersion: true }, meta: {} },
             { path: '/terminos-organizadores', redirect: '/contrato-organizadores' },
-            { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { requiresAuth: true } },
+            { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { tituloMovil: 'Mis boletos', requiresAuth: true } },
             { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('../Views/NotFound.vue') },
         ],
     },
@@ -53,9 +53,9 @@ const routes = [
         component: () => import('../Layouts/CheckoutLayout.vue'),
         meta: { layout: 'checkout' },
         children: [
-            { path: '/checkout/:id', name: 'EventoCheckout', component: () => import('../Views/EventoCheckout.vue'), meta: { paso: 'pago', temporizador: true } },
-            { path: '/confirmacion/:ordenId', name: 'ConfirmacionCompra', component: () => import('../Views/ConfirmacionCompra.vue'), meta: { requiresAuth: true, paso: 'confirmacion' } },
-            { path: '/ficha-oxxo/:ordenId', name: 'FichaOxxo', component: () => import('../Views/FichaOxxo.vue'), meta: { requiresAuth: true, paso: 'pago' } },
+            { path: '/checkout/:id', name: 'EventoCheckout', component: () => import('../Views/EventoCheckout.vue'), meta: { tituloMovil: 'Pago', paso: 'pago', temporizador: true } },
+            { path: '/confirmacion/:ordenId', name: 'ConfirmacionCompra', component: () => import('../Views/ConfirmacionCompra.vue'), meta: { tituloMovil: 'Tu orden', requiresAuth: true, paso: 'confirmacion' } },
+            { path: '/ficha-oxxo/:ordenId', name: 'FichaOxxo', component: () => import('../Views/FichaOxxo.vue'), meta: { tituloMovil: 'Ficha de pago', requiresAuth: true, paso: 'pago' } },
         ],
     },
     {
@@ -66,8 +66,8 @@ const routes = [
         children: [
             { path: '/solicitud/nueva', name: 'SolicitudNueva', component: () => import('../Views/solicitud/PasoDatosFiscales.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'datos' }, beforeEnter: sinSolicitudAbierta },
             { path: '/solicitud/nueva/recintos', name: 'SolicitudRecintos', component: () => import('../Views/solicitud/PasoRecintos.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'recintos' }, beforeEnter: sinSolicitudAbierta },
-            { path: '/mis-solicitudes', name: 'MisSolicitudes', component: () => import('../Views/solicitud/MisSolicitudes.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES } },
-            { path: '/mis-solicitudes/:id', name: 'MiSolicitud', component: () => import('../Views/solicitud/MiSolicitud.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'cotizacion' } },
+            { path: '/mis-solicitudes', name: 'MisSolicitudes', component: () => import('../Views/solicitud/MisSolicitudes.vue'), meta: { tituloMovil: 'Mis solicitudes', requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES } },
+            { path: '/mis-solicitudes/:id', name: 'MiSolicitud', component: () => import('../Views/solicitud/MiSolicitud.vue'), meta: { tituloMovil: 'Mi solicitud', requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'cotizacion' } },
         ],
     },
     {
@@ -109,7 +109,7 @@ const routes = [
             { path: '/pos', name: 'POSTaquilla', component: () => import('../Views/pos/Selector.vue'), meta: { requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Punto de venta' } },
             // RF-30: resumen de solo lectura del propio cajero.
             { path: '/pos/mis-ventas', name: 'POSMisVentas', component: () => import('../Views/pos/MisVentas.vue'), meta: { requiresAuth: true, roles: ['vendedor'], titulo: 'Mis ventas de hoy' } },
-            { path: '/pos/evento/:id', name: 'POSVenta', component: () => import('../Views/pos/Venta.vue'), meta: { requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Venta en taquilla' } },
+            { path: '/pos/evento/:id', name: 'POSVenta', component: () => import('../Views/pos/Venta.vue'), meta: { sinBarra: true, requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Venta en taquilla' } },
             { path: '/puerta', name: 'ControlAcceso', component: () => import('../Views/puerta/Escaner.vue'), meta: { requiresAuth: true, roles: ['acceso', 'organizador', 'admin'], titulo: 'Control de acceso' } },
         ],
     },

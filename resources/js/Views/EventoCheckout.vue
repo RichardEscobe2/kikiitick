@@ -4,6 +4,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { CreditCard, Lock, Store } from 'lucide-vue-next';
 import EventoResumen from '../Components/orden/EventoResumen.vue';
 import MoneyText from '../Components/ui/MoneyText.vue';
+import BarraAccion from '../Components/movil/BarraAccion.vue';
+import ModalBase from '../Components/ui/ModalBase.vue';
+import { useEsMovil } from '../composables/useDispositivo';
+import { useNativo } from '../composables/useNativo';
 import { useApi } from '../composables/useApi';
 import { useCountdown } from '../composables/useCountdown';
 import { useReserva } from '../composables/useReserva';
@@ -11,6 +15,9 @@ import { useReserva } from '../composables/useReserva';
 const route = useRoute();
 const router = useRouter();
 const api = useApi();
+const { abrirEnlaceExterno } = useNativo();
+const esMovil = useEsMovil();
+const desgloseAbierto = ref(false);
 const { reserva, limpiar, vigentePara, sincronizar } = useReserva();
 
 const cargando = ref(true);
@@ -55,10 +62,8 @@ const pagar = async () => {
     }, { silencioso: true });
 
     limpiar();
-    if (data.init_point) {
-      window.location.assign(data.init_point);
-      return;
-    }
+    // En la app el pago se abre en Custom Tabs y la web queda en la orden, que consulta el estado al servidor.
+    if (data.init_point && !abrirEnlaceExterno(data.init_point)) return;
     router.push({ name: 'ConfirmacionCompra', params: { ordenId: data.venta_id } });
   } catch (e) {
     // La reserva sigue vigente: el comprador puede reintentar sin perder sus asientos.
@@ -165,11 +170,25 @@ onMounted(async () => {
           <p v-else-if="requiereFactura" class="ml-6 mt-1 text-xs text-ink-muted">Registraremos tu solicitud de factura con los datos de tu perfil.</p>
         </div>
 
-        <button type="button" data-testid="pagar" class="btn-cta w-full py-4 text-base" :disabled="procesandoPago" @click="pagar">
-          <Lock class="size-4" aria-hidden="true" />
-          {{ procesandoPago ? 'Procesando…' : metodoPago === 'tarjeta' ? 'Pagar con Mercado Pago' : 'Generar ficha de pago OXXO' }}
-        </button>
+        <component :is="esMovil ? BarraAccion : 'div'">
+          <button v-if="esMovil" type="button" data-testid="ver-desglose" class="mb-2 flex min-h-11 w-full cursor-pointer items-center justify-between text-sm" :aria-expanded="desgloseAbierto" @click="desgloseAbierto = true">
+            <span class="font-semibold text-ink-muted underline">Ver desglose</span>
+            <span class="text-lg font-black text-brand-text"><MoneyText :valor="total" /></span>
+          </button>
+          <button type="button" data-testid="pagar" class="btn-cta w-full py-4 text-base" :disabled="procesandoPago" @click="pagar">
+            <Lock class="size-4" aria-hidden="true" />
+            {{ procesandoPago ? 'Procesando…' : metodoPago === 'tarjeta' ? 'Pagar con Mercado Pago' : 'Generar ficha de pago OXXO' }}
+          </button>
+        </component>
       </section>
     </div>
+
+    <ModalBase v-if="esMovil" v-model="desgloseAbierto" titulo="Desglose del pago" tamano="sm">
+      <dl class="space-y-3 text-sm">
+        <div class="flex justify-between text-ink-muted"><dt>Subtotal boletos ({{ reserva.asientos.length }})</dt><dd><MoneyText :valor="subtotal" :mostrar-moneda="false" /></dd></div>
+        <div class="flex justify-between text-ink-muted"><dt>Cargo por servicio</dt><dd><MoneyText :valor="comisionTotal" :mostrar-moneda="false" /></dd></div>
+        <div class="flex justify-between border-t border-line/50 pt-3 text-lg font-black text-ink"><dt>Total a pagar</dt><dd class="text-brand-text"><MoneyText :valor="total" /></dd></div>
+      </dl>
+    </ModalBase>
   </div>
 </template>

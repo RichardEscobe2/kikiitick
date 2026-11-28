@@ -59,6 +59,11 @@ Frontend: pages in `resources/js/Views`, shared UI in `Components`, state in `co
 
 API reference: `KikiiTick_API_Postman.json`.
 
+## Desarrollo móvil (skills del proyecto)
+
+- **`mobile-frontend-architect`** (`.claude/skills/mobile-frontend-architect/SKILL.md`): obligatoria para cualquier cambio en `resources/js` o `resources/css` visible en móvil (`< 768px`) o en la app Android (`KikiiTickAndroidApp`): separación móvil/escritorio (`useEsMovil`, variante `escritorio:`), barra inferior por rol, sin tablas en móvil, CTA fija y hoja inferior, pase digital y puente `window.KikiiTickNative`.
+- **`senior-android-webview`** (`.claude/skills/senior-android-webview/SKILL.md`): obligatoria para el proyecto Android (Kotlin, Material 3, WebView, deep links, Custom Tabs, permisos). Compila con `JAVA_HOME=/opt/android-studio/jbr` (JDK 21).
+
 ## Git
 
 - **Nunca incluir `Co-Authored-By` ni atribución a Claude/IA en los mensajes de commit.** Todos los commits van exclusivamente a nombre del autor configurado en `git config user.name` / `user.email`.

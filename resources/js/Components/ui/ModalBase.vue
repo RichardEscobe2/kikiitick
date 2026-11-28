@@ -76,13 +76,14 @@ const anchos = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
         aria-modal="true"
         :aria-labelledby="idTitulo"
         tabindex="-1"
-        class="flex max-h-[90vh] w-full flex-col rounded-t-2xl bg-surface shadow-pop sm:rounded-2xl"
+        class="flex max-h-[90dvh] w-full flex-col rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-pop sm:rounded-2xl sm:pb-0"
         :class="anchos[tamano]"
         @keydown="alTecla"
       >
+        <div class="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden="true" />
         <header class="flex items-start justify-between gap-4 border-b border-line/60 px-6 py-4">
           <h2 :id="idTitulo" class="text-lg font-bold text-ink">{{ titulo }}</h2>
-          <button type="button" aria-label="Cerrar" class="-mr-2 rounded-lg p-2 text-ink-muted hover:bg-surface-low" @click="cerrar">
+          <button type="button" aria-label="Cerrar" class="-mr-2 flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-ink-muted hover:bg-surface-low sm:min-h-0 sm:min-w-0" @click="cerrar">
             <X class="size-5" aria-hidden="true" />
           </button>
         </header>

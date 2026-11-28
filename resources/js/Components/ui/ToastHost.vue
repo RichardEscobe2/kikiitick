@@ -14,7 +14,7 @@ const ESTILOS = {
 </script>
 
 <template>
-  <div role="region" aria-label="Notificaciones" class="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
+  <div role="region" aria-label="Notificaciones" class="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-[60] escritorio:bottom-4 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
     <div
       v-for="t in toasts"
       :key="t.id"

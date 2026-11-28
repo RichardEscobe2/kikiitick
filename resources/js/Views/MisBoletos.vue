@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { Armchair, CircleCheck, Ticket, TriangleAlert } from 'lucide-vue-next';
+import { Armchair, CircleCheck, Share2, Ticket, TriangleAlert } from 'lucide-vue-next';
 import OrdenCard from '../Components/boletos/OrdenCard.vue';
 import OrdenPendienteCard from '../Components/boletos/OrdenPendienteCard.vue';
 import QrBoleto from '../Components/QrBoleto.vue';
@@ -8,10 +8,18 @@ import BotonCopiar from '../Components/ui/BotonCopiar.vue';
 import EmptyState from '../Components/ui/EmptyState.vue';
 import ModalBase from '../Components/ui/ModalBase.vue';
 import { useApi } from '../composables/useApi';
+import { useEsMovil } from '../composables/useDispositivo';
+import { useNativo } from '../composables/useNativo';
+import { useToast } from '../composables/useToast';
 import { clasificarOrdenes, resumenBoletos } from '../utils/boletos';
 import { formatFechaHora } from '../utils/format';
 
 const api = useApi();
+const nativo = useNativo();
+const toast = useToast();
+const esMovil = useEsMovil();
+// En el teléfono el QR ocupa casi todo el ancho de la hoja para que el lector lo capte a la primera.
+const tamanoQr = computed(() => (esMovil.value ? Math.max(240, Math.min(288, window.innerWidth - 80)) : 224));
 
 const cargando = ref(true);
 const error = ref('');
@@ -40,6 +48,17 @@ const abrir = (orden, boleto) => {
   modalAbierto.value = true;
 };
 
+// Se comparten los datos de la función, nunca el QR ni el folio: cualquiera de los dos permite entrar.
+const compartirPase = async () => {
+  const e = ordenSel.value?.evento;
+  const b = boletoSel.value;
+  const r = await nativo.compartir({
+    titulo: e?.titulo ?? 'Mi boleto',
+    texto: `${formatFechaHora(e?.fecha_hora)} · ${e?.teatro?.nombre ?? ''} · ${b.seccion_pasillo}, fila ${b.fila_palco}, asiento ${b.numero_asiento}`,
+  });
+  if (r === 'copiado') toast.info('Datos del evento copiados.');
+};
+
 async function cargar() {
   try {
     ordenes.value = await api.get('/api/mis-boletos', { silencioso: true });
@@ -56,7 +75,7 @@ onMounted(cargar);
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-6xl px-4 py-10">
+  <div class="mx-auto w-full max-w-6xl px-4 py-5 escritorio:py-10">
     <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-3xl font-black tracking-tight text-ink">Mis boletos</h1>
@@ -99,7 +118,7 @@ onMounted(cargar);
           role="tab"
           :aria-selected="pestana === p.id"
           :aria-controls="`panel-${p.id}`"
-          class="shrink-0 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition-colors"
+          class="min-h-11 shrink-0 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition-colors escritorio:min-h-0"
           :class="pestana === p.id ? 'bg-brand text-white' : 'bg-surface text-ink ring-1 ring-line hover:bg-brand-soft'"
           @click="pestana = p.id"
         >
@@ -132,13 +151,16 @@ onMounted(cargar);
         </dl>
 
         <div class="my-5 flex justify-center" :class="puedeIngresar ? '' : 'opacity-40'">
-          <QrBoleto :token="boletoSel.token_qr" :etiqueta="boletoSel.numero_control" :tamano="224" />
+          <QrBoleto :token="boletoSel.token_qr" :etiqueta="boletoSel.numero_control" :tamano="tamanoQr" />
         </div>
 
         <p v-if="puedeIngresar" data-testid="valido" class="badge-ok"><CircleCheck class="size-3.5" aria-hidden="true" /> Válido para ingresar</p>
         <p v-else data-testid="no-valido" role="status" class="badge-danger">{{ boletoSel.estatus === 'validado' ? `Este boleto ya fue usado en la puerta${usadoEl ? ` (${usadoEl})` : ''}` : 'Este boleto fue revocado y no permite el ingreso' }}</p>
         <p class="mt-3 flex flex-wrap items-center justify-center gap-x-1 break-all font-mono text-xs text-ink-muted">Folio {{ boletoSel.numero_control }} <BotonCopiar :texto="boletoSel.numero_control" etiqueta="número de control" /></p>
         <p v-if="puedeIngresar" class="mt-1 text-xs text-ink-muted">Sube el brillo de tu pantalla al llegar a la puerta.</p>
+        <button v-if="esMovil" type="button" data-testid="compartir" class="btn-secondary mt-4 min-h-12 w-full text-sm" @click="compartirPase">
+          <Share2 class="size-4" aria-hidden="true" /> Compartir datos del evento
+        </button>
       </div>
     </ModalBase>
   </div>

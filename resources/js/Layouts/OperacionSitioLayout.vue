@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { Wifi, WifiOff } from 'lucide-vue-next';
 import SubNavegacion from '../Components/layout/SubNavegacion.vue';
 import Navbar from '../Components/Navbar.vue';
+import BottomTabBar from '../Components/BottomTabBar.vue';
 import { seccionesPara } from '../config/navConfig';
 import { useAuth } from '../composables/useAuth';
 import { useOnline } from '../composables/useOnline';
@@ -35,8 +36,9 @@ const herramientas = computed(() => seccionesPara('sitio', userRole.value));
       </p>
     </SubNavegacion>
 
-    <main class="flex flex-1 flex-col">
+    <main class="flex flex-1 flex-col" :class="route.meta.sinBarra ? '' : 'con-barra-inferior'">
       <router-view />
     </main>
+    <BottomTabBar />
   </div>
 </template>

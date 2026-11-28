@@ -28,6 +28,15 @@
 /* Modo oscuro por clase (`html.dark`), controlado por composables/useTheme.js */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* «escritorio:» = 768 px o más Y fuera de la app Android (`html.app-android` fuerza la interfaz móvil en tabletas) */
+@custom-variant escritorio {
+    @media (width >= 48rem) {
+        &:where(html:not(.app-android) *) {
+            @slot;
+        }
+    }
+}
+
 /*
  * Sistema visual KikiiTick — UN SOLO bloque de tokens (plan 17, §6.1).
  * Tres familias con rol fijo:
@@ -162,3 +171,22 @@
 
 /* Utilidades de layout */
 @utility tabular { font-variant-numeric: tabular-nums; }
+
+/* Reserva el alto de la barra inferior móvil */
+@utility con-barra-inferior {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    @variant escritorio { padding-bottom: 0; }
+}
+
+/* Física nativa: sin rebote ni recarga por arrastre, y sin destello al tocar */
+@layer base {
+    html, body { overscroll-behavior-y: none; }
+}
+
+/* Campos de 16 px en móvil y app (menos que eso hace zoom en el WebView). Sin capa para ganar a `text-sm`. */
+@media (width < 48rem) {
+    input:not([type='checkbox'], [type='radio']), select, textarea { font-size: 16px; }
+    .tarjeta-movil :is(button, a) { min-height: 44px; min-width: 44px; }
+}
+html.app-android input:not([type='checkbox'], [type='radio']), html.app-android select, html.app-android textarea { font-size: 16px; }
+html.app-android .tarjeta-movil :is(button, a) { min-height: 44px; min-width: 44px; }

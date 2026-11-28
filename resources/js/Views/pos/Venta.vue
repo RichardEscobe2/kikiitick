@@ -4,11 +4,21 @@ import { useRoute } from 'vue-router';
 import { ArrowLeft, Banknote, CreditCard, Printer, TriangleAlert } from 'lucide-vue-next';
 import SeatMap from '../../Components/SeatMap.vue';
 import MoneyText from '../../Components/ui/MoneyText.vue';
+import BarraAccion from '../../Components/movil/BarraAccion.vue';
+import ModalBase from '../../Components/ui/ModalBase.vue';
+import { useEsMovil } from '../../composables/useDispositivo';
+import { useNativo } from '../../composables/useNativo';
 import { useApi } from '../../composables/useApi';
 
 const PALETA = ['#8b5cf6', '#2563eb', '#059669', '#d97706', '#db2777', '#0891b2'];
 const route = useRoute();
 const api = useApi();
+const { vibrar } = useNativo();
+const esMovil = useEsMovil();
+const cobroAbierto = ref(false);
+const propsCobro = computed(() => (esMovil.value
+  ? { modelValue: cobroAbierto.value, titulo: 'Cobro', 'onUpdate:modelValue': (v) => { cobroAbierto.value = v; } }
+  : { class: 'card p-5', 'aria-labelledby': 't-cobro' }));
 
 const cargando = ref(true);
 const error = ref('');
@@ -68,6 +78,8 @@ const vender = async () => {
     recibo.value = await api.post('/api/boletos/comprar-pos', {
       evento_id: Number(route.params.id), asiento_ids: seleccionados.value.map((s) => s.id), metodo_pago: metodo.value, cliente_email: email.value.trim(),
     }, { silencioso: true });
+    cobroAbierto.value = false;
+    vibrar(80);
     recibo.value = { ...recibo.value, recibido: metodo.value === 'efectivo' ? Number(recibido.value) : null, cambio: metodo.value === 'efectivo' ? cambio.value : null };
   } catch (e) {
     errorVenta.value = e.message;
@@ -125,8 +137,9 @@ onMounted(cargar);
       <div class="grid items-start gap-5 lg:grid-cols-3">
         <div class="lg:col-span-2"><SeatMap :asientos="asientos" :zonas="zonas" :seleccionados="seleccionados.map((s) => s.id)" :bloqueado="vendiendo" titulo="Elige los asientos" @toggle="alternar" /></div>
 
-        <section class="card space-y-4 p-5" aria-labelledby="t-cobro">
-          <h3 id="t-cobro" class="text-sm font-bold text-ink">Cobro</h3>
+        <component :is="esMovil ? ModalBase : 'section'" v-bind="propsCobro">
+        <div class="space-y-4">
+          <h3 v-if="!esMovil" id="t-cobro" class="text-sm font-bold text-ink">Cobro</h3>
           <p v-if="errorVenta" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ errorVenta }}</p>
           <p v-if="aviso" role="status" class="text-xs font-semibold text-amber-700 dark:text-amber-300">{{ aviso }}</p>
           <p v-if="!seleccionados.length" class="text-sm text-ink-muted">Toca los asientos del mapa.</p>
@@ -156,8 +169,20 @@ onMounted(cargar);
           </div>
 
           <button type="button" data-testid="vender" class="btn-cta w-full py-4 text-base" :disabled="!puedeVender" @click="vender">{{ vendiendo ? 'Registrando…' : 'Cobrar y emitir boletos' }}</button>
-        </section>
+        </div>
+        </component>
       </div>
+
+      <BarraAccion v-if="esMovil">
+        <p v-if="aviso" role="status" class="mb-2 text-xs font-semibold text-amber-700 dark:text-amber-300">{{ aviso }}</p>
+        <div class="flex items-center gap-3">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold text-ink-muted">{{ seleccionados.length }} / {{ maxBoletos }} asientos</p>
+            <p class="text-xl font-black text-brand-text"><MoneyText :valor="total" /></p>
+          </div>
+          <button type="button" data-testid="abrir-cobro" class="btn-cta min-h-12 shrink-0 px-6 text-base" :disabled="!seleccionados.length" :aria-expanded="cobroAbierto" @click="cobroAbierto = true">Cobrar</button>
+        </div>
+      </BarraAccion>
     </template>
   </div>
 </template>

@@ -6,7 +6,12 @@
 .phpactor.json
 .phpunit.result.cache
 /.agents/
-/.claude/
+# Skills locales ignoradas, salvo las propias del proyecto
+/.claude/*
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/mobile-frontend-architect/
+!/.claude/skills/senior-android-webview/
 /.codex
 /.cursor/
 /.idea

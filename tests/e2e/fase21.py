@@ -95,7 +95,9 @@ def flujo(browser):
             ok(True, f"Checkout [{et}]: en una pestaña nueva el pago carga la reserva del servidor (no regresa al mapa)")
 
             # ── F2-01/F2-02 · checkout: Navbar, franja fija con stepper y reloj ──
-            ok(page2.locator("header").first.locator('[data-testid="brand-logo"]').count() == 1, f"Checkout [{et}]: Navbar corporativo con la marca")
+            # En móvil el pago es una subvista: «Regresar» sustituye a la marca.
+            movil = page2.viewport_size["width"] < 768
+            ok(page2.locator("header").first.locator('[data-testid="regresar"]' if movil else '[data-testid="brand-logo"]').count() == 1, f"Checkout [{et}]: Navbar con la marca (escritorio) o el regreso (móvil)")
             ok(page2.locator('[data-testid="tema"]').count() == 1, f"Checkout [{et}]: interruptor de tema del Navbar")
             ok(page2.locator('[data-testid="banner-reserva"]').count() == 0, f"Checkout [{et}]: sin banner (ya tiene el reloj completo)")
             franja = page2.locator('[data-testid="franja-checkout"]')

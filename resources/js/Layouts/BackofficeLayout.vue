@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import AppBreadcrumb from '../Components/layout/AppBreadcrumb.vue';
 import Navbar from '../Components/Navbar.vue';
+import BottomTabBar from '../Components/BottomTabBar.vue';
 
 const route = useRoute();
 
@@ -21,5 +22,7 @@ const hayMigasDeDetalle = computed(() => migas.value.some((m) => m.to));
       <AppBreadcrumb v-if="hayMigasDeDetalle" :items="migas" class="mb-4" />
       <router-view />
     </main>
+    <div class="con-barra-inferior" aria-hidden="true" />
+    <BottomTabBar />
   </div>
 </template>

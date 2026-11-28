@@ -1,5 +1,5 @@
 <template>
-  <footer id="footer" class="bg-night-0 text-gray-300 mt-auto">
+  <footer id="footer" class="mt-auto hidden bg-night-0 text-gray-300 escritorio:block">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
       <BrandLogo tamano="sm" sobre-oscuro />
       <nav class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-semibold" aria-label="Pie de página">

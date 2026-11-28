@@ -80,8 +80,10 @@
           </div>
 
           <!-- Tu selección -->
-          <aside class="lg:col-span-4 card p-6 space-y-4 lg:sticky lg:top-24 ring-1 ring-brand" aria-label="Tu selección">
-            <div class="flex items-center justify-between gap-2 pb-3 border-b border-line/50">
+          <!-- Escritorio: panel lateral. Móvil: el mismo contenido en una hoja inferior. -->
+          <component :is="esMovil ? ModalBase : 'aside'" v-bind="propsPanel">
+          <div class="space-y-4">
+            <div v-if="!esMovil" class="flex items-center justify-between gap-2 pb-3 border-b border-line/50">
               <div>
                 <h2 class="text-base font-bold text-ink">Tu Selección</h2>
                 <p class="text-xs text-ink-muted">Máximo {{ maxBoletos }} boletos por orden</p>
@@ -101,7 +103,7 @@
                   <p class="text-xs font-semibold text-ink truncate">{{ s.nombre_zona }} · Asiento <span class="font-mono">{{ s.etiqueta }}</span></p>
                   <p class="text-[11px] text-ink-muted tabular-nums">${{ formatearPrecio(s.precio_base) }} + ${{ formatearPrecio(s.comision) }} com.</p>
                 </div>
-                <button type="button" @click="quitar(s.id)" :disabled="reservando" :aria-label="`Quitar asiento ${s.etiqueta}`" class="p-1 text-ink-muted hover:text-danger dark:text-rose-300 cursor-pointer">✕</button>
+                <button type="button" @click="quitar(s.id)" :disabled="reservando" :aria-label="`Quitar asiento ${s.etiqueta}`" class="flex min-h-11 min-w-11 items-center justify-center text-ink-muted hover:text-danger dark:text-rose-300 cursor-pointer escritorio:min-h-0 escritorio:min-w-0 escritorio:p-1">✕</button>
               </li>
             </ul>
 
@@ -122,7 +124,8 @@
               <Lock class="size-4" aria-hidden="true" /> {{ reservando ? 'Apartando asientos…' : 'Reservar y pagar' }}
             </button>
             <p class="text-[11px] text-ink-muted text-center">Tus asientos se apartan por unos minutos mientras completas el pago; verás el tiempo restante al reservar.</p>
-          </aside>
+          </div>
+          </component>
         </div>
 
         <!-- Información adicional (plegable para no estorbar al mapa) -->
@@ -144,6 +147,19 @@
           </details>
         </div>
       </div>
+
+      <BarraAccion v-if="esMovil">
+        <p v-if="mensaje && !hojaAbierta" role="alert" class="mb-2 text-xs font-semibold text-danger dark:text-rose-300">{{ mensaje }}</p>
+        <div class="flex items-center gap-3">
+          <button type="button" data-testid="ver-seleccion" class="min-h-11 min-w-0 flex-1 cursor-pointer text-left" :aria-expanded="hojaAbierta" @click="hojaAbierta = true">
+            <span class="block text-xs font-semibold text-ink-muted">{{ seleccionados.length }} / {{ maxBoletos }} asientos · Ver desglose</span>
+            <span class="block text-lg font-black text-brand-text tabular-nums">${{ formatearPrecio(total) }} MXN</span>
+          </button>
+          <button type="button" data-testid="reservar-movil" class="btn-cta min-h-12 shrink-0 px-5 text-sm" :disabled="seleccionados.length === 0 || reservando" @click="reservar">
+            <Lock class="size-4" aria-hidden="true" /> {{ reservando ? 'Apartando…' : 'Reservar y pagar' }}
+          </button>
+        </div>
+      </BarraAccion>
     </template>
   </div>
 </template>
@@ -157,6 +173,9 @@ import { useReserva } from '../composables/useReserva';
 import { ArrowLeft, Building2, Calendar, DoorOpen, Hourglass, Loader2, Lock, MapPin, ShieldCheck, TriangleAlert } from 'lucide-vue-next';
 import { formatDuracion, formatFechaHora, horaApertura } from '../utils/format';
 import SeatMap from '../Components/SeatMap.vue';
+import BarraAccion from '../Components/movil/BarraAccion.vue';
+import ModalBase from '../Components/ui/ModalBase.vue';
+import { useEsMovil } from '../composables/useDispositivo';
 import { useApi } from '../composables/useApi';
 
 // Misma paleta (y orden por índice de zona) que usa el editor de layout del organizador.
@@ -169,6 +188,11 @@ const { openAuthModal } = useAuthModal();
 const { iniciar } = useReserva();
 
 const api = useApi();
+const esMovil = useEsMovil();
+const hojaAbierta = ref(false);
+const propsPanel = computed(() => (esMovil.value
+  ? { modelValue: hojaAbierta.value, titulo: 'Tu selección', 'onUpdate:modelValue': (v) => { hojaAbierta.value = v; } }
+  : { class: 'lg:col-span-4 card p-6 lg:sticky lg:top-24 ring-1 ring-brand', 'aria-label': 'Tu selección' }));
 // Tope por orden: el que fija el evento (máx. 7, RN-08); mientras no llega el evento se usa el tope de la plataforma.
 const maxBoletos = computed(() => evento.value?.max_boletos_por_orden ?? 7);
 const cargando = ref(true);
@@ -263,6 +287,7 @@ const quitar = (id) => { seleccionados.value = seleccionados.value.filter((s) =>
 // 🛡️ Interceptor "frictionless": conserva la selección en memoria y pide login solo al reservar.
 const reservar = async () => {
   if (seleccionados.value.length === 0) return;
+  hojaAbierta.value = false;
   if (!isAuthenticated.value) { openAuthModal(() => ejecutarReserva(), 'login'); return; }
   await ejecutarReserva();
 };

@@ -7,10 +7,10 @@
         <p class="text-[11px] text-ink-muted">{{ subtitulo }}</p>
       </div>
       <div class="flex items-center gap-1.5 bg-surface rounded-xl p-1 border border-line" role="group" aria-label="Zoom del plano">
-        <button type="button" @click="zoomOut" aria-label="Alejar" class="w-8 h-8 rounded-lg text-ink-muted font-black hover:bg-surface-low cursor-pointer">−</button>
+        <button type="button" @click="zoomOut" aria-label="Alejar" class="size-11 rounded-lg text-ink-muted font-black hover:bg-surface-low cursor-pointer escritorio:size-8">−</button>
         <span class="text-[11px] font-bold text-ink-muted w-11 text-center tabular-nums">{{ Math.round(zoomLevel * 100) }}%</span>
-        <button type="button" @click="zoomIn" aria-label="Acercar" class="w-8 h-8 rounded-lg text-ink-muted font-black hover:bg-surface-low cursor-pointer">+</button>
-        <button type="button" @click="resetZoom" class="ml-1 px-2.5 h-8 rounded-lg text-ink-muted text-[11px] font-bold hover:bg-surface-low cursor-pointer">Centrar</button>
+        <button type="button" @click="zoomIn" aria-label="Acercar" class="size-11 rounded-lg text-ink-muted font-black hover:bg-surface-low cursor-pointer escritorio:size-8">+</button>
+        <button type="button" @click="resetZoom" class="ml-1 h-11 px-2.5 rounded-lg text-ink-muted text-[11px] font-bold hover:bg-surface-low cursor-pointer escritorio:h-8">{{ esMovil ? 'Ver todo' : 'Centrar' }}</button>
       </div>
     </div>
 
@@ -97,6 +97,7 @@
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue';
 import { colorTexto } from '../utils/color';
+import { useEsMovil } from '../composables/useDispositivo';
 
 const props = defineProps({
   asientos: { type: Array, required: true },
@@ -107,6 +108,9 @@ const props = defineProps({
   subtitulo: { type: String, default: 'Toca los asientos disponibles. Arrastra para mover el plano.' },
 });
 const emit = defineEmits(['toggle']);
+const esMovil = useEsMovil();
+// Butaca de 32 px × 1.4 ≈ 45 px: en el teléfono el plano abre con áreas táctiles completas y se recorre con el dedo.
+const ZOOM_TACTIL = 1.4;
 
 const precio = (v) => (Number(v) || 0).toFixed(2);
 // Las filas sin butacas (p. ej. la del escenario) se rotulan '~N' internamente y no se muestran.
@@ -160,8 +164,13 @@ const ajustar = () => {
   zoomLevel.value = ancho > 0 ? Math.max(0.5, Math.min(1, +((v.clientWidth - 8) / ancho).toFixed(2))) : 1;
 };
 const resetZoom = ajustar;
-onMounted(() => nextTick(ajustar));
-watch(() => props.asientos.length, () => nextTick(ajustar));
+const encuadreInicial = () => {
+  if (!esMovil.value) { ajustar(); return; }
+  panX.value = 0; panY.value = 0;
+  zoomLevel.value = ZOOM_TACTIL;
+};
+onMounted(() => nextTick(encuadreInicial));
+watch(() => props.asientos.length, () => nextTick(encuadreInicial));
 
 
 const alRueda = (e) => { (e.deltaY < 0 ? zoomIn : zoomOut)(); };

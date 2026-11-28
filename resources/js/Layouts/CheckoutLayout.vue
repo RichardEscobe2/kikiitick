@@ -41,7 +41,7 @@ const mostrarReloj = computed(() => route.meta.temporizador === true && vigente.
       <router-view />
     </main>
 
-    <footer class="border-t border-line/60 py-4 text-center text-xs text-ink-muted">
+    <footer class="hidden border-t border-line/60 py-4 text-center text-xs text-ink-muted escritorio:block">
       ¿Dudas con tu compra? Consulta <router-link to="/mis-boletos" class="font-semibold text-brand-strong underline dark:text-indigo-200">Mis boletos</router-link>.
     </footer>
   </div>

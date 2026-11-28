@@ -111,7 +111,9 @@ def recorrer(browser, tema, ancho):
     login(page, "cliente@kikiitick.com")
     page.goto(f"{BASE}/solicitud/nueva", wait_until="networkidle")
     ok(page.locator('[data-layout="onboarding"]').count() == 1, f"Alta B2B [{etiqueta}]: layout onboarding")
-    ok(page.locator('header [data-testid="brand-logo"]').count() >= 1, f"Alta B2B [{etiqueta}]: logo de marca en la barra")
+    # En móvil las subvistas muestran «Regresar» y el título en lugar de la marca.
+    marca = 'header [data-testid="brand-logo"]' if ancho >= 768 else 'header [data-testid="regresar"]'
+    ok(page.locator(marca).count() >= 1, f"Alta B2B [{etiqueta}]: marca (escritorio) o botón de regreso (móvil) en la barra")
     ok(page.locator('header [data-testid="tema"]').count() == 1, f"Alta B2B [{etiqueta}]: interruptor de tema en la barra")
     ok(page.locator('button[aria-label="Menú de perfil"]').count() == 1, f"Alta B2B [{etiqueta}]: menú de cuenta")
     ok(page.locator('header [role="search"]').count() == 0, f"Alta B2B [{etiqueta}]: sin buscador duplicado en la barra")

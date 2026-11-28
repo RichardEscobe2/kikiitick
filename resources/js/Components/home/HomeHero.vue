@@ -51,7 +51,7 @@ const lugar = computed(() => [props.destacado?.teatro_nombre, props.destacado?.t
             <label class="flex items-center gap-2 rounded-xl px-3 py-2.5 sm:border-l sm:border-line">
               <Calendar class="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
               <span class="sr-only">Fecha</span>
-              <select :value="fecha" class="w-full cursor-pointer border-none bg-transparent pr-6 text-sm text-ink focus:outline-none" @change="emit('update:fecha', $event.target.value)">
+              <select :value="fecha" class="min-h-11 w-full cursor-pointer border-none bg-transparent pr-6 text-sm text-ink focus:outline-none escritorio:min-h-0" @change="emit('update:fecha', $event.target.value)">
                 <option value="">Cualquier fecha</option>
                 <option value="hoy">Hoy</option>
                 <option value="semana">Esta semana</option>
@@ -61,7 +61,7 @@ const lugar = computed(() => [props.destacado?.teatro_nombre, props.destacado?.t
             <label v-if="ciudades.length" class="flex items-center gap-2 rounded-xl px-3 py-2.5 sm:border-l sm:border-line">
               <MapPin class="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
               <span class="sr-only">Ciudad</span>
-              <select :value="ciudad" class="w-full max-w-[11rem] cursor-pointer border-none bg-transparent pr-6 text-sm text-ink focus:outline-none" @change="emit('update:ciudad', $event.target.value)">
+              <select :value="ciudad" class="min-h-11 w-full max-w-[11rem] cursor-pointer border-none bg-transparent pr-6 text-sm text-ink focus:outline-none escritorio:min-h-0" @change="emit('update:ciudad', $event.target.value)">
                 <option value="">Todas las ciudades</option>
                 <option v-for="c in ciudades" :key="c" :value="c">{{ c }}</option>
               </select>

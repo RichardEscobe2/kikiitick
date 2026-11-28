@@ -54,11 +54,11 @@ onMounted(cargar);
           <input id="ev-q" v-model="q" type="search" class="field pl-9" placeholder="Buscar por título o recinto" maxlength="80" data-testid="buscar-eventos" />
         </div>
         <div class="inline-flex rounded-xl border border-line p-1" role="group" aria-label="Filtrar por estatus">
-          <button v-for="[v, etiqueta] in ESTATUS_FILTRO" :key="v" type="button" :aria-pressed="estatus === v" :data-testid="`estatus-${v || 'todos'}`" :class="['rounded-lg px-3 py-1.5 text-xs font-semibold', estatus === v ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink']" @click="estatus = v">{{ etiqueta }}</button>
+          <button v-for="[v, etiqueta] in ESTATUS_FILTRO" :key="v" type="button" :aria-pressed="estatus === v" :data-testid="`estatus-${v || 'todos'}`" :class="['min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold escritorio:min-h-0', estatus === v ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink']" @click="estatus = v">{{ etiqueta }}</button>
         </div>
         <div class="inline-flex rounded-xl border border-line p-1" role="radiogroup" aria-label="Vista">
-          <button type="button" role="radio" :aria-checked="vista === 'lista'" aria-label="Vista de lista" data-testid="vista-lista" :class="['rounded-lg px-2.5 py-1.5', vista === 'lista' ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink']" @click="vista = 'lista'"><List class="size-4" aria-hidden="true" /></button>
-          <button type="button" role="radio" :aria-checked="vista === 'cuadricula'" aria-label="Vista de cuadrícula" data-testid="vista-cuadricula" :class="['rounded-lg px-2.5 py-1.5', vista === 'cuadricula' ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink']" @click="vista = 'cuadricula'"><LayoutGrid class="size-4" aria-hidden="true" /></button>
+          <button type="button" role="radio" :aria-checked="vista === 'lista'" aria-label="Vista de lista" data-testid="vista-lista" :class="['flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2.5 py-1.5 escritorio:min-h-0 escritorio:min-w-0', vista === 'lista' ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink']" @click="vista = 'lista'"><List class="size-4" aria-hidden="true" /></button>
+          <button type="button" role="radio" :aria-checked="vista === 'cuadricula'" aria-label="Vista de cuadrícula" data-testid="vista-cuadricula" :class="['flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2.5 py-1.5 escritorio:min-h-0 escritorio:min-w-0', vista === 'cuadricula' ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink']" @click="vista = 'cuadricula'"><LayoutGrid class="size-4" aria-hidden="true" /></button>
         </div>
       </div>
       <p role="status" class="sr-only" data-testid="n-eventos">{{ filtrados.length }} {{ filtrados.length === 1 ? 'evento' : 'eventos' }}</p>

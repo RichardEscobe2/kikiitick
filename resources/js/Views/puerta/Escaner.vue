@@ -3,9 +3,12 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import jsQR from 'jsqr';
 import { Camera, CameraOff, CircleCheck, CircleX, ScanLine } from 'lucide-vue-next';
 import { useApi } from '../../composables/useApi';
+import { useNativo } from '../../composables/useNativo';
 import { estadoAcceso } from '../../utils/accesoEstados';
 
 const api = useApi();
+const nativo = useNativo();
+const escanerNativo = nativo.tieneEscanerNativo();
 
 const eventos = ref([]);
 const eventoId = ref('');
@@ -29,13 +32,13 @@ const validar = async (texto) => {
   try {
     const r = await api.post('/api/accesos/validar', { codigo: limpio, evento_id: eventoId.value ? Number(eventoId.value) : undefined }, { silencioso: true });
     resultado.value = r;
-    navigator.vibrate?.(80);
+    nativo.vibrar(80);
     codigo.value = '';
   } catch (e) {
     // El servidor responde con el motivo exacto (`resultado`) y los datos del boleto aun cuando rechaza.
     const d = e.original?.response?.data;
     resultado.value = d?.resultado ? d : { resultado: 'error', message: e.message };
-    navigator.vibrate?.([120, 60, 120]);
+    nativo.vibrar([120, 60, 120]);
   } finally {
     validando.value = false;
   }
@@ -82,9 +85,14 @@ const encenderCamara = async () => {
 };
 
 onMounted(async () => {
+  // La app Android devuelve aquí lo leído por su escáner nativo.
+  window.KikiiTickEscaneo = (texto) => validar(texto);
   try { eventos.value = await api.get('/api/eventos', { silencioso: true }); } catch { /* sin lista se valida contra cualquier evento autorizado */ }
 });
-onBeforeUnmount(apagarCamara);
+onBeforeUnmount(() => {
+  delete window.KikiiTickEscaneo;
+  apagarCamara();
+});
 </script>
 
 <template>
@@ -96,6 +104,9 @@ onBeforeUnmount(apagarCamara);
       </div>
       <button type="button" data-testid="camara" class="btn-ghost px-4 py-3 text-sm" @click="camaraActiva ? apagarCamara() : encenderCamara()">
         <CameraOff v-if="camaraActiva" class="size-5" aria-hidden="true" /><Camera v-else class="size-5" aria-hidden="true" /> {{ camaraActiva ? 'Apagar cámara' : 'Usar cámara' }}
+      </button>
+      <button v-if="escanerNativo" type="button" data-testid="escaner-nativo" class="btn-primary min-h-14 w-full text-base" @click="nativo.abrirEscaner()">
+        <ScanLine class="size-6" aria-hidden="true" /> Escanear boleto
       </button>
     </div>
 

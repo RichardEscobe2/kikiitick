@@ -112,6 +112,8 @@ with sync_playwright() as p:
                         # Dentro de <main>: el interruptor de tema del Navbar también es un botón aria-pressed.
                         page.wait_for_selector('main button[aria-pressed="false"]:not([disabled])', timeout=8000)
                         page.locator('main button[aria-pressed="false"]:not([disabled])').first.dispatch_event("click")
+                        if page.locator('[data-testid="abrir-cobro"]').count():  # móvil: el cobro vive en una hoja inferior
+                            page.click('[data-testid="abrir-cobro"]')
                         page.fill("#mail", "cliente@e.com")
                     revisar(page, errores, ruta, layout, tema, ancho)
         ctx.close()
