@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { MapPin, Receipt, Search, TriangleAlert } from 'lucide-vue-next';
@@ -34,7 +35,7 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto w-full max-w-5xl space-y-5 px-4 py-5">
-    <p v-if="cargando" role="status" class="py-16 text-center text-sm text-ink-muted">Cargando eventos…</p>
+    <Esqueleto v-if="cargando" texto="Cargando eventos…" class="py-16 text-center text-sm text-ink-muted" />
     <div v-else-if="error" class="card p-8 text-center"><TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" /><p role="alert" class="text-sm text-ink-muted">{{ error }}</p></div>
 
     <template v-else>

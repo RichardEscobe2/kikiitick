@@ -1,7 +1,8 @@
 <template>
   <div class="min-h-screen bg-canvas pb-16">
 
-    <div v-if="cargando" class="text-center py-24">
+    <Esqueleto v-if="cargando && esMovil" tipo="mapa" texto="Cargando evento…" />
+    <div v-else-if="cargando" class="text-center py-24">
       <Loader2 class="mx-auto mb-3 size-8 animate-spin text-brand-text" aria-hidden="true" />
       <p class="text-sm font-medium text-ink-muted" role="status">Cargando evento…</p>
     </div>
@@ -165,6 +166,7 @@
 </template>
 
 <script setup>
+import Esqueleto from '../Components/ui/Esqueleto.vue';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '../composables/useAuth';

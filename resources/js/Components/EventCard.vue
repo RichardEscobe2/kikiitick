@@ -1,5 +1,20 @@
 <template>
+  <!-- Móvil: tarjeta compacta; toda ella lleva al mapa de asientos. -->
+  <router-link v-if="esMovil" :to="{ name: 'EventoLanding', params: { id: evento?.id } }" data-testid="tarjeta-evento" class="card flex gap-3 p-3">
+    <img :src="evento?.imagen_url" :alt="evento?.titulo" class="size-24 shrink-0 rounded-xl bg-brand-soft object-cover" loading="lazy" @error="e => e.target.src = imagenFallback" />
+    <span class="flex min-w-0 flex-1 flex-col">
+      <span v-if="fechaCorta" class="text-[11px] font-bold uppercase text-brand-text">{{ fechaCorta.dia }} {{ fechaCorta.mes }}</span>
+      <span class="line-clamp-2 text-sm font-bold leading-snug text-ink">{{ evento?.titulo }}</span>
+      <span class="truncate text-xs text-ink-muted">{{ lugar }}</span>
+      <span class="mt-auto flex items-end justify-between gap-2 pt-1">
+        <span v-if="evento?.precio_desde" class="text-sm font-extrabold text-ink"><span class="text-[10px] font-semibold uppercase text-ink-muted">Desde </span>{{ formatMxn(evento.precio_desde, { sinCentavos: true }) }}</span>
+        <span v-else class="text-xs italic text-ink-muted">Precio por confirmar</span>
+        <span :class="estadoBadge.clase">{{ estadoBadge.texto }}</span>
+      </span>
+    </span>
+  </router-link>
   <div
+    v-else
     class="group card-hover overflow-hidden flex flex-col h-full cursor-pointer"
     @click="irAlEvento"
   >
@@ -60,12 +75,14 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { MapPin } from 'lucide-vue-next';
 import { formatFechaCorta, formatMxn } from '../utils/format';
+import { useEsMovil } from '../composables/useDispositivo';
 
 const props = defineProps({
   evento: Object
 });
 
 const router = useRouter();
+const esMovil = useEsMovil();
 
 // data: URI en vez de una URL externa (placeholder.com) — no depende de que un
 // tercero siga en línea para que la tarjeta se vea bien ante una imagen rota.

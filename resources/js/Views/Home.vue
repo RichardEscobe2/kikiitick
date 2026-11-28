@@ -43,7 +43,7 @@ onMounted(cargar);
       @buscar="irAResultados"
     />
 
-    <div ref="resultadosRef" class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+    <div ref="resultadosRef" class="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-12 lg:px-8 escritorio:py-12">
       <p v-if="error" role="alert" class="mb-6 rounded-r-xl border-l-4 border-red-500 bg-danger-soft p-3 text-center text-sm text-danger dark:text-rose-300">{{ error }}</p>
 
       <CategoriaPills v-if="categoriasDisponibles.length" v-model="categoria" :categorias="categoriasDisponibles" />
@@ -90,7 +90,7 @@ onMounted(cargar);
     </div>
 
     <!-- Por qué elegir KikiiTick: solo lo que el producto hace hoy -->
-    <section class="border-t border-line/50 bg-surface" aria-labelledby="titulo-porque">
+    <section class="hidden border-t border-line/50 bg-surface escritorio:block" aria-labelledby="titulo-porque">
       <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
         <h2 id="titulo-porque" class="mx-auto mb-10 max-w-2xl text-center text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">¿Por qué elegir KikiiTick?</h2>
         <div class="grid grid-cols-1 gap-6 sm:grid-cols-3">

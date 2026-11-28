@@ -1,13 +1,42 @@
 <script setup>
-import { Banknote, CreditCard } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import { Banknote, CreditCard, ReceiptText } from 'lucide-vue-next';
 import MoneyText from '../ui/MoneyText.vue';
+import EmptyState from '../ui/EmptyState.vue';
+import Buscador from '../movil/Buscador.vue';
+import Chips from '../movil/Chips.vue';
+import FilaCompacta from '../movil/FilaCompacta.vue';
+import { useEsMovil } from '../../composables/useDispositivo';
+import { coincide } from '../../utils/busqueda';
 
 /** Lista cronológica de las ventas del día del cajero: hora, evento, boletos, método y total. Sin acciones. */
-defineProps({ ventas: { type: Array, required: true } });
+const props = defineProps({ ventas: { type: Array, required: true } });
+
+const esMovil = useEsMovil();
+const texto = ref('');
+const metodo = ref('');
+const chips = [{ valor: '', etiqueta: 'Todas' }, { valor: 'efectivo', etiqueta: 'Efectivo' }, { valor: 'terminal', etiqueta: 'Terminal' }];
+const visibles = computed(() => props.ventas.filter((v) => coincide(texto.value, v.evento, v.folio)
+  && (!metodo.value || (metodo.value === 'efectivo') === (v.metodo_pago === 'efectivo'))));
+const limpiar = () => { texto.value = ''; metodo.value = ''; };
 </script>
 
 <template>
-  <ul class="divide-y divide-line/50" aria-label="Ventas de hoy" data-testid="ventas-del-dia">
+  <div v-if="esMovil" class="-mx-1 space-y-3" data-testid="ventas-del-dia">
+    <Buscador v-model="texto" etiqueta="Buscar evento o folio" />
+    <Chips v-model="metodo" :opciones="chips" etiqueta="Método de pago" />
+    <ul v-if="visibles.length" class="-mx-4 divide-y divide-line/50" aria-label="Ventas de hoy">
+      <li v-for="v in visibles" :key="v.folio" data-testid="venta-dia">
+        <FilaCompacta :titulo="v.evento" :subtitulo="`${v.hora} · ${v.folio} · ${v.boletos} ${v.boletos === 1 ? 'boleto' : 'boletos'}`" :icono="v.metodo_pago === 'efectivo' ? Banknote : CreditCard" :tono="v.metodo_pago === 'efectivo' ? 'ok' : 'brand'">
+          <template #valor><MoneyText :valor="v.total" :mostrar-moneda="false" /></template>
+        </FilaCompacta>
+      </li>
+    </ul>
+    <EmptyState v-else titulo="Ninguna venta coincide" descripcion="Prueba con otro folio o método de pago." :icono="ReceiptText">
+      <template #acciones><button type="button" class="btn-primary min-h-11 px-5 text-sm" @click="limpiar">Limpiar filtros</button></template>
+    </EmptyState>
+  </div>
+  <ul v-else class="divide-y divide-line/50" aria-label="Ventas de hoy" data-testid="ventas-del-dia">
     <li v-for="v in ventas" :key="v.folio" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-sm" data-testid="venta-dia">
       <div class="min-w-0">
         <p class="break-words font-semibold text-ink">{{ v.evento }}</p>

@@ -190,3 +190,19 @@
 }
 html.app-android input:not([type='checkbox'], [type='radio']), html.app-android select, html.app-android textarea { font-size: 16px; }
 html.app-android .tarjeta-movil :is(button, a) { min-height: 44px; min-width: 44px; }
+
+/* Carriles deslizables sin barra visible */
+@utility sin-barra { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* Móvil y app: el título de la barra superior ya nombra la vista; respuesta táctil en lo pulsable */
+@media (width < 48rem) {
+    .titulo-pagina { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :where(button:not(:disabled), a[href], [role='button']) { touch-action: manipulation; }
+    :where(button:not(:disabled), a[href], [role='button']):active { scale: 0.98; }
+}
+html.app-android .titulo-pagina { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.app-android :where(button:not(:disabled), a[href], [role='button']):active { scale: 0.98; }
+@media (prefers-reduced-motion: reduce) {
+    :where(button, a, [role='button']):active { scale: 1 !important; }
+}
+

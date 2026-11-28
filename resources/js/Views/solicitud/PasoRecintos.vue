@@ -83,7 +83,7 @@ onMounted(() => {
   <form class="mx-auto w-full max-w-4xl space-y-6" novalidate @keydown.enter="ignorarEnter" @submit.prevent="pedirConfirmacion">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-black text-ink">Recintos y planos</h1>
+        <h1 class="titulo-pagina text-2xl font-black text-ink">Recintos y planos</h1>
         <p class="mt-1 text-sm text-ink-muted">Hasta {{ MAX_RECINTOS }} recintos. El administrador revisa cada plano antes de cotizar.</p>
       </div>
       <p data-testid="aforo-total" class="rounded-full bg-brand-soft px-3 py-1.5 text-sm font-bold text-brand-text">Aforo total: {{ w.totalAforo.value }} asientos</p>

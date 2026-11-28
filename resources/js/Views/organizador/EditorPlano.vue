@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { Copy, Lock, Save, Send } from 'lucide-vue-next';
@@ -76,8 +77,8 @@ onMounted(async () => {
   <div class="space-y-5">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-black text-ink">Plano del recinto</h1>
-        <p class="text-sm text-ink-muted">Las versiones publicadas con eventos no se editan: se clonan.</p>
+        <h1 class="titulo-pagina text-2xl font-black text-ink">Plano del recinto</h1>
+        <p class="titulo-pagina text-sm text-ink-muted">Las versiones publicadas con eventos no se editan: se clonan.</p>
       </div>
       <div v-if="versiones.length">
         <label for="ver" class="mb-1 block text-xs font-semibold text-ink">Versión</label>
@@ -89,7 +90,7 @@ onMounted(async () => {
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
     <p v-if="aviso" role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{{ aviso }}</p>
-    <p v-if="cargando" role="status" class="py-10 text-center text-sm text-ink-muted">Cargando plano…</p>
+    <Esqueleto v-if="cargando" tipo="mapa" texto="Cargando plano…" class="py-10 text-center text-sm text-ink-muted" />
     <p v-else-if="!layout" class="card p-8 text-center text-sm text-ink-muted">Este recinto aún no tiene un plano.</p>
 
     <template v-else>

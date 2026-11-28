@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Info } from 'lucide-vue-next';
@@ -51,11 +52,11 @@ onMounted(async () => {
 <template>
   <form class="mx-auto w-full max-w-3xl space-y-6" novalidate @submit.prevent="continuar">
     <header>
-      <h1 class="text-2xl font-black text-ink">Datos fiscales de tu empresa</h1>
-      <p class="mt-1 text-sm text-ink-muted">Con estos datos un administrador prepara tu cotización y tu contrato.</p>
+      <h1 class="titulo-pagina text-2xl font-black text-ink">Datos fiscales de tu empresa</h1>
+      <p class="titulo-pagina mt-1 text-sm text-ink-muted">Con estos datos un administrador prepara tu cotización y tu contrato.</p>
     </header>
 
-    <p v-if="consultando" role="status" class="text-sm text-ink-muted">Buscando tus datos fiscales…</p>
+    <Esqueleto v-if="consultando" texto="Buscando tus datos fiscales…" class="text-sm text-ink-muted" />
 
     <!-- RN-26: la ampliación es una adenda; no se vuelven a capturar los datos fiscales ya vigentes. -->
     <section v-if="hereda" class="card space-y-4 p-6" aria-labelledby="t-vigentes" data-testid="datos-vigentes">

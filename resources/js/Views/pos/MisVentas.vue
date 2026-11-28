@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { onMounted } from 'vue';
 import { RefreshCw, ShoppingCart, TriangleAlert } from 'lucide-vue-next';
 import ResumenCaja from '../../Components/pos/ResumenCaja.vue';
@@ -18,7 +19,7 @@ onMounted(actualizar);
   <div class="mx-auto w-full max-w-3xl min-w-0 space-y-5 px-4 py-5">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-black text-ink">Mis ventas de hoy</h1>
+        <h1 class="titulo-pagina text-2xl font-black text-ink">Mis ventas de hoy</h1>
         <p v-if="resumen" class="text-sm capitalize text-ink-muted">{{ fechaLarga(resumen.fecha) }}</p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -27,7 +28,7 @@ onMounted(actualizar);
       </div>
     </header>
 
-    <p v-if="cargando && !resumen" role="status" class="py-16 text-center text-sm text-ink-muted">Calculando tu jornada…</p>
+    <Esqueleto v-if="cargando && !resumen" texto="Calculando tu jornada…" class="py-16 text-center text-sm text-ink-muted" />
     <div v-else-if="error" class="card p-8 text-center">
       <TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" />
       <p role="alert" class="mb-3 text-sm text-ink-muted">{{ error }}</p>

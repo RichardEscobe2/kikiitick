@@ -23,7 +23,7 @@ const mostrarPestanas = computed(() => props.secciones.length > 1);
 <template>
   <div data-testid="subnavegacion" class="sticky top-14 z-30 border-b border-line/60 bg-surface/95 backdrop-blur md:top-16">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 sm:px-6 lg:px-8">
-      <component :is="comoH1 ? 'h1' : 'p'" class="py-3 text-sm font-bold text-ink">{{ titulo }}</component>
+      <component :is="comoH1 ? 'h1' : 'p'" class="titulo-pagina py-3 text-sm font-bold text-ink">{{ titulo }}</component>
 
       <nav v-if="mostrarPestanas" :aria-label="etiquetaNav || `Secciones de ${titulo}`" class="-mb-px hidden min-w-0 flex-1 overflow-x-auto escritorio:block">
         <ul class="flex gap-1">

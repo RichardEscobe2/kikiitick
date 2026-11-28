@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { LayoutGrid, List, MapPin, Plus, Search } from 'lucide-vue-next';
@@ -8,8 +9,13 @@ import EmptyState from '../../Components/ui/EmptyState.vue';
 import { useApi } from '../../composables/useApi';
 import { ESTATUS_FILTRO, useFiltroEventos } from '../../composables/useFiltroEventos';
 import { useToast } from '../../composables/useToast';
+import Buscador from '../../Components/movil/Buscador.vue';
+import Chips from '../../Components/movil/Chips.vue';
+import { useEsMovil } from '../../composables/useDispositivo';
 
 const api = useApi();
+const esMovil = useEsMovil();
+const chips = ESTATUS_FILTRO.map(([valor, etiqueta]) => ({ valor, etiqueta }));
 const toast = useToast();
 const route = useRoute();
 const router = useRouter();
@@ -38,16 +44,20 @@ onMounted(cargar);
 <template>
   <div class="space-y-6">
     <header class="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 class="text-2xl font-black text-ink">Eventos</h1><p class="text-sm text-ink-muted">Crea, configura y publica tus eventos.</p></div>
+      <div><h1 class="titulo-pagina text-2xl font-black text-ink">Eventos</h1><p class="titulo-pagina text-sm text-ink-muted">Crea, configura y publica tus eventos.</p></div>
       <router-link :to="{ name: 'EventoNuevo' }" class="btn-primary px-4 py-2 text-sm"><Plus class="size-4" aria-hidden="true" /> Nuevo evento</router-link>
     </header>
 
     <p v-if="error" role="alert" class="text-sm text-danger dark:text-rose-300">{{ error }}</p>
-    <p v-if="cargando" role="status" class="py-10 text-center text-sm text-ink-muted">Cargando eventos…</p>
+    <Esqueleto v-if="cargando" texto="Cargando eventos…" class="py-10 text-center text-sm text-ink-muted" />
     <div v-else-if="!eventos.length && !error" class="card"><EmptyState titulo="Aún no tienes eventos" descripcion="Crea tu primer evento sobre uno de tus recintos." /></div>
 
     <template v-else-if="eventos.length">
-      <div class="flex flex-wrap items-end gap-3" role="search" data-testid="barra-eventos">
+      <div v-if="esMovil" class="space-y-3" data-testid="barra-eventos">
+        <Buscador id="ev-q" v-model="q" etiqueta="Buscar por título o recinto" />
+        <Chips v-model="estatus" :opciones="chips" etiqueta="Filtrar por estatus" />
+      </div>
+      <div v-else class="flex flex-wrap items-end gap-3" role="search" data-testid="barra-eventos">
         <div class="relative min-w-0 flex-1 basis-56">
           <label for="ev-q" class="sr-only">Buscar por título o recinto</label>
           <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
@@ -71,7 +81,7 @@ onMounted(cargar);
 
       <section v-for="g in grupos" :key="g.recinto" class="space-y-3" data-testid="grupo-recinto" :aria-label="`Eventos en ${g.recinto}`">
         <h2 class="flex items-center gap-2 text-sm font-bold text-ink"><MapPin class="size-4 text-brand-text" aria-hidden="true" /> {{ g.recinto }} <span class="font-normal text-ink-muted" data-testid="contador-grupo">· {{ g.eventos.length }} {{ g.eventos.length === 1 ? 'evento' : 'eventos' }}</span></h2>
-        <ul :class="vista === 'lista' ? 'space-y-3' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'">
+        <ul :class="esMovil || vista === 'lista' ? 'space-y-3' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'">
           <EventoCard v-for="e in g.eventos" :key="e.id" :evento="e" :vista="vista" @eliminar="(ev) => (aEliminar = ev)" @finalizar="(ev) => (aFinalizar = ev)" />
         </ul>
       </section>

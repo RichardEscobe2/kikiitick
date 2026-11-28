@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { MessageSquareText, Send } from 'lucide-vue-next';
 import FormField from '../ui/FormField.vue';
@@ -62,7 +63,7 @@ defineExpose({ recargar: cargar });
   <section data-testid="aclaraciones" class="card space-y-4 p-6" aria-labelledby="t-aclaraciones">
     <h2 id="t-aclaraciones" class="flex items-center gap-2 text-sm font-bold text-ink"><MessageSquareText class="size-4 text-brand-text" aria-hidden="true" /> Aclaraciones</h2>
 
-    <p v-if="cargando" role="status" class="text-sm text-ink-muted">Cargando mensajes…</p>
+    <Esqueleto v-if="cargando" texto="Cargando mensajes…" class="text-sm text-ink-muted" />
     <p v-else-if="!mensajes.length" data-testid="sin-mensajes" class="text-sm text-ink-muted">{{ autor === 'admin' ? 'El solicitante no ha escrito.' : 'Si tienes una duda sobre tu cotización, escríbela aquí y un administrador te responde.' }}</p>
     <ul v-else class="space-y-3" aria-live="polite">
       <li v-for="m in mensajes" :key="m.id" data-testid="mensaje" :data-autor="m.rol_autor" class="flex" :class="esMio(m) ? 'justify-end' : 'justify-start'">

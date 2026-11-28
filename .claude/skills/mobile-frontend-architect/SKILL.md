@@ -25,7 +25,22 @@ Complementa `vue-best-practices`. El proyecto usa **JavaScript** con `<script se
 - *Mis boletos* como **pase digital**: QR grande (≥ 240 px) oscuro sobre blanco también en tema oscuro, evento, fecha, zona, fila y asiento sin desplazamiento horizontal, y «Compartir».
 - Física nativa: `overscroll-behavior-y: none`, `-webkit-tap-highlight-color: transparent`, **`font-size: 16px` mínimo en campos** (evita el zoom del WebView) y `env(safe-area-inset-*)` en todo lo fijo.
 
-## 4. Puente nativo `window.KikiiTickNative`
+## 4. Acabado de app nativa (calidad obligatoria)
+Respeta la identidad (tokens, tipografía), la estructura y las funciones reales del proyecto; no copies flujos de otras plataformas ni inventes datos o filtros que el servidor no respalde.
+
+**Listas sin aspecto de tabla.** Nada de renglones «Etiqueta: valor» repetidos. Cada elemento es una `movil/FilaCompacta.vue`: avatar o icono circular, título en negrita, **subtítulo truncado a una línea**, insignias en línea y, a la derecha, un valor, un «›» o el menú «⋯». Las acciones se abren en `movil/HojaAcciones.vue` (hoja inferior), nunca como fila de botones. Con `ui/DataTable.vue` usa la ranura `fila-movil`. La acción destructiva va al final, en rojo y con confirmación.
+
+**Búsqueda y filtros.** `movil/Buscador.vue` (filtra mientras se escribe; si consulta al servidor, con espera de 300 ms) y `movil/Chips.vue` (píldoras deslizables) para el filtro principal. Sin `<select>` apilados ni botón «Buscar». Los filtros secundarios (fechas, listas largas) van en una hoja «Filtros» con contador. Si solo se puede filtrar lo ya cargado, dilo en el campo («Buscar en esta página»).
+
+**Jerarquía.** La barra superior muestra el **título de la vista activa** (`meta.tituloMovil`), con «←» en subvistas; la marca solo en la portada (`/`). El `h1` repetido se marca `titulo-pagina` (en móvil queda solo para lectores de pantalla). La portada del cliente: búsqueda rápida, chips, tarjetas compactas y toque directo al mapa; sin bloques promocionales largos.
+
+**Sensación y estados.**
+- Carga: `ui/Esqueleto.vue` (`tipo`: lista, tarjetas, detalle, mapa) con el texto accesible; en escritorio conserva el texto.
+- Vacío: `ui/EmptyState.vue` con icono, explicación y **una acción clara** («Limpiar filtros», «Explorar eventos»).
+- Toque: la regla global aplica `active:scale` a botones y enlaces en móvil; no la dupliques ni animes más de 150 ms. Respeta `prefers-reduced-motion`.
+- Salida a la pasarela: `movil/TransicionPago.vue` a pantalla completa con total, estado y salida de emergencia. Nunca una pantalla en blanco ni un estado de pago inventado: lo confirma el servidor.
+
+## 5. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**
 
 | Método Android (`@JavascriptInterface`, solo cadenas y números) | Alternativa web |
@@ -38,7 +53,7 @@ Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene
 - Nunca pases por el puente el token del QR, cookies ni datos personales. Valida que las URL sean `https:`.
 - El contrato nativo vive en la skill `senior-android-webview`: si cambia uno, cambia el otro.
 
-## 5. Verificación antes de terminar
+## 6. Verificación antes de terminar
 1. `npm run test -- --run` (en jsdom no hay `matchMedia`: las pruebas existentes ven escritorio; lo móvil se prueba fijando `window.matchMedia` o el UserAgent).
 2. `npm run build`.
 3. Capturas a 360×800 y 390×844 de las pantallas tocadas y comprobación de `scrollWidth <= innerWidth`; una a 1440 px para confirmar que escritorio sigue igual.

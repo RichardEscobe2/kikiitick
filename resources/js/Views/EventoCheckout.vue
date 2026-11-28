@@ -1,10 +1,12 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import Esqueleto from '../Components/ui/Esqueleto.vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { CreditCard, Lock, Store } from 'lucide-vue-next';
 import EventoResumen from '../Components/orden/EventoResumen.vue';
 import MoneyText from '../Components/ui/MoneyText.vue';
 import BarraAccion from '../Components/movil/BarraAccion.vue';
+import TransicionPago from '../Components/movil/TransicionPago.vue';
 import ModalBase from '../Components/ui/ModalBase.vue';
 import { useEsMovil } from '../composables/useDispositivo';
 import { useNativo } from '../composables/useNativo';
@@ -18,6 +20,13 @@ const api = useApi();
 const { abrirEnlaceExterno } = useNativo();
 const esMovil = useEsMovil();
 const desgloseAbierto = ref(false);
+// Pantalla de continuidad hacia la pasarela (móvil): el total se congela porque la reserva se limpia al crear la orden.
+const urlPago = ref('');
+const totalEnPago = ref(0);
+// Al volver con «atrás» desde Mercado Pago el navegador restaura la página: la pantalla de espera no debe seguir ahí.
+const alRestaurar = (e) => { if (e.persisted) urlPago.value = ''; };
+window.addEventListener('pageshow', alRestaurar);
+onUnmounted(() => window.removeEventListener('pageshow', alRestaurar));
 const { reserva, limpiar, vigentePara, sincronizar } = useReserva();
 
 const cargando = ref(true);
@@ -53,6 +62,7 @@ useCountdown(computed(() => (reservaLista.value ? reserva.expiraEn : Number.MAX_
 const pagar = async () => {
   errorMsg.value = '';
   procesandoPago.value = true;
+  totalEnPago.value = total.value;
   try {
     const data = await api.post('/api/boletos/comprar', {
       evento_id: Number(route.params.id),
@@ -61,6 +71,7 @@ const pagar = async () => {
       requiere_factura: requiereFactura.value,
     }, { silencioso: true });
 
+    urlPago.value = data.init_point ?? '';
     limpiar();
     // En la app el pago se abre en Custom Tabs y la web queda en la orden, que consulta el estado al servidor.
     if (data.init_point && !abrirEnlaceExterno(data.init_point)) return;
@@ -102,7 +113,7 @@ onMounted(async () => {
   <div class="space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 class="text-xl font-black text-ink">Confirma y paga tu orden</h1>
+        <h1 class="titulo-pagina text-xl font-black text-ink">Confirma y paga tu orden</h1>
         <p v-if="evento" class="text-sm text-ink-muted">{{ evento.titulo }} · {{ formatearFecha(evento.fecha_hora) }}</p>
       </div>
       <router-link :to="{ name: 'EventoLanding', params: { id: route.params.id } }" class="text-sm font-bold text-brand-text hover:underline">Volver al evento</router-link>
@@ -110,7 +121,7 @@ onMounted(async () => {
 
     <p v-if="errorMsg" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ errorMsg }}</p>
 
-    <p v-if="cargando" role="status" class="card py-16 text-center text-sm text-ink-muted">Preparando tu orden…</p>
+    <Esqueleto v-if="cargando" tipo="detalle" texto="Preparando tu orden…" class="card py-16 text-center text-sm text-ink-muted" />
 
     <div v-else class="grid grid-cols-1 items-start gap-6 lg:grid-cols-5">
       <section class="card p-6 lg:col-span-3" aria-labelledby="t-resumen">
@@ -182,6 +193,8 @@ onMounted(async () => {
         </component>
       </section>
     </div>
+
+    <TransicionPago v-if="esMovil && (procesandoPago || urlPago)" :total="totalEnPago" :efectivo="metodoPago === 'oxxo'" :url="urlPago" @abrir="abrirEnlaceExterno(urlPago)" />
 
     <ModalBase v-if="esMovil" v-model="desgloseAbierto" titulo="Desglose del pago" tamano="sm">
       <dl class="space-y-3 text-sm">

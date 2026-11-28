@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { onMounted, reactive, ref } from 'vue';
 import { Power, Store, Wallet } from 'lucide-vue-next';
 import PersonalPanel from '../../Components/organizador/PersonalPanel.vue';
@@ -37,7 +38,7 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-6">
-    <header class="flex flex-wrap items-end justify-between gap-3"><div><h1 class="text-2xl font-black text-ink">Taquillas</h1><p class="text-sm text-ink-muted">Cajas físicas de tus recintos y el personal que vende en ellas.</p></div><router-link :to="{ name: 'OrganizadorCorteCaja' }" data-testid="ir-corte" class="btn-secondary px-4 py-2 text-sm"><Wallet class="size-4" aria-hidden="true" /> Corte de caja</router-link></header>
+    <header class="flex flex-wrap items-end justify-between gap-3"><div><h1 class="titulo-pagina text-2xl font-black text-ink">Taquillas</h1><p class="titulo-pagina text-sm text-ink-muted">Cajas físicas de tus recintos y el personal que vende en ellas.</p></div><router-link :to="{ name: 'OrganizadorCorteCaja' }" data-testid="ir-corte" class="btn-secondary px-4 py-2 text-sm"><Wallet class="size-4" aria-hidden="true" /> Corte de caja</router-link></header>
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
 
@@ -48,7 +49,7 @@ onMounted(async () => {
         <FormField v-slot="{ id }" label="Nombre de la caja" requerido :error="errores.nombre?.[0]"><input :id="id" v-model="nueva.nombre" class="field" maxlength="255" placeholder="Caja 1" /></FormField>
         <div class="flex items-end"><button type="submit" data-testid="crear-taquilla" class="btn-primary w-full px-4 py-2 text-sm" :disabled="!nueva.teatro_id || !nueva.nombre.trim()">Agregar taquilla</button></div>
       </form>
-      <p v-if="cargando" role="status" class="text-sm text-ink-muted">Cargando…</p>
+      <Esqueleto v-if="cargando" texto="Cargando…" class="text-sm text-ink-muted" />
       <p v-else-if="!taquillas.length" class="text-sm text-ink-muted">Aún no tienes taquillas.</p>
       <ul v-else class="grid gap-3 sm:grid-cols-2">
         <li v-for="t in taquillas" :key="t.id" data-testid="taquilla" class="flex items-center justify-between gap-3 rounded-xl border border-line p-4">

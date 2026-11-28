@@ -39,11 +39,11 @@ const routes = [
             { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { guestOnly: true } },
             { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { tituloMovil: 'Mi perfil', requiresAuth: true } },
             // Textos legales públicos (se abren en pestaña nueva desde los formularios).
-            { path: '/terminos', name: 'Terminos', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Términos y Condiciones de Uso de KikiiTick', subtitulo: 'Para compradores y usuarios de la plataforma', secciones: TERMINOS_USO }, meta: {} },
+            { path: '/terminos', name: 'Terminos', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Términos y Condiciones de Uso de KikiiTick', subtitulo: 'Para compradores y usuarios de la plataforma', secciones: TERMINOS_USO }, meta: { tituloMovil: 'Términos'} },
             { path: '/contrato-organizadores', name: 'ContratoOrganizadores', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Contrato de Prestación de Servicios de Boletaje y Gestión de Recintos', subtitulo: 'Para organizadores de eventos', secciones: CONTRATO_ORGANIZADORES, conVersion: true }, meta: {} },
             { path: '/contrato-ampliacion', name: 'ContratoAmpliacion', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Adenda / Contrato de Ampliación de Recintos y Capacidad', subtitulo: 'Para organizadores que amplían sus recintos', secciones: CONTRATO_AMPLIACION, conVersion: true }, meta: {} },
             { path: '/terminos-organizadores', redirect: '/contrato-organizadores' },
-            { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { tituloMovil: 'Mis boletos', requiresAuth: true } },
+            { path: '/mis-boletos', name: 'MisBoletos', component: () => import('../Views/MisBoletos.vue'), meta: { tituloMovil: 'Mis Boletos', requiresAuth: true } },
             { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('../Views/NotFound.vue') },
         ],
     },
@@ -64,8 +64,8 @@ const routes = [
         component: () => import('../Layouts/OnboardingB2BLayout.vue'),
         meta: { layout: 'onboarding' },
         children: [
-            { path: '/solicitud/nueva', name: 'SolicitudNueva', component: () => import('../Views/solicitud/PasoDatosFiscales.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'datos' }, beforeEnter: sinSolicitudAbierta },
-            { path: '/solicitud/nueva/recintos', name: 'SolicitudRecintos', component: () => import('../Views/solicitud/PasoRecintos.vue'), meta: { requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'recintos' }, beforeEnter: sinSolicitudAbierta },
+            { path: '/solicitud/nueva', name: 'SolicitudNueva', component: () => import('../Views/solicitud/PasoDatosFiscales.vue'), meta: { tituloMovil: 'Solicitud', requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'datos' }, beforeEnter: sinSolicitudAbierta },
+            { path: '/solicitud/nueva/recintos', name: 'SolicitudRecintos', component: () => import('../Views/solicitud/PasoRecintos.vue'), meta: { tituloMovil: 'Recintos', requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'recintos' }, beforeEnter: sinSolicitudAbierta },
             { path: '/mis-solicitudes', name: 'MisSolicitudes', component: () => import('../Views/solicitud/MisSolicitudes.vue'), meta: { tituloMovil: 'Mis solicitudes', requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES } },
             { path: '/mis-solicitudes/:id', name: 'MiSolicitud', component: () => import('../Views/solicitud/MiSolicitud.vue'), meta: { tituloMovil: 'Mi solicitud', requiresAuth: true, roles: SOLO_CLIENTES_Y_ORGANIZADORES, pasoSolicitud: 'cotizacion' } },
         ],
@@ -77,14 +77,14 @@ const routes = [
         meta: { layout: 'backoffice' },
         children: [
             // — Administración —
-            { path: '/admin/solicitudes', name: 'AdminSolicitudes', component: () => import('../Views/admin/Solicitudes.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Solicitudes' }] } },
-            { path: '/admin/solicitudes/:id', name: 'AdminSolicitud', component: () => import('../Views/admin/SolicitudExpediente.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Solicitudes', to: '/admin/solicitudes' }, { label: 'Expediente' }] } },
+            { path: '/admin/solicitudes', name: 'AdminSolicitudes', component: () => import('../Views/admin/Solicitudes.vue'), meta: { tituloMovil: 'Solicitudes', requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Solicitudes' }] } },
+            { path: '/admin/solicitudes/:id', name: 'AdminSolicitud', component: () => import('../Views/admin/SolicitudExpediente.vue'), meta: { tituloMovil: 'Expediente', requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Solicitudes', to: '/admin/solicitudes' }, { label: 'Expediente' }] } },
             { path: '/admin/usuarios', name: 'AdminUsuarios', component: () => import('../Views/admin/Usuarios.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Usuarios' }] } },
-            { path: '/admin/auditoria', name: 'AdminAuditoria', component: () => import('../Views/admin/Auditoria.vue'), meta: { requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Bitácora de auditoría' }] } },
+            { path: '/admin/auditoria', name: 'AdminAuditoria', component: () => import('../Views/admin/Auditoria.vue'), meta: { tituloMovil: 'Bitácora', requiresAuth: true, roles: ['admin'], area: 'admin', migas: [{ label: 'Administración' }, { label: 'Bitácora de auditoría' }] } },
             // — Organizador —
             { path: '/organizador', redirect: '/organizador/dashboard' },
-            { path: '/organizador/dashboard', name: 'DashboardOrganizador', component: () => import('../Views/organizador/Dashboard.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Dashboard' }] } },
-            { path: '/organizador/recintos', name: 'OrganizadorRecintos', component: () => import('../Views/organizador/Recintos.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Mis recintos' }] } },
+            { path: '/organizador/dashboard', name: 'DashboardOrganizador', component: () => import('../Views/organizador/Dashboard.vue'), meta: { tituloMovil: 'Inicio', requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Dashboard' }] } },
+            { path: '/organizador/recintos', name: 'OrganizadorRecintos', component: () => import('../Views/organizador/Recintos.vue'), meta: { tituloMovil: 'Recintos', requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Mis recintos' }] } },
             { path: '/organizador/recintos/:id/plano', name: 'OrganizadorEditorPlano', component: () => import('../Views/organizador/EditorPlano.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Mis recintos', to: '/organizador/recintos' }, { label: 'Plano' }] } },
             { path: '/organizador/eventos', name: 'OrganizadorEventos', component: () => import('../Views/organizador/Eventos.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Eventos' }] } },
             { path: '/organizador/eventos/nuevo', name: 'EventoNuevo', component: () => import('../Views/organizador/EventoWizard/PasoDatos.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Nuevo evento' }] } },
@@ -92,7 +92,7 @@ const routes = [
             { path: '/organizador/eventos/:id/zonas', name: 'EventoZonas', component: () => import('../Views/organizador/EventoWizard/PasoZonasTarifas.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Zonas y tarifas' }] } },
             { path: '/organizador/eventos/:id/publicacion', name: 'EventoPublicacion', component: () => import('../Views/organizador/EventoWizard/PasoPublicacion.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Publicación' }] } },
             { path: '/organizador/eventos/:id/publicado', name: 'EventoPublicado', component: () => import('../Views/organizador/EventoWizard/EventoPublicado.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Publicado' }] } },
-            { path: '/organizador/eventos/:id/ventas', name: 'OrganizadorVentasEvento', component: () => import('../Views/organizador/VentasEvento.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Ventas' }] } },
+            { path: '/organizador/eventos/:id/ventas', name: 'OrganizadorVentasEvento', component: () => import('../Views/organizador/VentasEvento.vue'), meta: { tituloMovil: 'Ventas del evento', requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Ventas' }] } },
             { path: '/organizador/taquillas', name: 'OrganizadorTaquillas', component: () => import('../Views/organizador/Taquillas.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Taquillas' }] } },
             // RF-31 / RN-29: el efectivo de taquilla es del recinto; el administrador no accede (tampoco por URL).
             { path: '/organizador/corte-caja', name: 'OrganizadorCorteCaja', component: () => import('../Views/organizador/CorteCaja.vue'), meta: { requiresAuth: true, roles: ['organizador'], area: 'organizador', migas: [{ label: 'Taquillas', to: '/organizador/taquillas' }, { label: 'Corte de caja' }] } },
@@ -106,11 +106,11 @@ const routes = [
         meta: { layout: 'sitio' },
         children: [
             // RN-09/RF-10 y R-02: el cajero vende; la puerta la atiende el personal de acceso (el organizador y el admin, ambas).
-            { path: '/pos', name: 'POSTaquilla', component: () => import('../Views/pos/Selector.vue'), meta: { requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Punto de venta' } },
+            { path: '/pos', name: 'POSTaquilla', component: () => import('../Views/pos/Selector.vue'), meta: { tituloMovil: 'Taquilla', requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Punto de venta' } },
             // RF-30: resumen de solo lectura del propio cajero.
-            { path: '/pos/mis-ventas', name: 'POSMisVentas', component: () => import('../Views/pos/MisVentas.vue'), meta: { requiresAuth: true, roles: ['vendedor'], titulo: 'Mis ventas de hoy' } },
-            { path: '/pos/evento/:id', name: 'POSVenta', component: () => import('../Views/pos/Venta.vue'), meta: { sinBarra: true, requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Venta en taquilla' } },
-            { path: '/puerta', name: 'ControlAcceso', component: () => import('../Views/puerta/Escaner.vue'), meta: { requiresAuth: true, roles: ['acceso', 'organizador', 'admin'], titulo: 'Control de acceso' } },
+            { path: '/pos/mis-ventas', name: 'POSMisVentas', component: () => import('../Views/pos/MisVentas.vue'), meta: { tituloMovil: 'Mis ventas', requiresAuth: true, roles: ['vendedor'], titulo: 'Mis ventas de hoy' } },
+            { path: '/pos/evento/:id', name: 'POSVenta', component: () => import('../Views/pos/Venta.vue'), meta: { tituloMovil: 'Venta', sinBarra: true, requiresAuth: true, roles: ['vendedor', 'organizador', 'admin'], titulo: 'Venta en taquilla' } },
+            { path: '/puerta', name: 'ControlAcceso', component: () => import('../Views/puerta/Escaner.vue'), meta: { tituloMovil: 'Escáner QR', requiresAuth: true, roles: ['acceso', 'organizador', 'admin'], titulo: 'Control de acceso' } },
         ],
     },
 ];

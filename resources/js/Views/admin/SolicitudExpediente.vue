@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { Check, Circle, FileSignature, Info, TriangleAlert } from 'lucide-vue-next';
@@ -163,7 +164,7 @@ onMounted(cargar);
 
 <template>
   <div class="space-y-6">
-    <p v-if="cargando" role="status" class="py-16 text-center text-sm text-ink-muted">Cargando expediente…</p>
+    <Esqueleto v-if="cargando" tipo="detalle" texto="Cargando expediente…" class="py-16 text-center text-sm text-ink-muted" />
     <div v-else-if="error" class="card p-8 text-center">
       <TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" />
       <p role="alert" class="text-sm text-ink-muted">{{ error }}</p>

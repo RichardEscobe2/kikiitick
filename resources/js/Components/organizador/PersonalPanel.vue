@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { KeyRound, Power, Trash2, UserPlus } from 'lucide-vue-next';
 import ConfirmModal from '../ui/ConfirmModal.vue';
@@ -86,7 +87,7 @@ onMounted(cargar);
       <div class="flex items-end"><button type="submit" data-testid="crear" class="btn-primary w-full px-4 py-2 text-sm" :disabled="guardando || !f.nombre || !f.correo"><UserPlus class="size-4" aria-hidden="true" /> Agregar</button></div>
     </form>
 
-    <p v-if="cargando" role="status" class="text-sm text-ink-muted">Cargando…</p>
+    <Esqueleto v-if="cargando" texto="Cargando…" class="text-sm text-ink-muted" />
     <p v-else-if="!lista.length" class="text-sm text-ink-muted">Aún no hay personas registradas.</p>
     <ul v-else class="divide-y divide-line/50">
       <li v-for="p in lista" :key="p.id" data-testid="persona" class="flex flex-wrap items-center justify-between gap-3 py-3">

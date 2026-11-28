@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { Building2, Pencil } from 'lucide-vue-next';
 import EmptyState from '../../Components/ui/EmptyState.vue';
@@ -28,8 +29,8 @@ onMounted(async () => {
   <div class="space-y-6">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-black text-ink">Mis recintos</h1>
-        <p class="text-sm text-ink-muted">Los recintos se habilitan al aprobarse tu solicitud.</p>
+        <h1 class="titulo-pagina text-2xl font-black text-ink">Mis recintos</h1>
+        <p class="titulo-pagina text-sm text-ink-muted">Los recintos se habilitan al aprobarse tu solicitud.</p>
       </div>
       <router-link :to="{ name: 'SolicitudNueva' }" class="btn-primary px-4 py-2 text-sm">Solicitar ampliación</router-link>
     </header>
@@ -48,7 +49,7 @@ onMounted(async () => {
     </section>
     <p v-else-if="!cargando" data-testid="sin-suscripcion" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">No tienes una suscripción vigente: no podrás publicar eventos.</p>
 
-    <p v-if="cargando" role="status" class="py-10 text-center text-sm text-ink-muted">Cargando recintos…</p>
+    <Esqueleto v-if="cargando" tipo="tarjetas" texto="Cargando recintos…" class="py-10 text-center text-sm text-ink-muted" />
     <p v-else-if="error" role="alert" class="text-sm text-danger dark:text-rose-300">{{ error }}</p>
     <div v-else-if="!teatros.length" class="card">
       <EmptyState titulo="Aún no tienes recintos" descripcion="Envía una solicitud para dar de alta tus recintos y su plano." :icono="Building2">

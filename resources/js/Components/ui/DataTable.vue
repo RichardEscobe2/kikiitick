@@ -34,7 +34,12 @@ const irA = (p) => { if (p >= 1 && p <= props.meta.last_page) emit('pagina', p);
       <template v-if="cargando">
         <div v-for="n in 4" :key="`m${n}`" class="border-b border-line/50 p-4" aria-hidden="true"><div class="mb-2 h-4 w-2/3 animate-pulse rounded bg-surface-low" /><div class="h-4 w-1/2 animate-pulse rounded bg-surface-low" /></div>
       </template>
-      <div v-else-if="!filas.length" data-testid="vacio"><EmptyState :titulo="vacioTitulo" :descripcion="vacioDescripcion" /></div>
+      <div v-else-if="!filas.length" data-testid="vacio">
+        <EmptyState :titulo="vacioTitulo" :descripcion="vacioDescripcion"><template v-if="$slots['vacio-acciones']" #acciones><slot name="vacio-acciones" /></template></EmptyState>
+      </div>
+      <ul v-else-if="$slots['fila-movil']" class="divide-y divide-line/50">
+        <li v-for="fila in filas" :key="fila[claveFila]" data-testid="tarjeta-fila"><slot name="fila-movil" :fila="fila" /></li>
+      </ul>
       <ul v-else class="divide-y divide-line/50">
         <li
           v-for="fila in filas"

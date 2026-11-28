@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { onMounted, ref, watch } from 'vue';
 import { TriangleAlert, Wallet } from 'lucide-vue-next';
 import HistorialCortes from '../../Components/organizador/HistorialCortes.vue';
@@ -37,7 +38,7 @@ onMounted(c.cargar);
     </header>
 
     <p v-if="aviso" role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{{ aviso }}</p>
-    <p v-if="cargando" role="status" class="py-10 text-center text-sm text-ink-muted">Consolidando las cajas…</p>
+    <Esqueleto v-if="cargando" tipo="detalle" texto="Consolidando las cajas…" class="py-10 text-center text-sm text-ink-muted" />
     <div v-else-if="error" class="card p-8 text-center"><TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" /><p role="alert" class="mb-3 text-sm text-ink-muted">{{ error }}</p><button type="button" class="btn-primary px-4 py-2 text-sm" @click="c.cargar">Reintentar</button></div>
 
     <template v-else-if="dia">

@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import AsignadorFilas from '../../../Components/organizador/AsignadorFilas.vue';
@@ -32,12 +33,12 @@ onMounted(z.iniciar);
 
 <template>
   <div class="mx-auto w-full max-w-4xl space-y-5">
-    <header><h1 class="text-2xl font-black text-ink">Zonas y tarifas</h1><p v-if="cfg" class="text-sm text-ink-muted">{{ cfg.evento.titulo }}</p></header>
+    <header><h1 class="titulo-pagina text-2xl font-black text-ink">Zonas y tarifas</h1><p v-if="cfg" class="text-sm text-ink-muted">{{ cfg.evento.titulo }}</p></header>
     <EventoPasos actual="zonas" />
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
     <p role="status" aria-live="polite" data-testid="aviso-zonas" :class="aviso ? 'rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'sr-only'">{{ aviso }}</p>
-    <p v-if="cargando" role="status" class="py-10 text-center text-sm text-ink-muted">Cargando configuración…</p>
+    <Esqueleto v-if="cargando" tipo="detalle" texto="Cargando configuración…" class="py-10 text-center text-sm text-ink-muted" />
 
     <template v-else-if="cfg">
       <CoberturaZonas :total="cobertura.total" :asignadas="cobertura.asignadas" />

@@ -4,6 +4,11 @@ import { useRouter } from 'vue-router';
 import DataTable from '../../Components/ui/DataTable.vue';
 import SlaCountdown from '../../Components/ui/SlaCountdown.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
+import Buscador from '../../Components/movil/Buscador.vue';
+import Chips from '../../Components/movil/Chips.vue';
+import FilaCompacta from '../../Components/movil/FilaCompacta.vue';
+import { useEsMovil } from '../../composables/useDispositivo';
+import { coincide } from '../../utils/busqueda';
 import { useApi } from '../../composables/useApi';
 
 const router = useRouter();
@@ -45,6 +50,13 @@ const cargar = async () => {
   }
 };
 watch(filtro, cargar);
+
+// Móvil: el estatus lo filtra el servidor; el texto, al instante sobre la bandeja cargada.
+const esMovil = useEsMovil();
+const texto = ref('');
+const chips = ESTATUS.map(([valor, etiqueta]) => ({ valor, etiqueta }));
+const visibles = computed(() => (esMovil.value ? filas.value.filter((f) => coincide(texto.value, f.solicitante, f.razon_social, f.tipo)) : filas.value));
+const limpiarFiltros = () => { texto.value = ''; filtro.value = ''; };
 onMounted(cargar);
 </script>
 
@@ -52,10 +64,10 @@ onMounted(cargar);
   <div class="space-y-5">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-black text-ink">Solicitudes de organizador</h1>
-        <p class="text-sm text-ink-muted">Cotiza, revisa expedientes y aprueba recintos.</p>
+        <h1 class="titulo-pagina text-2xl font-black text-ink">Solicitudes de organizador</h1>
+        <p class="titulo-pagina text-sm text-ink-muted">Cotiza, revisa expedientes y aprueba recintos.</p>
       </div>
-      <div>
+      <div v-if="!esMovil">
         <label for="f-estatus" class="mb-1 block text-xs font-semibold text-ink">Estatus</label>
         <select id="f-estatus" v-model="filtro" class="field w-52">
           <option v-for="[v, l] in ESTATUS" :key="v" :value="v">{{ l }}</option>
@@ -65,8 +77,23 @@ onMounted(cargar);
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
 
-    <DataTable titulo="Solicitudes de organizador" :columnas="COLUMNAS" :filas="filas" :cargando="cargando" fila-clicable
+    <div v-if="esMovil" class="space-y-3">
+      <Buscador v-model="texto" etiqueta="Buscar solicitante o razón social" />
+      <Chips v-model="filtro" :opciones="chips" etiqueta="Estatus" />
+    </div>
+
+    <DataTable titulo="Solicitudes de organizador" :columnas="COLUMNAS" :filas="visibles" :cargando="cargando" fila-clicable
       vacio-titulo="No hay solicitudes con ese estatus" @fila="(f) => router.push({ name: 'AdminSolicitud', params: { id: f.id } })">
+      <template #fila-movil="{ fila }">
+        <FilaCompacta :titulo="fila.razon_social || fila.solicitante" :subtitulo="`${fila.solicitante} · ${fila.tipo} · ${fila.recintos} ${fila.recintos === 1 ? 'recinto' : 'recintos'}`" pulsable @abrir="router.push({ name: 'AdminSolicitud', params: { id: fila.id } })">
+          <template #insignias>
+            <StatusBadge dominio="solicitud" :valor="fila.estatus" />
+            <SlaCountdown v-if="fila.sla && !fila.sla.vencido" :hasta="fila.sla.vence_en" formato="largo" />
+            <span v-else-if="fila.sla?.vencido" class="badge-warn">Respuesta vencida</span>
+          </template>
+        </FilaCompacta>
+      </template>
+      <template #vacio-acciones><button type="button" class="btn-primary min-h-11 px-5 text-sm" @click="limpiarFiltros">Ver todas</button></template>
       <template #celda-estatus="{ fila }"><StatusBadge dominio="solicitud" :valor="fila.estatus" /></template>
       <template #celda-sla="{ fila }">
         <SlaCountdown v-if="fila.sla && !fila.sla.vencido" :hasta="fila.sla.vence_en" formato="largo" />

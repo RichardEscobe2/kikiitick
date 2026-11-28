@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../../Components/ui/Esqueleto.vue';
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { CircleCheck, CircleX } from 'lucide-vue-next';
@@ -36,11 +37,11 @@ onMounted(cargar);
 
 <template>
   <div class="mx-auto w-full max-w-3xl space-y-5">
-    <header><h1 class="text-2xl font-black text-ink">Publicación</h1><p class="text-sm text-ink-muted">Verifica los requisitos antes de poner el evento a la venta.</p></header>
+    <header><h1 class="titulo-pagina text-2xl font-black text-ink">Publicación</h1><p class="titulo-pagina text-sm text-ink-muted">Verifica los requisitos antes de poner el evento a la venta.</p></header>
     <EventoPasos actual="publicacion" />
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
-    <p v-if="cargando" role="status" class="py-10 text-center text-sm text-ink-muted">Revisando requisitos…</p>
+    <Esqueleto v-if="cargando" tipo="detalle" texto="Revisando requisitos…" class="py-10 text-center text-sm text-ink-muted" />
 
     <section v-else-if="lista" class="card p-6" aria-labelledby="t-check">
       <h2 id="t-check" class="mb-3 text-sm font-bold text-ink">Lista de verificación</h2>

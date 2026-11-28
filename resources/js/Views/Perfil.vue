@@ -125,7 +125,7 @@ onMounted(async () => {
     <header class="card flex items-center gap-4 p-6">
       <div class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-xl font-black text-brand-text" aria-hidden="true">{{ inicial }}</div>
       <div class="min-w-0">
-        <h1 class="text-xl font-extrabold text-ink">Mi perfil</h1>
+        <h1 class="titulo-pagina text-xl font-extrabold text-ink">Mi perfil</h1>
         <p class="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted"><span class="truncate">{{ user?.correo }}</span>
           <span v-if="correoVerificado" data-testid="correo-verificado" class="badge-ok"><BadgeCheck class="size-3.5" aria-hidden="true" /> Correo verificado</span>
         </p>

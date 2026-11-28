@@ -86,7 +86,8 @@ describe('Home', () => {
     });
 
     it('al contraer devuelve al usuario al título de la sección (sin animar con prefers-reduced-motion)', async () => {
-        window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+        // Solo «reducir movimiento»: responder que sí a toda consulta haría creer a las pruebas siguientes que están en móvil.
+        window.matchMedia = vi.fn((consulta) => ({ matches: consulta.includes('prefers-reduced-motion') }));
         const w = await montar();
         const scroll = vi.fn();
         w.find('#titulo-destacados').element.scrollIntoView = scroll;

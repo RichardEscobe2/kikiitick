@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { Armchair, CircleCheck, Share2, Ticket, TriangleAlert } from 'lucide-vue-next';
 import OrdenCard from '../Components/boletos/OrdenCard.vue';
@@ -78,8 +79,8 @@ onMounted(cargar);
   <div class="mx-auto w-full max-w-6xl px-4 py-5 escritorio:py-10">
     <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-black tracking-tight text-ink">Mis boletos</h1>
-        <p class="mt-1 text-sm text-ink-muted">Presenta el código QR de cada boleto en el acceso al evento.</p>
+        <h1 class="titulo-pagina text-3xl font-black tracking-tight text-ink">Mis boletos</h1>
+        <p class="titulo-pagina mt-1 text-sm text-ink-muted">Presenta el código QR de cada boleto en el acceso al evento.</p>
       </div>
       <dl v-if="!cargando && !error && ordenes.length" class="flex gap-3" data-testid="resumen">
         <div class="rounded-2xl border border-line bg-surface px-4 py-2.5">
@@ -94,7 +95,7 @@ onMounted(cargar);
       </dl>
     </header>
 
-    <p v-if="cargando" role="status" class="py-20 text-center text-sm font-medium text-ink-muted">Cargando tus boletos…</p>
+    <Esqueleto v-if="cargando" tipo="tarjetas" texto="Cargando tus boletos…" class="py-20 text-center text-sm font-medium text-ink-muted" />
 
     <div v-else-if="error" class="card p-8 text-center">
       <TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" />

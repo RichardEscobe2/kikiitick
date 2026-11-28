@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { Clock, Printer, Store, TriangleAlert } from 'lucide-vue-next';
@@ -36,11 +37,11 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto w-full max-w-md py-4">
-    <p v-if="cargando" role="status" class="py-20 text-center text-sm font-medium text-ink-muted">Cargando tu orden…</p>
+    <Esqueleto v-if="cargando" tipo="detalle" texto="Cargando tu orden…" class="py-20 text-center text-sm font-medium text-ink-muted" />
 
     <div v-else-if="error" class="card p-8 text-center">
       <TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" />
-      <h1 class="mb-1 text-lg font-bold text-ink">No pudimos encontrar la orden</h1>
+      <h1 class="titulo-pagina mb-1 text-lg font-bold text-ink">No pudimos encontrar la orden</h1>
       <p role="alert" class="mb-4 text-sm text-ink-muted">{{ error }}</p>
       <router-link to="/" class="btn-primary px-4 py-2 text-sm">Volver al inicio</router-link>
     </div>
@@ -48,7 +49,7 @@ onMounted(async () => {
     <template v-else>
       <header class="mb-6 text-center print:hidden">
         <Store class="mx-auto mb-2 size-10 text-brand-text" aria-hidden="true" />
-        <h1 class="text-2xl font-black text-ink">Pago en efectivo en OXXO</h1>
+        <h1 class="titulo-pagina text-2xl font-black text-ink">Pago en efectivo en OXXO</h1>
         <p class="mt-1 text-sm text-ink-muted">Resumen de tu orden {{ orden.folio }}</p>
       </header>
 

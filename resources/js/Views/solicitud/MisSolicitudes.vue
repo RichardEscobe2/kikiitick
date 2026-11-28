@@ -1,4 +1,5 @@
 <script setup>
+import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { FileText, TriangleAlert } from 'lucide-vue-next';
 import EmptyState from '../../Components/ui/EmptyState.vue';
@@ -30,7 +31,7 @@ onMounted(async () => {
 <template>
   <div class="mx-auto w-full max-w-3xl space-y-5">
     <header class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-black text-ink">Mis solicitudes</h1>
+      <h1 class="titulo-pagina text-2xl font-black text-ink">Mis solicitudes</h1>
       <router-link v-if="!cargando && !abierta" :to="{ name: 'SolicitudNueva' }" data-testid="nueva-solicitud" class="btn-primary px-4 py-2 text-sm">{{ etiquetaNueva }}</router-link>
     </header>
 
@@ -40,7 +41,7 @@ onMounted(async () => {
       Podrás enviar otra cuando se resuelva.
     </p>
 
-    <p v-if="cargando" role="status" class="py-16 text-center text-sm text-ink-muted">Cargando tus solicitudes…</p>
+    <Esqueleto v-if="cargando" texto="Cargando tus solicitudes…" class="py-16 text-center text-sm text-ink-muted" />
     <div v-else-if="error" class="card p-8 text-center">
       <TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" />
       <p role="alert" class="text-sm text-ink-muted">{{ error }}</p>

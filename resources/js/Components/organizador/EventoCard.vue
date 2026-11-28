@@ -1,9 +1,14 @@
 <script setup>
-import { BarChart3, MapPin, Pencil, Settings2, Trash2 } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { BarChart3, CircleCheck, MapPin, Pencil, Settings2, Trash2 } from 'lucide-vue-next';
 import StatusBadge from '../ui/StatusBadge.vue';
+import FilaCompacta from '../movil/FilaCompacta.vue';
+import HojaAcciones from '../movil/HojaAcciones.vue';
+import { useEsMovil } from '../../composables/useDispositivo';
 
 /** Un evento en la lista del organizador: fila (`vista="lista"`) o tarjeta vertical con portada (`vista="cuadricula"`). */
-defineProps({
+const props = defineProps({
   evento: { type: Object, required: true },
   vista: { type: String, default: 'lista', validator: (v) => ['lista', 'cuadricula'].includes(v) },
 });
@@ -12,10 +17,41 @@ const emit = defineEmits(['eliminar', 'finalizar']);
 const fecha = (f) => new Date(f).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 // RN-14: con butacas reservadas o vendidas no se elimina (y el servidor lo vuelve a verificar).
 const bloqueado = (e) => (e.resumen?.butacas_comprometidas ?? 0) > 0;
+
+// Móvil: fila compacta; las mismas acciones (y las mismas reglas) viven en la hoja inferior.
+const esMovil = useEsMovil();
+const router = esMovil.value ? useRouter() : null;
+const hoja = ref(false);
+const acciones = computed(() => {
+  const e = props.evento;
+
+  return [
+    ...(e.estatus === 'borrador' ? [{ id: 'configurar', etiqueta: 'Configurar zonas y tarifas', icono: Settings2 }] : []),
+    ...(e.estatus !== 'finalizado' ? [{ id: 'editar', etiqueta: 'Editar evento', icono: Pencil }] : []),
+    { id: 'ventas', etiqueta: 'Ver ventas', icono: BarChart3 },
+    ...(e.estatus === 'activo' ? [{ id: 'finalizar', etiqueta: 'Finalizar venta', icono: CircleCheck }] : []),
+    { id: 'eliminar', etiqueta: 'Eliminar evento', icono: Trash2, peligro: true, deshabilitada: bloqueado(e), nota: bloqueado(e) ? `${e.resumen.butacas_comprometidas} butacas reservadas o vendidas` : '' },
+  ];
+});
+const elegir = (id) => {
+  const e = props.evento;
+  if (id === 'eliminar' || id === 'finalizar') { emit(id, e); return; }
+  router.push({ name: { configurar: 'EventoZonas', editar: 'EventoEditar', ventas: 'OrganizadorVentasEvento' }[id], params: { id: e.id } });
+};
 </script>
 
 <template>
-  <li data-testid="evento" :data-vista="vista" :class="['card min-w-0', vista === 'lista' ? 'flex flex-wrap items-center justify-between gap-4 p-5' : 'flex flex-col overflow-hidden']">
+  <li v-if="esMovil" data-testid="evento" data-vista="movil" class="card min-w-0 overflow-hidden">
+    <FilaCompacta :titulo="evento.titulo" :subtitulo="`${fecha(evento.fecha_hora)} · ${evento.resumen.butacas} butacas`" :imagen="evento.imagen_url" menu pulsable @abrir="hoja = true" @menu="hoja = true">
+      <template #insignias>
+        <StatusBadge dominio="evento" :valor="evento.estatus" />
+        <span v-if="evento.resumen.butacas_sin_zona" class="badge-warn">{{ evento.resumen.butacas_sin_zona }} sin zona</span>
+        <span v-if="bloqueado(evento)" data-testid="bloqueo" class="badge-neutral">{{ evento.resumen.butacas_comprometidas }} comprometidas</span>
+      </template>
+    </FilaCompacta>
+    <HojaAcciones v-model="hoja" :titulo="evento.titulo" :subtitulo="evento.teatro?.nombre" :acciones="acciones" @elegir="elegir" />
+  </li>
+  <li v-else data-testid="evento" :data-vista="vista" :class="['card min-w-0', vista === 'lista' ? 'flex flex-wrap items-center justify-between gap-4 p-5' : 'flex flex-col overflow-hidden']">
     <img v-if="vista === 'cuadricula'" :src="evento.imagen_url" :alt="`Portada de ${evento.titulo}`" loading="lazy" class="h-36 w-full bg-surface-low object-cover" />
     <div :class="['min-w-0', vista === 'cuadricula' ? 'flex-1 space-y-1 p-4' : '']">
       <p class="flex flex-wrap items-center gap-2 font-bold text-ink"><span class="min-w-0 break-words">{{ evento.titulo }}</span> <StatusBadge dominio="evento" :valor="evento.estatus" /></p>

@@ -2,6 +2,9 @@
 import { computed } from 'vue';
 import { Building2, Calendar, MapPin, Search, Ticket } from 'lucide-vue-next';
 import { formatFechaHora, formatMxn } from '../../utils/format';
+import Buscador from '../movil/Buscador.vue';
+import Chips from '../movil/Chips.vue';
+import { useEsMovil } from '../../composables/useDispositivo';
 
 /**
  * Hero oscuro de dos columnas: a la izquierda el mensaje y el buscador (texto, fecha y ciudad); a la derecha
@@ -19,11 +22,36 @@ const props = defineProps({
 });
 const emit = defineEmits(['update:busqueda', 'update:fecha', 'update:ciudad', 'buscar']);
 
+const esMovil = useEsMovil();
+const chipsFecha = [{ valor: '', etiqueta: 'Cualquier fecha' }, { valor: 'hoy', etiqueta: 'Hoy' }, { valor: 'semana', etiqueta: 'Esta semana' }, { valor: 'mes', etiqueta: 'Este mes' }];
+const chipsCiudad = computed(() => [{ valor: '', etiqueta: 'Todas las ciudades' }, ...props.ciudades.map((c) => ({ valor: c, etiqueta: c }))]);
+
 const lugar = computed(() => [props.destacado?.teatro_nombre, props.destacado?.teatro_ciudad].filter(Boolean).join(', '));
 </script>
 
 <template>
-  <section class="relative overflow-hidden bg-night-0 text-white" aria-labelledby="titulo-home">
+  <!-- Móvil: portada limpia con búsqueda inmediata y píldoras; los resultados aparecen justo debajo. -->
+  <section v-if="esMovil" class="space-y-3 px-4 pt-4" aria-labelledby="titulo-home" data-testid="portada-movil">
+    <h1 id="titulo-home" class="text-2xl font-black leading-tight tracking-tight text-ink">¿Qué quieres vivir hoy?</h1>
+    <Buscador :model-value="busqueda" etiqueta="Buscar artistas, eventos o recintos" @update:model-value="(v) => emit('update:busqueda', v)" />
+    <Chips :model-value="fecha" :opciones="chipsFecha" etiqueta="Fecha" @update:model-value="(v) => emit('update:fecha', v)" />
+    <Chips v-if="ciudades.length > 1" :model-value="ciudad" :opciones="chipsCiudad" etiqueta="Ciudad" @update:model-value="(v) => emit('update:ciudad', v)" />
+    <router-link v-if="destacado && !busqueda" :to="{ name: 'EventoLanding', params: { id: destacado.id } }" data-testid="evento-destacado" class="relative block overflow-hidden rounded-3xl bg-night-1 text-white shadow-lift">
+      <img :src="destacado.imagen_url" alt="" class="aspect-[16/10] w-full object-cover" @error="$event.target.style.display = 'none'" />
+      <div class="absolute inset-0 bg-gradient-to-t from-night-0 via-night-0/50 to-transparent" aria-hidden="true"></div>
+      <div class="absolute inset-x-0 bottom-0 p-4">
+        <span class="badge bg-white/15 text-white ring-1 ring-white/30 backdrop-blur">Destacado · {{ etiquetaDe(destacado.categoria) }}</span>
+        <h2 class="mt-2 line-clamp-2 text-xl font-black leading-tight">{{ destacado.titulo }}</h2>
+        <p class="truncate text-xs text-indigo-100">{{ formatFechaHora(destacado.fecha_hora) }}<template v-if="lugar"> · {{ lugar }}</template></p>
+        <div class="mt-3 flex items-center justify-between gap-3">
+          <span class="btn-cta min-h-11 px-4 text-sm"><Ticket class="size-4" aria-hidden="true" /> Comprar boletos</span>
+          <span v-if="destacado.precio_desde" class="text-xs text-indigo-100">Desde <strong class="text-base text-white">{{ formatMxn(destacado.precio_desde, { sinCentavos: true }) }}</strong></span>
+        </div>
+      </div>
+    </router-link>
+  </section>
+
+  <section v-else class="relative overflow-hidden bg-night-0 text-white" aria-labelledby="titulo-home">
     <div class="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:px-8 lg:py-16">
       <!-- Mensaje y buscador -->
       <div>

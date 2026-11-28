@@ -5,7 +5,7 @@ description: Estándares de la app Android de KikiiTick (Kotlin, Material 3 y We
 
 # Senior Android Developer · KikiiTick WebView
 
-La web (Vue) es la interfaz; la app aporta lo nativo. El contrato con la web está en la skill `mobile-frontend-architect` §4.
+La web (Vue) es la interfaz; la app aporta lo nativo. El contrato con la web está en la skill `mobile-frontend-architect` §5.
 
 ## 0. Entorno local (Fedora)
 - Android Studio en `/opt/android-studio`; JDK **JBR 21**: `export JAVA_HOME=/opt/android-studio/jbr`.

@@ -48,8 +48,9 @@ def recorrer(browser, tema, ancho):
     sin_desborde(page, f"Home [{etiqueta}]")
 
     hero = page.locator('[data-testid="evento-destacado"]')
-    ok("Comprar boletos" in hero.inner_text() and "Ver detalles" in hero.inner_text(), f"Home [{etiqueta}]: destacado con «Comprar boletos» y «Ver detalles»")
-    caja_form = page.locator('section[aria-labelledby="titulo-home"] form').bounding_box()
+    movil = ancho < 768  # portada móvil: toda la tarjeta lleva al evento, sin «Ver detalles» aparte
+    ok("Comprar boletos" in hero.inner_text() and (movil or "Ver detalles" in hero.inner_text()), f"Home [{etiqueta}]: destacado con su acción de compra")
+    caja_form = page.locator('section[aria-labelledby="titulo-home"] [role="search"]' if movil else 'section[aria-labelledby="titulo-home"] form').bounding_box()
     caja_hero = hero.bounding_box()
     if ancho >= 1024:
         ok(caja_hero["x"] > caja_form["x"] + caja_form["width"] - 5, f"Home [{etiqueta}]: hero en dos columnas (buscador a la izquierda, destacado a la derecha)")
@@ -63,7 +64,7 @@ def recorrer(browser, tema, ancho):
     ok(page.locator('[role="group"][aria-label="Categorías"] button svg').count() == pills.count(), f"Home [{etiqueta}]: cada píldora con ícono")
     ok(page.locator("#titulo-destacados").inner_text() == "Eventos destacados", f"Home [{etiqueta}]: sección «Eventos destacados»")
     ok(page.locator("#titulo-destacados ~ div article, #titulo-destacados + div article").count() >= 0, f"Home [{etiqueta}]: encabezado de destacados")
-    tarjetas = page.locator('section[aria-labelledby="titulo-destacados"] .card-hover').count()
+    tarjetas = page.locator('section[aria-labelledby="titulo-destacados"] ' + ('[data-testid="tarjeta-evento"]' if movil else '.card-hover')).count()
     ok(tarjetas == 3, f"Home [{etiqueta}]: 3 tarjetas de eventos destacados ({tarjetas})")
     proximos = page.locator('[data-testid="proximo-evento"]').count()
     ok(proximos >= 1, f"Home [{etiqueta}]: «Próximos eventos» con insignia de fecha ({proximos})")
@@ -78,7 +79,10 @@ def recorrer(browser, tema, ancho):
     pills.nth(1).click()
     ok(pills.nth(1).get_attribute("aria-pressed") == "true", f"Home [{etiqueta}]: píldora filtra y queda presionada")
     pills.nth(0).click()
-    ciudades = page.locator('section[aria-labelledby="titulo-home"] select').nth(1).locator("option").all_inner_texts()
+    if movil:
+        ciudades = page.locator('[role="radiogroup"][aria-label="Ciudad"] button').all_inner_texts()
+    else:
+        ciudades = page.locator('section[aria-labelledby="titulo-home"] select').nth(1).locator("option").all_inner_texts()
     ok(len(ciudades) >= 3 and ciudades[0] == "Todas las ciudades", f"Home [{etiqueta}]: ciudades reales en el buscador {ciudades}")
     consola_limpia(page, f"Home [{etiqueta}]")
 

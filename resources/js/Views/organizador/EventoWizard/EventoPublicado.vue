@@ -21,7 +21,7 @@ onMounted(async () => {
 <template>
   <div class="mx-auto w-full max-w-xl space-y-5 text-center">
     <CircleCheck class="mx-auto size-12 text-cta dark:text-emerald-300" aria-hidden="true" />
-    <h1 class="text-2xl font-black text-ink">¡Tu evento ya está a la venta!</h1>
+    <h1 class="titulo-pagina text-2xl font-black text-ink">¡Tu evento ya está a la venta!</h1>
     <section class="card space-y-4 p-6">
       <div v-if="qr" class="mx-auto w-fit rounded-xl bg-white p-2"><img :src="qr" alt="Código QR con el enlace público del evento" class="size-48" /></div>
       <p class="break-all rounded-xl bg-surface-low p-3 font-mono text-sm text-ink" data-testid="enlace">{{ enlace }}</p>
