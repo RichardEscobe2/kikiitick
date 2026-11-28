@@ -18,7 +18,11 @@ abstract class NotificacionSolicitud extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(protected readonly int $solicitudId)
+    /**
+     * `$solicitudId` NO es `readonly` a propósito: al restaurar el trabajo de la cola, `SerializesModels` asigna las
+     * propiedades desde la subclase y PHP 8.3 no permite inicializar así un `readonly` heredado.
+     */
+    public function __construct(protected int $solicitudId)
     {
         $this->afterCommit(); // solo se encola cuando la transacción en curso confirma
     }

@@ -41,6 +41,12 @@ return [
         // Firma secreta de "Tus integraciones" > Webhooks, usada para validar que las
         // notificaciones a /api/pagos/webhook realmente provienen de Mercado Pago.
         'webhook_secret' => env('MERCADOPAGO_WEBHOOK_SECRET'),
+        // Prefijo de `external_reference`, ÚNICO por instalación que comparta la cuenta (p. ej. «prod-», «local-»).
+        // Vacío = se deriva de APP_ENV.
+        'reference_prefix' => env('MERCADOPAGO_REFERENCE_PREFIX', ''),
+        // Las órdenes creadas antes de este instante se enviaron con la referencia numérica y aún se aceptan así
+        // (siempre con fecha y monto verificados). Vacío = no se acepta ninguna referencia sin prefijo.
+        'reference_legacy_until' => env('MERCADOPAGO_REFERENCE_LEGACY_UNTIL', '2026-12-05T00:00:00Z'),
     ],
 
 ];

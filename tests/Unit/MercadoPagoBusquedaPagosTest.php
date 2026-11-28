@@ -15,6 +15,8 @@ class MercadoPagoBusquedaPagosTest extends TestCase
     {
         $v = new Venta;
         $v->id = $id;
+        $v->monto_total = 100;
+        $v->created_at = now()->subHour();
 
         return $v;
     }
@@ -24,7 +26,10 @@ class MercadoPagoBusquedaPagosTest extends TestCase
         $r = new PaymentSearchResult;
         $r->id = $id;
         $r->status = $status;
-        $r->external_reference = $ref;
+        $r->external_reference = (new MercadoPagoService)->referencia($this->venta((int) $ref));
+        $r->transaction_amount = 100.0;
+        $r->currency_id = 'MXN';
+        $r->date_created = now()->format('Y-m-d\TH:i:s.vP');
 
         return $r;
     }

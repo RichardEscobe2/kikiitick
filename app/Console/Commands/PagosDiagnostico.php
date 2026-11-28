@@ -46,6 +46,7 @@ class PagosDiagnostico extends Command
             $this->linea(true, 'MERCADOPAGO_WEBHOOK_SECRET', 'presente');
         }
 
+        $this->line('  · Prefijo de external_reference: '.$mercadoPago->prefijoReferencia().' (debe ser distinto en cada instalación que use esta cuenta)');
         $this->line('  · MERCADOPAGO_PUBLIC_KEY: '.($publica === '' ? 'ausente' : 'presente').' (no se usa con Checkout Pro; solo haría falta con Bricks)');
         $this->newLine();
 

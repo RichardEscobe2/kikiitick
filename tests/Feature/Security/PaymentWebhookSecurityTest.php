@@ -59,9 +59,10 @@ class PaymentWebhookSecurityTest extends TestCase
         $p = new Payment;
         $p->id = 555;
         $p->status = $estatus;
-        $p->external_reference = (string) ($ref ?? $this->venta->id);
+        $p->external_reference = $this->app->make(MercadoPagoService::class)->referencia($ref === null ? $this->venta : (new Venta)->forceFill(['id' => $ref]));
         $p->transaction_amount = $monto;
         $p->currency_id = $moneda;
+        $p->date_created = now()->format('Y-m-d\TH:i:s.vP');
 
         return $p;
     }

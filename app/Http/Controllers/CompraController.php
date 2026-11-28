@@ -163,7 +163,7 @@ class CompraController extends Controller
 
         // 🛡️ BOLA: el payment_id de la URL debe corresponder exactamente a esta
         // venta — si no coincide (id ajeno, manipulado, o de otra orden), se ignora.
-        if ((string) $pago->external_reference !== (string) $venta->id) {
+        if (! $this->mercadoPago->esReferenciaDe((string) $pago->external_reference, $venta)) {
             return;
         }
 
@@ -470,7 +470,7 @@ class CompraController extends Controller
         }
 
         if ($pago->status === 'approved' && $pago->external_reference) {
-            $venta = Venta::find((int) $pago->external_reference);
+            $venta = $this->mercadoPago->ventaDeReferencia((string) $pago->external_reference);
 
             // Idempotente y a prueba de montos manipulados: solo confirma si lo cobrado es el total de la orden.
             if ($venta && $this->mercadoPago->coincideConVenta($pago, $venta)) {
