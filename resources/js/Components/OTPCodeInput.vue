@@ -12,7 +12,7 @@
       maxlength="1"
       :disabled="disabled"
       :aria-label="`Dígito ${i + 1} del código`"
-      class="w-11 h-14 sm:w-12 sm:h-14 text-center text-xl font-bold text-ink bg-surface-low border-2 border-line rounded-2xl focus:bg-surface focus:border-brand focus:ring-4 focus:ring-brand/20 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150"
+      class="w-full min-w-0 max-w-12 h-14 text-center text-xl font-bold text-ink bg-surface-low border-2 border-line rounded-2xl focus:bg-surface focus:border-brand focus:ring-4 focus:ring-brand/20 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150"
       @input="onInput(i, $event)"
       @keydown.backspace="onBackspace(i)"
       @focus="$event.target.select()"

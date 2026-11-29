@@ -4,10 +4,11 @@ import { CircleCheck } from 'lucide-vue-next';
 import FormField from '../ui/FormField.vue';
 import AccionesFormulario from './AccionesFormulario.vue';
 import VerificarTelefono from './VerificarTelefono.vue';
+import CampoTelefono from './CampoTelefono.vue';
 import { useApi } from '../../composables/useApi';
 import { useAuth } from '../../composables/useAuth';
 import { PATRON_NOMBRE, onKeydownNombre, sanearNombre } from '../../composables/useSaneoFormulario';
-import { MENSAJE_TELEFONO, PATRON_TELEFONO_PERFIL, mostrarTelefono, sanearTelefonoPerfil } from '../../utils/telefono';
+import { errorTelefono, normalizarTelefono } from '../../utils/telefono';
 
 /** Nombre y teléfono del propio usuario, con la verificación por Telegram. */
 const api = useApi();
@@ -21,13 +22,14 @@ const falloPersonal = ref('');
 
 // Cada campo sigue solo a su dato: verificar el teléfono no borra un nombre que se esté editando.
 watch(() => user.value?.nombre, (v) => { personal.nombre = v || ''; }, { immediate: true });
-watch(() => user.value?.telefono, (v) => { personal.telefono = mostrarTelefono(v); }, { immediate: true });
+watch(() => user.value?.telefono, (v) => { personal.telefono = normalizarTelefono(v) ?? v ?? ''; }, { immediate: true });
 
 const validarPersonal = () => {
   Object.keys(errPersonal).forEach((k) => delete errPersonal[k]);
   if (!personal.nombre.trim()) errPersonal.nombre = 'El nombre es obligatorio.';
   else if (!PATRON_NOMBRE.test(personal.nombre)) errPersonal.nombre = 'Solo letras y espacios (sin números ni símbolos).';
-  if (personal.telefono && !PATRON_TELEFONO_PERFIL.test(personal.telefono)) errPersonal.telefono = MENSAJE_TELEFONO;
+  const falloTelefono = errorTelefono(personal.telefono);
+  if (falloTelefono) errPersonal.telefono = falloTelefono;
 
   return Object.keys(errPersonal).length === 0;
 };
@@ -49,9 +51,9 @@ const guardarPersonal = async () => {
   }
 };
 
-// Un mensaje de éxito deja de ser cierto en cuanto se vuelve a editar.
+// Un mensaje de éxito deja de ser cierto en cuanto se vuelve a editar; el error del teléfono, al corregirlo.
 watch(personal, () => { okPersonal.value = ''; });
-
+watch(() => personal.telefono, () => { delete errPersonal.telefono; });
 </script>
 
 <template>
@@ -63,9 +65,8 @@ watch(personal, () => { okPersonal.value = ''; });
             @keydown="onKeydownNombre" @input="personal.nombre = sanearNombre($event.target.value)" />
         </FormField>
         <div class="min-w-0">
-          <FormField v-slot="{ id, describedby, invalid }" label="Teléfono (10 dígitos o +prefijo)" :error="errPersonal.telefono">
-            <input :id="id" :value="personal.telefono" type="tel" inputmode="tel" maxlength="16" autocomplete="tel" class="field tabular" :aria-invalid="invalid" :aria-describedby="describedby"
-              @input="personal.telefono = $event.target.value = sanearTelefonoPerfil($event.target.value)" />
+          <FormField v-slot="{ id, describedby, invalid }" label="Teléfono" :error="errPersonal.telefono">
+            <CampoTelefono :id="id" v-model="personal.telefono" :describedby="describedby" :invalid="invalid" />
           </FormField>
           <VerificarTelefono :telefono="personal.telefono" />
         </div>

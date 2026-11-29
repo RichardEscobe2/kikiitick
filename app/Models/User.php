@@ -49,6 +49,7 @@ class User extends Authenticatable
         'remember_token',
         'telegram_chat_id',
         'telefono_hash',
+        'telegram_telefono_hash',
     ];
 
     /**

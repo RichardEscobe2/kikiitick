@@ -8,6 +8,7 @@ use App\Support\Telefono;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -38,7 +39,7 @@ class TelefonoTelegramTest extends TestCase
     {
         $this->ip++;
 
-        return $this->actingAs($u ?? $this->u)->withServerVariables(['REMOTE_ADDR' => "10.30.{$this->ip}.1"])
+        return $this->actingAs(($u ?? $this->u)->fresh())->withServerVariables(['REMOTE_ADDR' => "10.30.{$this->ip}.1"])
             ->postJson('/api/perfil/telefono/iniciar-verificacion', $telefono === null ? [] : ['telefono' => $telefono]);
     }
 
@@ -61,6 +62,57 @@ class TelefonoTelegramTest extends TestCase
         $this->bot(['contact' => ['user_id' => $usuarioDelContacto, 'phone_number' => $numero]])->assertOk();
     }
 
+    private function confirmar(string $codigo, ?User $u = null)
+    {
+        $this->ip++;
+
+        return $this->actingAs(($u ?? $this->u)->fresh())->withServerVariables(['REMOTE_ADDR' => "10.31.{$this->ip}.1"])
+            ->postJson('/api/perfil/telefono/confirmar-codigo', ['codigo' => $codigo]);
+    }
+
+    private function reenviar()
+    {
+        $this->ip++;
+
+        return $this->actingAs($this->u->fresh())->withServerVariables(['REMOTE_ADDR' => "10.32.{$this->ip}.1"])
+            ->postJson('/api/perfil/telefono/reenviar-codigo');
+    }
+
+    private function estado()
+    {
+        return $this->actingAs($this->u->fresh())->getJson('/api/perfil/telefono/estado');
+    }
+
+    /** El último código que el bot escribió en el chat. */
+    private function codigo(): string
+    {
+        foreach (array_reverse($this->enviados()) as $m) {
+            if (preg_match('/es: \*(\d{6})\*/', (string) ($m['text'] ?? ''), $c)) {
+                return $c[1];
+            }
+        }
+        $this->fail('El bot no ha enviado ningún código.');
+    }
+
+    private function otro(string $codigo): string
+    {
+        return $codigo === '111111' ? '222222' : '111111';
+    }
+
+    /** Abre el bot, comparte el contacto y devuelve el código recibido. */
+    private function recibirCodigo(string $telefono = '+525512345678'): string
+    {
+        $this->start($this->iniciar($telefono)->assertCreated()->json());
+        $this->compartir($telefono);
+
+        return $this->codigo();
+    }
+
+    private function verificar(string $telefono = '+525512345678'): void
+    {
+        $this->confirmar($this->recibirCodigo($telefono))->assertOk();
+    }
+
     /** @return list<array<string,mixed>> */
     private function enviados(): array
     {
@@ -76,17 +128,15 @@ class TelefonoTelegramTest extends TestCase
 
     // ───────── Inicio desde el perfil ─────────
 
-    public function test_iniciar_devuelve_el_enlace_y_el_codigo_sin_guardarlos_en_claro(): void
+    public function test_sin_chat_vinculado_iniciar_devuelve_solo_el_enlace_y_no_envia_nada(): void
     {
-        $r = $this->iniciar()->assertCreated()->assertJsonPath('expires_in', 600)->assertJsonPath('telefono', '+525512345678')->json();
+        $r = $this->iniciar()->assertCreated()->assertJsonPath('modo', 'abrir')->assertJsonPath('expires_in', 600)->assertJsonPath('telefono', '+525512345678')->json();
 
         $this->assertMatchesRegularExpression('#^https://t\.me/KikiiTickBot\?start=[A-Za-z0-9]{32}$#', $r['deep_link']);
-        $this->assertMatchesRegularExpression('/^\d{6}$/', $r['codigo_manual']);
         $token = substr($r['deep_link'], -32);
         $fila = DB::table('telefono_verificaciones')->first();
         $this->assertSame(hash('sha256', $token), $fila->token_hash);
-        $this->assertNotSame($r['codigo_manual'], $fila->codigo_otp_hash);
-        $this->assertSame(64, strlen($fila->codigo_otp_hash));
+        $this->assertNull($fila->codigo_hash);
         foreach ((array) $fila as $valor) {
             $this->assertStringNotContainsString($token, (string) $valor);
             $this->assertStringNotContainsString('5512345678', (string) $valor);
@@ -108,7 +158,7 @@ class TelefonoTelegramTest extends TestCase
 
     public static function numerosInvalidos(): array
     {
-        return ['corto' => ['12345'], 'letras' => ['55abc45678'], 'sin prefijo' => ['525512345678'], 'cero' => ['+05512345678']];
+        return ['corto' => ['12345'], 'letras' => ['55abc45678'], 'sin prefijo' => ['525512345678'], 'cero' => ['+05512345678'], 'México incompleto' => ['+52551234567']];
     }
 
     #[DataProvider('numerosInvalidos')]
@@ -163,7 +213,7 @@ class TelefonoTelegramTest extends TestCase
         $this->assertStringContainsString('ana•••@gmail.com', $m['text']);
         $this->assertTrue($m['reply_markup']['keyboard'][0][0]['request_contact']);
         $this->assertTrue($m['reply_markup']['one_time_keyboard']);
-        $this->actingAs($this->u)->getJson('/api/perfil/telefono/estado')->assertJsonPath('pendiente.bot_abierto', true)->assertJsonPath('verificado', false);
+        $this->actingAs($this->u)->getJson('/api/perfil/telefono/estado')->assertJsonPath('pendiente.paso', 'contacto')->assertJsonPath('verificado', false);
     }
 
     public static function formatosDeTelegram(): array
@@ -172,34 +222,231 @@ class TelefonoTelegramTest extends TestCase
     }
 
     #[DataProvider('formatosDeTelegram')]
-    public function test_el_contacto_propio_que_coincide_verifica_el_telefono(string $formato): void
+    public function test_el_contacto_propio_que_coincide_envia_el_codigo_sin_verificar_todavia(string $formato): void
+    {
+        $this->start($this->iniciar()->json());
+        $this->compartir($formato);
+
+        $texto = $this->ultimoTexto();
+        $this->assertMatchesRegularExpression('/^🔐 Tu código de verificación de KikiiTick para el número \+525512345678 es: \*\d{6}\*\. Válido por 10 minutos\./u', $texto);
+        $this->assertNull($this->u->fresh()->telefono_verificado_at, 'falta escribirlo en KikiiTick');
+        $this->assertNull($this->u->fresh()->telegram_chat_id);
+
+        $fila = TelefonoVerificacion::first();
+        $this->assertTrue(Hash::check($this->codigo(), $fila->codigo_hash));
+        $this->assertStringNotContainsString($this->codigo(), (string) json_encode(DB::table('telefono_verificaciones')->first()));
+        $this->estado()->assertJsonPath('pendiente.paso', 'codigo')->assertJsonPath('pendiente.codigo_activo', true)->assertJsonPath('pendiente.intentos_restantes', 5);
+    }
+
+    public function test_el_codigo_correcto_verifica_guarda_y_avisa_por_telegram(): void
+    {
+        $codigo = $this->recibirCodigo();
+
+        $respuesta = $this->confirmar($codigo)->assertOk()->assertJsonPath('user.telefono', '+525512345678');
+
+        $this->assertNotNull($respuesta->json('user.telefono_verificado_at'));
+        $u = $this->u->fresh();
+        $this->assertSame(['+525512345678', (string) self::CHAT, 'anaruiz'], [$u->telefono, $u->telegram_chat_id, $u->telegram_username]);
+        $this->assertSame(Telefono::huella('+525512345678'), $u->telefono_hash);
+        $this->assertSame(Telefono::huella('+525512345678'), $u->telegram_telefono_hash);
+        $this->assertSame('✅ Número verificado en KikiiTick', $this->ultimoTexto());
+        $fila = TelefonoVerificacion::first();
+        $this->assertNotNull($fila->verified_at);
+        $this->assertNull($fila->codigo_hash);
+        $this->estado()->assertJsonPath('verificado', true)->assertJsonPath('pendiente', null);
+        $this->actingAs($u)->getJson('/api/perfil/seguridad')->assertJsonPath('canal', 'telegram');
+
+        // De un solo uso.
+        $this->confirmar($codigo)->assertStatus(422)->assertJsonValidationErrorFor('codigo');
+    }
+
+    public function test_un_numero_nuevo_se_aplica_solo_al_confirmar_el_codigo(): void
+    {
+        $codigo = $this->recibirCodigo('+525599990000');
+        $this->assertSame('+525512345678', $this->u->fresh()->telefono);
+
+        $this->confirmar($codigo)->assertOk();
+
+        $this->assertSame('+525599990000', $this->u->fresh()->telefono);
+    }
+
+    public function test_un_codigo_equivocado_se_rechaza_y_descuenta_intentos(): void
+    {
+        $codigo = $this->recibirCodigo();
+
+        $this->confirmar($this->otro($codigo))->assertStatus(422)->assertJsonPath('errors.codigo.0', 'El código no es correcto. Te quedan 4 intentos.');
+        $this->assertNull($this->u->fresh()->telefono_verificado_at);
+        $this->confirmar($codigo)->assertOk();
+    }
+
+    public function test_al_quinto_codigo_equivocado_el_codigo_se_destruye(): void
+    {
+        $codigo = $this->recibirCodigo();
+        for ($i = 0; $i < 4; $i++) {
+            $this->confirmar($this->otro($codigo))->assertStatus(422);
+        }
+        $this->confirmar($this->otro($codigo))->assertStatus(422)->assertJsonPath('errors.codigo.0', 'Demasiados intentos. Ese código ya no sirve: pide uno nuevo.');
+
+        $this->confirmar($codigo)->assertStatus(422);
+        $this->assertNull($this->u->fresh()->telefono_verificado_at);
+        $this->assertNull(TelefonoVerificacion::first()->codigo_hash);
+        $this->estado()->assertJsonPath('pendiente.codigo_activo', false);
+
+        // Con un código nuevo (tras 60 s) vuelve a poderse.
+        $this->travel(61)->seconds();
+        $this->reenviar()->assertOk();
+        $this->confirmar($this->codigo())->assertOk();
+    }
+
+    public function test_el_codigo_vence_a_los_10_minutos_y_se_puede_pedir_otro(): void
+    {
+        $codigo = $this->recibirCodigo();
+        $this->travel(10)->minutes();
+        $this->travel(1)->seconds();
+
+        $this->confirmar($codigo)->assertStatus(422)->assertJsonPath('errors.codigo.0', 'El código venció o ya no sirve. Pide uno nuevo.');
+        $this->reenviar()->assertOk();
+        $this->confirmar($this->codigo())->assertOk();
+    }
+
+    public function test_reenviar_espera_60_segundos_y_anula_el_codigo_anterior(): void
+    {
+        $viejo = $this->recibirCodigo();
+        $this->reenviar()->assertStatus(429)->assertHeader('Retry-After')->assertJsonStructure(['reenviar_en']);
+        $this->travel(61)->seconds();
+        $this->reenviar()->assertOk()->assertJsonPath('reenviar_en', 60);
+        $nuevo = $this->codigo();
+
+        if ($viejo !== $nuevo) {
+            $this->confirmar($viejo)->assertStatus(422);
+        }
+        $this->confirmar($nuevo)->assertOk();
+    }
+
+    public function test_no_se_envian_mas_de_cinco_codigos_por_hora(): void
+    {
+        $this->recibirCodigo();
+        for ($i = 0; $i < 4; $i++) {
+            $this->travel(61)->seconds();
+            $this->reenviar()->assertOk();
+        }
+        $this->travel(61)->seconds();
+
+        $this->reenviar()->assertStatus(429)->assertHeader('Retry-After', '3600');
+        $this->iniciar()->assertStatus(429);
+
+        $this->travel(61)->minutes();
+        $this->iniciar()->assertCreated();
+    }
+
+    public function test_sin_haber_compartido_el_contacto_no_hay_codigo_que_confirmar_ni_reenviar(): void
+    {
+        $this->confirmar('123456')->assertStatus(422);
+        $this->reenviar()->assertStatus(409);
+        $this->start($this->iniciar()->json());
+
+        $this->confirmar('123456')->assertStatus(422)->assertJsonPath('errors.codigo.0', 'Primero abre el bot y comparte tu número para recibir el código.');
+        $this->reenviar()->assertStatus(409);
+        $this->confirmar('12345')->assertStatus(422);
+        $this->confirmar('abcdef')->assertStatus(422);
+    }
+
+    public function test_el_codigo_de_una_cuenta_no_sirve_en_otra(): void
+    {
+        $codigo = $this->recibirCodigo();
+        $otra = User::factory()->create(['telefono' => '5500002222']);
+
+        $this->confirmar($codigo, $otra)->assertStatus(422);
+
+        $this->assertNull($otra->fresh()->telefono_verificado_at);
+        $this->assertNull($this->u->fresh()->telefono_verificado_at);
+    }
+
+    public function test_si_el_bot_no_puede_entregar_el_codigo_no_queda_ninguno(): void
+    {
+        $this->start($this->iniciar()->json());
+        Http::swap(new Factory);
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => false], 403)]);
+
+        $this->compartir('+525512345678');
+
+        $this->assertNull(TelefonoVerificacion::first()->codigo_hash);
+        $this->travel(1)->seconds();
+        $this->reenviar()->assertStatus(503);
+    }
+
+    // ───────── Chat ya vinculado ─────────
+
+    public function test_un_numero_ya_demostrado_por_ese_chat_recibe_el_codigo_directo(): void
+    {
+        $this->verificar();
+        // La persona cambia a otro número sin verificarlo y vuelve al anterior.
+        $this->ip++;
+        $this->actingAs($this->u->fresh())->patchJson('/api/user/perfil', ['nombre' => 'Ana Ruiz', 'telefono' => '5500001111'])->assertOk();
+        $this->actingAs($this->u->fresh())->patchJson('/api/user/perfil', ['nombre' => 'Ana Ruiz', 'telefono' => '5512345678'])->assertOk();
+        $this->assertNull($this->u->fresh()->telefono_verificado_at);
+        $this->travel(61)->seconds();
+        $antes = count($this->enviados());
+
+        $this->iniciar()->assertCreated()->assertJsonPath('modo', 'codigo');
+
+        $this->assertCount($antes + 1, $this->enviados());
+        $this->assertSame((string) self::CHAT, $this->enviados()[$antes]['chat_id']);
+        $this->confirmar($this->codigo())->assertOk();
+    }
+
+    public function test_un_numero_distinto_al_demostrado_vuelve_a_pedir_el_contacto(): void
+    {
+        $this->verificar();
+        $this->travel(61)->seconds();
+
+        $this->iniciar('5599990000')->assertCreated()->assertJsonPath('modo', 'contacto');
+
+        $this->assertStringContainsString('Toca el botón', $this->ultimoTexto());
+        $this->assertNull(TelefonoVerificacion::first()->codigo_hash);
+        $this->compartir('+525512345678');   // el contacto sigue siendo el número anterior
+        $this->assertStringContainsString('no coincide', $this->ultimoTexto());
+        $this->assertNull(TelefonoVerificacion::first()->codigo_hash);
+    }
+
+    public function test_tras_cambiar_de_cuenta_de_telegram_el_chat_nuevo_demuestra_el_numero(): void
+    {
+        $this->verificar();
+        $this->u->forceFill(['telefono_verificado_at' => null])->save();
+        $this->travel(61)->seconds();
+        $r = $this->iniciar()->assertJsonPath('modo', 'codigo')->json();
+
+        $this->bot(['text' => '/start '.substr($r['deep_link'], -32)], chat: 1000)->assertOk();
+
+        $this->assertStringContainsString('Toca el botón', $this->ultimoTexto());
+        $this->assertNull(TelefonoVerificacion::first()->codigo_hash);
+        $this->bot(['contact' => ['user_id' => self::YO, 'phone_number' => '+525512345678']], chat: 1000)->assertOk();
+        $this->confirmar($this->codigo())->assertOk();
+        $this->assertSame('1000', $this->u->fresh()->telegram_chat_id);
+    }
+
+    public function test_si_el_chat_vinculado_ya_no_recibe_mensajes_se_vuelve_al_enlace(): void
+    {
+        $this->verificar();
+        $this->u->forceFill(['telefono_verificado_at' => null])->save();
+        $this->travel(61)->seconds();
+        Http::swap(new Factory);
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => false], 403)]);
+
+        $this->iniciar()->assertCreated()->assertJsonPath('modo', 'abrir');
+
+        $this->assertNull(TelefonoVerificacion::first()->chat_id);
+    }
+
+    public function test_un_enlace_ya_abierto_no_sirve_en_otra_conversacion(): void
     {
         $r = $this->iniciar()->json();
         $this->start($r);
-        $this->compartir($formato);
 
-        $u = $this->u->fresh();
-        $this->assertNotNull($u->telefono_verificado_at);
-        $this->assertSame(['+525512345678', (string) self::CHAT, 'anaruiz'], [$u->telefono, $u->telegram_chat_id, $u->telegram_username]);
-        $this->assertSame(Telefono::huella('+525512345678'), $u->telefono_hash);
-        $this->assertSame('✅ Tu teléfono quedó verificado en KikiiTick.', $this->ultimoTexto());
-        $this->assertNotNull(TelefonoVerificacion::first()->verified_at);
-        $this->actingAs($u)->getJson('/api/perfil/telefono/estado')->assertJsonPath('verificado', true)->assertJsonPath('pendiente', null);
-        $this->actingAs($u)->getJson('/api/perfil/seguridad')->assertJsonPath('canal', 'telegram');
+        $this->bot(['text' => '/start '.substr($r['deep_link'], -32)], chat: 1000)->assertOk();
 
-        // El enlace ya se usó.
-        $this->start($r);
-        $this->assertStringContainsString('venció o no existe', $this->ultimoTexto());
-    }
-
-    public function test_un_numero_nuevo_se_aplica_solo_al_verificarlo(): void
-    {
-        $this->start($this->iniciar('5599990000')->json());
-        $this->assertSame('+525512345678', $this->u->fresh()->telefono);
-
-        $this->compartir('+525599990000');
-
-        $this->assertSame('+525599990000', $this->u->fresh()->telefono);
+        $this->assertStringContainsString('otra conversación', $this->ultimoTexto());
+        $this->assertSame((string) self::CHAT, TelefonoVerificacion::first()->chat_id);
     }
 
     public function test_el_contacto_de_otra_persona_no_sirve(): void
@@ -225,7 +472,7 @@ class TelefonoTelegramTest extends TestCase
         $this->assertNull($this->u->fresh()->telefono_verificado_at);
 
         $this->compartir('+525512345678');
-        $this->assertNotNull($this->u->fresh()->telefono_verificado_at);
+        $this->confirmar($this->codigo())->assertOk();
     }
 
     public function test_los_mismos_ultimos_10_digitos_de_otro_pais_no_bastan(): void
@@ -233,7 +480,7 @@ class TelefonoTelegramTest extends TestCase
         $this->start($this->iniciar()->json());
         $this->compartir('+15512345678');
 
-        $this->assertNull($this->u->fresh()->telefono_verificado_at);
+        $this->assertNull(TelefonoVerificacion::first()->codigo_hash);
     }
 
     public function test_al_quinto_contacto_equivocado_la_solicitud_muere(): void
@@ -260,44 +507,27 @@ class TelefonoTelegramTest extends TestCase
         $this->start($r);
         $this->travel(11)->minutes();
         $this->compartir('+525512345678');
+        $this->assertNull(TelefonoVerificacion::first()->codigo_hash);
         $this->assertStringContainsString('ya venció', $this->ultimoTexto());
         $this->assertNull($this->u->fresh()->telefono_verificado_at);
-    }
-
-    public function test_el_codigo_manual_equivale_al_enlace_pero_sigue_exigiendo_el_contacto(): void
-    {
-        $r = $this->iniciar()->json();
-
-        $this->bot(['text' => "/verificar {$r['codigo_manual']}"])->assertOk();
-        $this->assertNull($this->u->fresh()->telefono_verificado_at, 'el código solo no verifica');
-        $this->compartir('+525512345678');
-
-        $this->assertNotNull($this->u->fresh()->telefono_verificado_at);
-    }
-
-    public function test_adivinar_codigos_se_frena_por_conversacion(): void
-    {
-        $r = $this->iniciar()->json();
-        $malo = $r['codigo_manual'] === '000000' ? '000001' : '000000';
-        for ($i = 0; $i < 5; $i++) {
-            $this->bot(['text' => "/verificar {$malo}"])->assertOk();
-        }
-
-        $this->bot(['text' => "/verificar {$r['codigo_manual']}"])->assertOk();
-
-        $this->assertStringContainsString('Demasiados intentos', $this->ultimoTexto());
-        $this->assertNull(TelefonoVerificacion::first()->chat_id);
     }
 
     public function test_si_otra_cuenta_verifico_el_numero_mientras_tanto_no_se_duplica(): void
     {
         $this->start($this->iniciar()->json());
-        User::factory()->create(['telefono' => '5512345678'])->forceFill(['telefono_verificado_at' => now()])->save();
+        $otra = User::factory()->create(['telefono' => '5512345678']);
+        $otra->forceFill(['telefono_verificado_at' => now()])->save();
 
         $this->compartir('+525512345678');
-
-        $this->assertNull($this->u->fresh()->telefono_verificado_at);
         $this->assertStringContainsString('otra cuenta', $this->ultimoTexto());
+
+        $otra->forceFill(['telefono_verificado_at' => null])->save();
+        $this->travel(61)->seconds();
+        $codigo = $this->recibirCodigo();
+        $otra->forceFill(['telefono_verificado_at' => now()])->save();   // se adelanta entre el código y la confirmación
+
+        $this->confirmar($codigo)->assertStatus(422)->assertJsonPath('errors.codigo.0', 'Ese número ya está verificado en otra cuenta.');
+        $this->assertNull($this->u->fresh()->telefono_verificado_at);
     }
 
     public function test_ignora_grupos_y_responde_200_aunque_telegram_falle(): void
@@ -315,8 +545,7 @@ class TelefonoTelegramTest extends TestCase
 
     public function test_desvincular_quita_la_verificacion_y_conserva_el_numero(): void
     {
-        $this->start($this->iniciar()->json());
-        $this->compartir('+525512345678');
+        $this->verificar();
 
         $this->actingAs($this->u->fresh())->deleteJson('/api/perfil/telefono')->assertOk();
 
@@ -325,6 +554,7 @@ class TelefonoTelegramTest extends TestCase
         $this->assertNull($u->telefono_verificado_at);
         $this->assertNull($u->telegram_chat_id);
         $this->assertNull($u->telegram_username);
+        $this->assertNull($u->telegram_telefono_hash);
         $this->assertSame(0, TelefonoVerificacion::count());
     }
 
@@ -336,6 +566,7 @@ class TelefonoTelegramTest extends TestCase
 
         $this->assertStringNotContainsString('telegram_chat_id', $contenido);
         $this->assertStringNotContainsString('telefono_hash', $contenido);
+        $this->assertStringNotContainsString('telegram_telefono_hash', $contenido);
     }
 
     // ───────── Registro del webhook ─────────

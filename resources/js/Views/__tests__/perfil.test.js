@@ -174,7 +174,7 @@ describe('Perfil en escritorio: maestro-detalle', () => {
         await d.find('input[type="tel"]').setValue('5512345678');
         await d.find('form').trigger('submit');
         await flushPromises();
-        expect(api.patch).toHaveBeenCalledWith('/api/user/perfil', { nombre: 'Rodrigo Sánchez', telefono: '5512345678' }, { silencioso: true });
+        expect(api.patch).toHaveBeenCalledWith('/api/user/perfil', { nombre: 'Rodrigo Sánchez', telefono: '+525512345678' }, { silencioso: true });
         expect(fetchUser).toHaveBeenCalled();
         expect(d.text()).toContain('Datos personales actualizados.');
     });

@@ -10,6 +10,7 @@ use App\Support\FrontendUrl;
 use App\Support\Telefono;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -18,9 +19,11 @@ use Illuminate\Validation\ValidationException;
 /**
  * Bot de Telegram: envío de mensajes y verificación del teléfono. El token del bot nunca se registra.
  *
- * Verificación: la persona pide un enlace desde su perfil, abre el bot (`/start <token>`, o `/verificar <código>`) y
- * comparte SU contacto. Solo el contacto propio (`contact.user_id === from.id`, que certifica Telegram) cuyo número
- * coincide con el capturado marca el teléfono como verificado. El enlace y el código únicamente asocian la conversación.
+ * Verificación en dos pruebas:
+ *  1. De quién es el número: la persona comparte SU contacto (`contact.user_id === from.id`, que certifica Telegram) y debe
+ *     coincidir con el capturado. Se pide la primera vez y cada vez que el número cambia respecto al ya demostrado.
+ *  2. Quién pide la verificación: el bot envía un código de 6 dígitos a ese chat y se escribe en KikiiTick.
+ * Un código sin la primera prueba solo demostraría el control de un chat, no del número.
  */
 class TelegramBotService
 {
@@ -29,6 +32,12 @@ class TelegramBotService
     public const ESPERA_REENVIO = 60;
 
     public const INTENTOS = 5;
+
+    /** Tope de códigos por persona y hora: impide seguir probando indefinidamente con códigos nuevos. */
+    public const CODIGOS_POR_HORA = 5;
+
+    /** La solicitud sobrevive al código para poder pedir otro sin volver a empezar. */
+    public const MINUTOS_CON_CODIGO = 30;
 
     public function __construct(private readonly AuditoriaService $auditoria) {}
 
@@ -86,7 +95,12 @@ class TelegramBotService
 
     // ───────── Solicitud desde el perfil ─────────
 
-    /** @return array{deep_link:string, codigo_manual:string, expires_in:int, reenviar_en:int, telefono:string, bot:string} */
+    /**
+     * Crea la solicitud. Con un chat ya vinculado se avanza sin enlace: si ese número ya está demostrado se envía el
+     * código; si no, se pide el contacto en ese chat. Sin chat (o si no se le puede escribir) queda el enlace.
+     *
+     * @return array{modo:string, deep_link:string, expires_in:int, reenviar_en:int, telefono:string, bot:string}
+     */
     public function iniciar(User $usuario, string $telefono): array
     {
         if ($this->numeroOcupado($telefono, $usuario->id)) {
@@ -94,34 +108,137 @@ class TelegramBotService
         }
 
         $token = Str::random(32);
-        $codigo = DB::transaction(function () use ($usuario, $telefono, $token) {
+        $solicitud = DB::transaction(function () use ($usuario, $telefono, $token) {
             // Una solicitud nueva deja sin efecto las anteriores de la misma persona.
             TelefonoVerificacion::where('usuario_id', $usuario->id)->delete();
-            do {
-                $codigo = (string) random_int(100000, 999999);
-            } while (TelefonoVerificacion::vigentes()->where('codigo_otp_hash', $this->huellaDeCodigo($codigo))->exists());
 
-            TelefonoVerificacion::create([
+            return TelefonoVerificacion::create([
                 'usuario_id' => $usuario->id,
                 'telefono_pendiente' => $telefono,
                 'token_hash' => hash('sha256', $token),
-                'codigo_otp_hash' => $this->huellaDeCodigo($codigo),
                 'expires_at' => now()->addMinutes(self::MINUTOS),
             ]);
-
-            return $codigo;
         });
 
+        $modo = 'abrir';
+        if ($chat = $usuario->telegram_chat_id) {
+            $solicitud->update(['chat_id' => $chat, 'telegram_username' => $usuario->telegram_username]);
+            if ($this->yaDemostrado($usuario, $chat, $telefono)) {
+                $solicitud->update(['contacto_confirmado_at' => now()]);
+                $modo = $this->enviarCodigo($solicitud) ? 'codigo' : 'abrir';
+            } else {
+                $modo = $this->pedirContacto($chat, $usuario) ? 'contacto' : 'abrir';
+            }
+            if ($modo === 'abrir') {
+                // El bot ya no puede escribir a ese chat (bloqueado o borrado): se vuelve a empezar con el enlace.
+                $solicitud->update(['chat_id' => null, 'contacto_confirmado_at' => null, 'codigo_hash' => null, 'codigo_enviado_at' => null, 'codigo_expira_at' => null]);
+            }
+        }
+
         return [
-            'deep_link' => $this->enlace($token), 'codigo_manual' => $codigo, 'expires_in' => self::MINUTOS * 60,
+            'modo' => $modo, 'deep_link' => $this->enlace($token), 'expires_in' => self::MINUTOS * 60,
             'reenviar_en' => self::ESPERA_REENVIO, 'telefono' => $telefono, 'bot' => $this->usuarioDelBot(),
         ];
+    }
+
+    /**
+     * Genera un código nuevo (el anterior deja de servir) y lo envía al chat de la solicitud. En la base solo queda su
+     * hash. Devuelve false si no se pudo entregar o se alcanzó el tope por hora.
+     */
+    public function enviarCodigo(TelefonoVerificacion $solicitud): bool
+    {
+        $clave = $this->claveDeCodigos($solicitud->usuario_id);
+        Cache::add($clave, 0, 3600);
+        if ((int) Cache::increment($clave) > self::CODIGOS_POR_HORA) {
+            $this->enviar((string) $solicitud->chat_id, 'Pediste demasiados códigos. Inténtalo de nuevo en una hora.', $this->sinTeclado());
+
+            return false;
+        }
+
+        $codigo = (string) random_int(100000, 999999);
+        $solicitud->update([
+            'codigo_hash' => Hash::make($codigo), 'intentos' => 0, 'codigo_enviado_at' => now(),
+            'codigo_expira_at' => now()->addMinutes(self::MINUTOS), 'expires_at' => now()->addMinutes(self::MINUTOS_CON_CODIGO),
+        ]);
+
+        $entregado = $this->enviar((string) $solicitud->chat_id,
+            "🔐 Tu código de verificación de KikiiTick para el número {$solicitud->telefono_pendiente} es: *{$codigo}*. Válido por ".self::MINUTOS.' minutos. No lo compartas con nadie.',
+            ['parse_mode' => 'Markdown'] + $this->sinTeclado());
+        if (! $entregado) {
+            $solicitud->update(['codigo_hash' => null, 'codigo_enviado_at' => null, 'codigo_expira_at' => null]);
+        }
+
+        return $entregado;
+    }
+
+    public function sinCodigosDisponibles(int $usuarioId): bool
+    {
+        return (int) Cache::get($this->claveDeCodigos($usuarioId), 0) >= self::CODIGOS_POR_HORA;
+    }
+
+    private function claveDeCodigos(int $usuarioId): string
+    {
+        return "tg:envios:{$usuarioId}";
+    }
+
+    /**
+     * Comprueba el código escrito en KikiiTick. Cada comprobación consume un intento ANTES de comparar (peticiones
+     * simultáneas no superan 5); al quinto fallo el código se destruye.
+     */
+    public function confirmar(User $usuario, string $codigo): void
+    {
+        $rechazar = fn (string $motivo) => throw ValidationException::withMessages(['codigo' => $motivo]);
+
+        $solicitud = TelefonoVerificacion::vigentes()->where('usuario_id', $usuario->id)->latest('id')->first();
+        if (! $solicitud || ! $solicitud->contacto_confirmado_at) {
+            $rechazar('Primero abre el bot y comparte tu número para recibir el código.');
+        }
+        $vigente = fn () => TelefonoVerificacion::whereKey($solicitud->id)->whereNotNull('codigo_hash');
+        $consumido = $vigente()->where('codigo_expira_at', '>', now())->where('intentos', '<', self::INTENTOS)->increment('intentos');
+        $actual = $consumido === 1 ? $vigente()->first() : null;
+        if (! $actual) {
+            $rechazar('El código venció o ya no sirve. Pide uno nuevo.');
+        }
+
+        $hash = (string) $actual->codigo_hash;
+        if (! Hash::check($codigo, $hash)) {
+            if ($actual->intentos >= self::INTENTOS) {
+                $vigente()->where('codigo_hash', $hash)->update(['codigo_hash' => null]);
+                $rechazar('Demasiados intentos. Ese código ya no sirve: pide uno nuevo.');
+            }
+            $quedan = self::INTENTOS - $actual->intentos;
+            $rechazar('El código no es correcto. '.($quedan === 1 ? 'Te queda 1 intento.' : "Te quedan {$quedan} intentos."));
+        }
+
+        DB::transaction(function () use ($usuario, $actual, $hash, $vigente, $rechazar) {
+            if ($this->numeroOcupado($actual->telefono_pendiente, $usuario->id)) {
+                $rechazar('Ese número ya está verificado en otra cuenta.');
+            }
+            // Un solo uso: solo una de dos peticiones simultáneas lo anula.
+            if ($vigente()->where('codigo_hash', $hash)->update(['codigo_hash' => null, 'verified_at' => now()]) !== 1) {
+                $rechazar('El código venció o ya no sirve. Pide uno nuevo.');
+            }
+            $chat = (string) $actual->chat_id;
+            // Una conversación de Telegram queda ligada a una sola cuenta.
+            User::where('telegram_chat_id', $chat)->whereKeyNot($usuario->id)
+                ->update(['telegram_chat_id' => null, 'telegram_username' => null, 'telegram_telefono_hash' => null]);
+            $usuario->forceFill([
+                'telefono' => $actual->telefono_pendiente,
+                'telefono_verificado_at' => now(),
+                'telegram_chat_id' => $chat,
+                'telegram_username' => $actual->telegram_username,
+                'telegram_telefono_hash' => Telefono::huella($actual->telefono_pendiente),
+            ])->save();
+            $this->auditoria->registrar('AUDITORIA_PERFIL', 'Teléfono verificado', ['modo' => 'telegram'], 'INFO', $usuario, 'usuario', $usuario->id);
+        });
+
+        $this->enviar((string) $usuario->telegram_chat_id, '✅ Número verificado en KikiiTick', $this->sinTeclado());
     }
 
     public function desvincular(User $usuario): void
     {
         TelefonoVerificacion::where('usuario_id', $usuario->id)->delete();
-        $usuario->forceFill(['telefono_verificado_at' => null, 'telegram_chat_id' => null, 'telegram_username' => null])->save();
+        $usuario->forceFill(['telefono_verificado_at' => null, 'telegram_chat_id' => null, 'telegram_username' => null, 'telegram_telefono_hash' => null])->save();
         $this->auditoria->registrar('AUDITORIA_PERFIL', 'Telegram desvinculado', [], 'INFO', $usuario, 'usuario', $usuario->id);
     }
 
@@ -140,51 +257,68 @@ class TelegramBotService
         if (is_array($contacto = data_get($mensaje, 'contact'))) {
             $this->recibirContacto($chat, $contacto, $mensaje);
         } elseif (preg_match('#^/start(?:@\w+)? ([A-Za-z0-9]{32})$#', $texto, $m)) {
-            $this->asociar($chat, TelefonoVerificacion::vigentes()->where('token_hash', hash('sha256', $m[1]))->first());
-        } elseif (preg_match('#^/verificar(?:@\w+)? (\d{6})$#', $texto, $m)) {
-            $this->asociarPorCodigo($chat, $m[1]);
+            $this->asociar($chat, TelefonoVerificacion::vigentes()->where('token_hash', hash('sha256', $m[1]))->first(), $mensaje);
         } else {
-            $this->enviar($chat, 'Hola, soy el bot de KikiiTick. Para verificar tu teléfono entra a «Mi perfil» en KikiiTick y toca «Verificar por Telegram».');
+            $this->enviar($chat, 'Hola, soy el bot de KikiiTick. Para verificar tu teléfono entra a «Mi perfil» en KikiiTick y toca «Enviar código por Telegram».');
         }
-    }
-
-    private function asociarPorCodigo(string $chat, string $codigo): void
-    {
-        // Tope de pruebas por conversación: el código no se puede adivinar a fuerza bruta.
-        $clave = "tg:codigos:{$chat}";
-        Cache::add($clave, 0, self::MINUTOS * 60);
-        if ((int) Cache::increment($clave) > self::INTENTOS) {
-            $this->enviar($chat, 'Demasiados intentos. Espera unos minutos y genera un enlace nuevo desde tu perfil.');
-
-            return;
-        }
-
-        $this->asociar($chat, TelefonoVerificacion::vigentes()->where('codigo_otp_hash', $this->huellaDeCodigo($codigo))->first());
-    }
-
-    /** Paso A: asocia provisionalmente la conversación y pide el contacto con el botón nativo. */
-    private function asociar(string $chat, ?TelefonoVerificacion $solicitud): void
-    {
-        $usuario = $solicitud?->usuario;
-        if (! $solicitud || ! $usuario) {
-            $this->enviar($chat, 'Ese enlace o código venció o no existe. Genera uno nuevo desde «Mi perfil» en KikiiTick.');
-
-            return;
-        }
-
-        DB::transaction(function () use ($chat, $solicitud) {
-            TelefonoVerificacion::where('chat_id', $chat)->whereKeyNot($solicitud->id)->update(['chat_id' => null]);
-            $solicitud->update(['chat_id' => $chat]);
-        });
-
-        // Se dice de quién es la cuenta: si el enlace lo mandó otra persona, quien lo abre puede darse cuenta.
-        $this->enviar($chat, "Toca el botón de abajo para confirmar tu número de teléfono en KikiiTick.\n\n"
-            .'Cuenta: '.$this->correoEnmascarado((string) $usuario->correo)
-            ."\nSi no fuiste tú quien lo pidió, no compartas tu número.", $this->tecladoDeContacto());
     }
 
     /**
-     * Paso B: el contacto compartido.
+     * `/start <token>`: asocia la conversación a la solicitud. Si este chat ya demostró ese número, envía el código; si
+     * no, pide el contacto con el botón nativo.
+     *
+     * @param  array<string,mixed>  $mensaje
+     */
+    private function asociar(string $chat, ?TelefonoVerificacion $solicitud, array $mensaje): void
+    {
+        $usuario = $solicitud?->usuario;
+        if (! $solicitud || ! $usuario) {
+            $this->enviar($chat, 'Ese enlace venció o no existe. Genera uno nuevo desde «Mi perfil» en KikiiTick.');
+
+            return;
+        }
+        // El enlace sirve para una sola conversación: quien lo reciba reenviado no puede quedarse con la solicitud.
+        // Excepción: el chat que la web puso por estar ya vinculado (la persona puede haber cambiado de cuenta de
+        // Telegram); la conversación nueva empieza de cero y tiene que compartir su contacto.
+        if ($solicitud->chat_id !== null && $solicitud->chat_id !== $chat) {
+            if ($solicitud->chat_id !== $usuario->telegram_chat_id) {
+                $this->enviar($chat, 'Ese enlace ya se abrió en otra conversación. Genera uno nuevo desde tu perfil.');
+
+                return;
+            }
+            $solicitud->update(['contacto_confirmado_at' => null, 'codigo_hash' => null, 'codigo_enviado_at' => null, 'codigo_expira_at' => null]);
+        }
+        if ($solicitud->contacto_confirmado_at) {
+            $this->enviar($chat, 'Ya te envié el código: escríbelo en KikiiTick. Si no lo ves, pide otro desde tu perfil.');
+
+            return;
+        }
+
+        DB::transaction(function () use ($chat, $solicitud, $mensaje) {
+            TelefonoVerificacion::where('chat_id', $chat)->whereKeyNot($solicitud->id)->update(['chat_id' => null]);
+            $solicitud->update(['chat_id' => $chat, 'telegram_username' => $this->nombreEnTelegram($mensaje)]);
+        });
+
+        if ($this->yaDemostrado($usuario, $chat, $solicitud->telefono_pendiente)) {
+            $solicitud->update(['contacto_confirmado_at' => now()]);
+            $this->enviarCodigo($solicitud);
+
+            return;
+        }
+
+        $this->pedirContacto($chat, $usuario);
+    }
+
+    /** Se dice de quién es la cuenta: si el enlace lo mandó otra persona, quien lo abre puede darse cuenta. */
+    private function pedirContacto(string $chat, User $usuario): bool
+    {
+        return $this->enviar($chat, "Toca el botón de abajo para confirmar tu número de teléfono en KikiiTick. Después te enviaré tu código.\n\n"
+            .'Cuenta: '.$this->correoEnmascarado((string) $usuario->correo)
+            ."\nSi no fuiste tú quien lo pidió, no compartas tu número ni ningún código.", $this->tecladoDeContacto());
+    }
+
+    /**
+     * El contacto compartido: si es el propio y coincide, se envía el código.
      *
      * @param  array<string,mixed>  $contacto
      * @param  array<string,mixed>  $mensaje
@@ -193,9 +327,11 @@ class TelegramBotService
     {
         $resultado = DB::transaction(function () use ($chat, $contacto, $mensaje) {
             $solicitud = TelefonoVerificacion::vigentes()->where('chat_id', $chat)->lockForUpdate()->latest('id')->first();
-            $usuario = $solicitud?->usuario;
-            if (! $solicitud || ! $usuario) {
+            if (! $solicitud || ! $solicitud->usuario) {
                 return ['sin_solicitud'];
+            }
+            if ($solicitud->contacto_confirmado_at) {
+                return ['repetido'];
             }
             // Telegram solo pone en `contact.user_id` al dueño del número: un contacto reenviado no sirve.
             if (! isset($contacto['user_id']) || (string) $contacto['user_id'] !== (string) data_get($mensaje, 'from.id')) {
@@ -204,41 +340,33 @@ class TelegramBotService
             if (Telefono::deContacto((string) ($contacto['phone_number'] ?? '')) !== $solicitud->telefono_pendiente) {
                 return $this->fallar($solicitud, 'distinto');
             }
-            if ($this->numeroOcupado($solicitud->telefono_pendiente, $usuario->id)) {
+            if ($this->numeroOcupado($solicitud->telefono_pendiente, $solicitud->usuario_id)) {
                 $solicitud->delete();
 
                 return ['ocupado'];
             }
 
-            $solicitud->update(['verified_at' => now()]);
-            // Una conversación de Telegram queda ligada a una sola cuenta.
-            User::where('telegram_chat_id', $chat)->whereKeyNot($usuario->id)->update(['telegram_chat_id' => null, 'telegram_username' => null]);
-            $usuario->forceFill([
-                'telefono' => $solicitud->telefono_pendiente,
-                'telefono_verificado_at' => now(),
-                'telegram_chat_id' => $chat,
-                'telegram_username' => Str::limit((string) data_get($mensaje, 'from.username'), 64, '') ?: null,
-            ])->save();
-            $this->auditoria->registrar('AUDITORIA_PERFIL', 'Teléfono verificado', ['modo' => 'telegram'], 'INFO', $usuario, 'usuario', $usuario->id);
+            $solicitud->update(['contacto_confirmado_at' => now(), 'telegram_username' => $this->nombreEnTelegram($mensaje)]);
 
-            return ['verificado'];
+            return ['coincide', $solicitud];
         });
 
         match ($resultado[0]) {
-            'verificado' => $this->enviar($chat, '✅ Tu teléfono quedó verificado en KikiiTick.', $this->sinTeclado()),
+            'coincide' => $this->enviarCodigo($resultado[1]),
+            'repetido' => $this->enviar($chat, 'Ya te envié el código: escríbelo en KikiiTick.', $this->sinTeclado()),
             'ajeno' => $this->enviar($chat, "Ese contacto no es el tuyo. Usa el botón «Compartir mi número» para enviar el número de esta cuenta de Telegram.{$resultado[1]}", $resultado[2] ? $this->tecladoDeContacto() : $this->sinTeclado()),
             'distinto' => $this->enviar($chat, "El número de tu Telegram no coincide con el que escribiste en KikiiTick ({$resultado[3]}).\n\n"
-                .'Si lo escribiste mal, corrígelo en tu perfil y genera un enlace nuevo: '.FrontendUrl::base()."/perfil/datos{$resultado[1]}", $resultado[2] ? $this->tecladoDeContacto() : $this->sinTeclado()),
+                .'Si lo escribiste mal, corrígelo en tu perfil y vuelve a pedir el código: '.FrontendUrl::base()."/perfil/datos{$resultado[1]}", $resultado[2] ? $this->tecladoDeContacto() : $this->sinTeclado()),
             'ocupado' => $this->enviar($chat, 'Ese número ya está verificado en otra cuenta de KikiiTick.', $this->sinTeclado()),
-            default => $this->enviar($chat, 'No hay ninguna verificación pendiente o ya venció. Genera un enlace nuevo desde «Mi perfil» en KikiiTick.', $this->sinTeclado()),
+            default => $this->enviar($chat, 'No hay ninguna verificación pendiente o ya venció. Pide el código de nuevo desde «Mi perfil» en KikiiTick.', $this->sinTeclado()),
         };
     }
 
     /** @return array{0:string, 1:string, 2:bool, 3:string} motivo, texto sobre los intentos, si puede reintentar y número esperado */
     private function fallar(TelefonoVerificacion $solicitud, string $motivo): array
     {
-        $solicitud->increment('intentos');
-        $quedan = self::INTENTOS - $solicitud->intentos;
+        $solicitud->increment('contacto_intentos');
+        $quedan = self::INTENTOS - $solicitud->contacto_intentos;
 
         return [
             $motivo,
@@ -253,9 +381,16 @@ class TelegramBotService
         return User::where('telefono_hash', Telefono::huella($telefono))->whereNotNull('telefono_verificado_at')->whereKeyNot($excepto)->exists();
     }
 
-    private function huellaDeCodigo(string $codigo): string
+    /** Esta conversación ya demostró, compartiendo su contacto, que ese número es suyo. */
+    private function yaDemostrado(User $usuario, string $chat, string $telefono): bool
     {
-        return hash_hmac('sha256', $codigo, (string) config('app.key'));
+        return $usuario->telegram_chat_id === $chat && $usuario->telegram_telefono_hash === Telefono::huella($telefono);
+    }
+
+    /** @param  array<string,mixed>  $mensaje */
+    private function nombreEnTelegram(array $mensaje): ?string
+    {
+        return Str::limit((string) data_get($mensaje, 'from.username'), 64, '') ?: null;
     }
 
     private function correoEnmascarado(string $correo): string

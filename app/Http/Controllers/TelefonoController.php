@@ -29,6 +29,10 @@ class TelefonoController extends Controller
             return response()->json(['message' => 'Ese número ya está verificado.'], 409);
         }
 
+        if ($this->bot->sinCodigosDisponibles($usuario->id)) {
+            return $this->topeDeCodigos();
+        }
+
         $espera = "tg:espera:{$usuario->id}";
         if (! Cache::add($espera, now()->addSeconds(TelegramBotService::ESPERA_REENVIO)->timestamp, TelegramBotService::ESPERA_REENVIO)) {
             $segundos = max(1, (int) Cache::get($espera) - now()->timestamp);
@@ -45,6 +49,48 @@ class TelefonoController extends Controller
         }
     }
 
+    /** El código que el bot envió a Telegram, escrito en KikiiTick, verifica el teléfono. */
+    public function confirmar(Request $request): JsonResponse
+    {
+        $codigo = $request->validate(['codigo' => ['required', 'string', 'digits:6']])['codigo'];
+        $this->bot->confirmar($request->user(), $codigo);
+
+        return response()->json(['message' => 'Número verificado.', 'user' => $request->user()->fresh()]);
+    }
+
+    /** Otro código para la solicitud en curso (60 s entre envíos; el anterior deja de servir). */
+    public function reenviar(Request $request): JsonResponse
+    {
+        $solicitud = TelefonoVerificacion::vigentes()->where('usuario_id', $request->user()->id)->latest('id')->first();
+        if (! $solicitud || ! $solicitud->contacto_confirmado_at) {
+            return response()->json(['message' => 'Primero abre el bot y comparte tu número para recibir el código.'], 409);
+        }
+        if (($segundos = $this->espera($solicitud)) > 0) {
+            return response()->json(['message' => "Acabamos de enviarte un código. Espera {$segundos} segundos.", 'reenviar_en' => $segundos], 429)
+                ->header('Retry-After', (string) $segundos);
+        }
+        if ($this->bot->sinCodigosDisponibles($request->user()->id)) {
+            return $this->topeDeCodigos();
+        }
+        if (! $this->bot->enviarCodigo($solicitud)) {
+            return response()->json(['message' => 'No pudimos enviarte el código. Inténtalo más tarde.'], 503);
+        }
+
+        return response()->json(['message' => 'Te enviamos un código nuevo por Telegram.', 'reenviar_en' => TelegramBotService::ESPERA_REENVIO]);
+    }
+
+    private function topeDeCodigos(): JsonResponse
+    {
+        return response()->json(['message' => 'Pediste demasiados códigos. Inténtalo de nuevo en una hora.'], 429)->header('Retry-After', '3600');
+    }
+
+    private function espera(TelefonoVerificacion $solicitud): int
+    {
+        $desde = $solicitud->codigo_enviado_at;
+
+        return $desde ? max(0, TelegramBotService::ESPERA_REENVIO - (int) $desde->diffInSeconds(now())) : 0;
+    }
+
     /** Consulta ligera: la web la repite mientras la persona está en Telegram. */
     public function estado(Request $request): JsonResponse
     {
@@ -55,12 +101,14 @@ class TelefonoController extends Controller
             'telegram' => $this->bot->configurado() ? 'disponible' : 'no_configurado',
             'telefono' => $usuario->telefono,
             'verificado' => $usuario->telefono_verificado_at !== null,
-            'por_telegram' => $usuario->telegram_chat_id !== null,
+            'por_telegram' => $usuario->telegram_chat_id !== null && $usuario->telefono_verificado_at !== null,
             'telegram_username' => $usuario->telegram_username,
             'pendiente' => $pendiente ? [
                 'telefono' => $pendiente->telefono_pendiente,
                 'expires_in' => max(0, (int) now()->diffInSeconds($pendiente->expires_at)),
-                'bot_abierto' => $pendiente->chat_id !== null,
+                'paso' => $pendiente->paso(), // abrir | contacto | codigo
+                'codigo_activo' => $pendiente->codigo_hash !== null && $pendiente->codigo_expira_at?->isFuture(),
+                'reenviar_en' => $this->espera($pendiente),
                 'intentos_restantes' => TelegramBotService::INTENTOS - $pendiente->intentos,
             ] : null,
         ]);

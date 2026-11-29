@@ -146,6 +146,8 @@ Route::prefix('api')->group(function () {
         Route::get('/perfil/seguridad', [SeguridadCuentaController::class, 'estado']);
         Route::post('/perfil/codigo', [SeguridadCuentaController::class, 'enviarCodigo'])->middleware('throttle:otp-throttle');
         Route::post('/perfil/telefono/iniciar-verificacion', [TelefonoController::class, 'iniciar'])->middleware('throttle:otp-throttle');
+        Route::post('/perfil/telefono/confirmar-codigo', [TelefonoController::class, 'confirmar'])->middleware('throttle:otp-throttle');
+        Route::post('/perfil/telefono/reenviar-codigo', [TelefonoController::class, 'reenviar'])->middleware('throttle:otp-throttle');
         Route::get('/perfil/telefono/estado', [TelefonoController::class, 'estado'])->middleware('throttle:api-estandar');
         Route::delete('/perfil/telefono', [TelefonoController::class, 'desvincular'])->middleware('throttle:otp-throttle');
         Route::get('/perfil/expediente', [ExpedienteController::class, 'show']);

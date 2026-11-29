@@ -22,8 +22,10 @@ final class Telefono
         if (! preg_match('/^\+[1-9]\d{7,14}$/', $limpio)) {
             return null;
         }
+        $limpio = (string) preg_replace('/^\+521(\d{10})$/', '+52$1', $limpio);
 
-        return preg_replace('/^\+521(\d{10})$/', '+52$1', $limpio);
+        // Un número de México lleva exactamente 10 dígitos después del +52.
+        return str_starts_with($limpio, '+52') && ! preg_match('/^\+52\d{10}$/', $limpio) ? null : $limpio;
     }
 
     /** Número que comparte Telegram: siempre trae el prefijo del país, con o sin «+». */

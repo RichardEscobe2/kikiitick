@@ -28,7 +28,8 @@ class UserController extends Controller
         $usuario->update($request->validated());
         // Un número nuevo no hereda la verificación del anterior.
         if ($usuario->telefono !== $telefonoAnterior) {
-            $usuario->forceFill(['telefono_verificado_at' => null, 'telegram_chat_id' => null, 'telegram_username' => null])->save();
+            // La conversación sigue vinculada (el bot podrá escribirle), pero deja de recibir códigos hasta verificar.
+            $usuario->forceFill(['telefono_verificado_at' => null])->save();
             TelefonoVerificacion::where('usuario_id', $usuario->id)->delete();
         }
 

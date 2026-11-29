@@ -174,7 +174,7 @@ class CodigosYTelefonoTest extends TestCase
     {
         $this->conBot();
         Mail::fake();
-        $this->u->forceFill(['telegram_chat_id' => '999'])->save();
+        $this->u->forceFill(['telegram_chat_id' => '999', 'telefono_verificado_at' => now()])->save();
 
         $this->actingAs($this->u)->postJson('/api/perfil/codigo', ['proposito' => 'contrasena'])->assertOk()->assertJsonPath('canales', ['correo', 'telegram']);
 
@@ -209,7 +209,9 @@ class CodigosYTelefonoTest extends TestCase
         $u = $this->u->fresh();
         $this->assertSame('+525599999999', $u->telefono);
         $this->assertNull($u->telefono_verificado_at);
-        $this->assertNull($u->telegram_chat_id);
-        $this->assertNull($u->telegram_username);
+        // La conversación sigue vinculada, pero ya no recibe códigos mientras el número no se verifique.
+        $this->assertSame('999', $u->telegram_chat_id);
+        $this->conBot();
+        $this->assertNotSame('telegram', app(OtpService::class)->canal($u));
     }
 }

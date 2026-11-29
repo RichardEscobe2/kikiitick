@@ -32,9 +32,15 @@ class OtpService
 
     public function __construct(private readonly TelegramBotService $telegram) {}
 
+    /** Telegram solo cuenta como canal mientras el teléfono sigue verificado. */
+    private function porTelegram(User $u): bool
+    {
+        return $u->telegram_chat_id && $u->telefono_verificado_at && $this->telegram->configurado();
+    }
+
     public function canal(User $u): ?string
     {
-        if ($u->telegram_chat_id && $this->telegram->configurado()) {
+        if ($this->porTelegram($u)) {
             return 'telegram';
         }
 
@@ -49,7 +55,7 @@ class OtpService
 
     public function puedeEntregar(User $u): bool
     {
-        return $this->correoDisponible() || ($u->telegram_chat_id && $this->telegram->configurado());
+        return $this->correoDisponible() || $this->porTelegram($u);
     }
 
     public function exigido(User $u, ?string $proposito = null): bool
@@ -94,7 +100,7 @@ class OtpService
                 Log::warning('No se pudo enviar el código por correo.', ['usuario_id' => $u->id, 'error' => $e::class]);
             }
         }
-        if ($u->telegram_chat_id && $this->telegram->configurado()
+        if ($this->porTelegram($u)
             && $this->telegram->enviar((string) $u->telegram_chat_id, "KikiiTick: tu código de seguridad es {$codigo}. Vence en ".self::MINUTOS.' minutos. No lo compartas.')) {
             $canales[] = 'telegram';
         }
