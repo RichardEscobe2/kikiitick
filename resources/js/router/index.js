@@ -32,7 +32,7 @@ const routes = [
         meta: { layout: 'public' },
         children: [
             { path: '/', name: 'Home', component: () => import('../Views/Home.vue'), meta: {} },
-            { path: '/evento/:id', name: 'EventoLanding', component: () => import('../Views/EventoLanding.vue'), meta: { sinBarra: true, tituloMovil: 'Evento'} },
+            { path: '/evento/:id', name: 'EventoLanding', component: () => import('../Views/EventoLanding.vue'), meta: { sinBarra: true, pantallaFija: true, tituloMovil: 'Evento'} },
             { path: '/login', name: 'Login', component: () => import('../Views/Login.vue'), meta: { tituloMovil: 'Iniciar sesión', guestOnly: true } },
             { path: '/registro', name: 'Register', component: () => import('../Views/Register.vue'), meta: { tituloMovil: 'Crear cuenta', guestOnly: true } },
             { path: '/verificar-codigo', name: 'VerificarCodigo', component: () => import('../Views/VerifyCode.vue'), meta: { guestOnly: true } },
@@ -54,7 +54,7 @@ const routes = [
         component: () => import('../Layouts/CheckoutLayout.vue'),
         meta: { layout: 'checkout' },
         children: [
-            { path: '/checkout/:id', name: 'EventoCheckout', component: () => import('../Views/EventoCheckout.vue'), meta: { tituloMovil: 'Pago', paso: 'pago', temporizador: true } },
+            { path: '/checkout/:id', name: 'EventoCheckout', component: () => import('../Views/EventoCheckout.vue'), meta: { tituloMovil: 'Pago', paso: 'pago', temporizador: true, compacto: true } },
             { path: '/confirmacion/:ordenId', name: 'ConfirmacionCompra', component: () => import('../Views/ConfirmacionCompra.vue'), meta: { tituloMovil: 'Tu orden', requiresAuth: true, paso: 'confirmacion' } },
             { path: '/ficha-oxxo/:ordenId', name: 'FichaOxxo', component: () => import('../Views/FichaOxxo.vue'), meta: { tituloMovil: 'Ficha de pago', requiresAuth: true, paso: 'pago' } },
         ],
@@ -85,7 +85,7 @@ const routes = [
             // — Organizador —
             { path: '/organizador', redirect: '/organizador/dashboard' },
             { path: '/organizador/dashboard', name: 'DashboardOrganizador', component: () => import('../Views/organizador/Dashboard.vue'), meta: { tituloMovil: 'Inicio', requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Dashboard' }] } },
-            { path: '/organizador/recintos', name: 'OrganizadorRecintos', component: () => import('../Views/organizador/Recintos.vue'), meta: { tituloMovil: 'Recintos', requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Mis recintos' }] } },
+            { path: '/organizador/recintos', name: 'OrganizadorRecintos', component: () => import('../Views/organizador/Recintos.vue'), meta: { tituloMovil: 'Recintos', accionMovil: { etiqueta: 'Ampliar', nombre: 'Solicitar ampliación', ruta: 'SolicitudNueva', tono: 'primaria', roles: ['organizador'] }, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Mis recintos' }] } },
             { path: '/organizador/recintos/:id/plano', name: 'OrganizadorEditorPlano', component: () => import('../Views/organizador/EditorPlano.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Mis recintos', to: '/organizador/recintos' }, { label: 'Plano' }] } },
             { path: '/organizador/eventos', name: 'OrganizadorEventos', component: () => import('../Views/organizador/Eventos.vue'), meta: { accionMovil: { etiqueta: 'Nuevo', nombre: 'Nuevo evento', ruta: 'EventoNuevo', tono: 'primaria' }, requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Organizador' }, { label: 'Eventos' }] } },
             { path: '/organizador/eventos/nuevo', name: 'EventoNuevo', component: () => import('../Views/organizador/EventoWizard/PasoDatos.vue'), meta: { requiresAuth: true, roles: STAFF_ORGANIZADOR, area: 'organizador', migas: [{ label: 'Eventos', to: '/organizador/eventos' }, { label: 'Nuevo evento' }] } },

@@ -105,6 +105,22 @@ Vale para **escritorio y móvil/app** (excepción a «la vista de escritorio no 
 
 **Siempre:** las acciones que cambian credenciales usan un flujo por pasos (contraseña: pedir código OTP → confirmar) y el código nunca llega en la respuesta del API.
 
+### 5.12 Flujo de compra enfocado y sin scroll confuso (evento y pago)
+Solo móvil y app; escritorio no cambia.
+- **Evento:** prohibido apilar en un solo scroll la descripción, los metadatos, el plano, la leyenda y el recinto (arrastrar el plano choca con el scroll de página). La ruta declara `meta.pantallaFija` (el layout mide exactamente `100dvh` y cada panel resuelve su propio desplazamiento).
+  - Cabecera compacta (portada 64×64, título, fecha corta, recinto). Sin «Todos los eventos»: ya está el «←» de la barra superior.
+  - `ui/ControlSegmentado.vue` en dos columnas: **Asientos** (por defecto) e **Información**.
+  - Asientos: `SeatMap compacto` ocupa el alto restante, con `−`, porcentaje, `+` y «Ver todo», y una leyenda de zonas (color y precio) cuyas píldoras resaltan esa zona.
+  - Información: portada completa, categoría y clasificación, datos, «Acerca del evento», dirección, taquilla y «Ver en mapa».
+  - La barra inferior fija (asientos, «Ver desglose», total y «Reservar y pagar») se mantiene.
+- **Pago:** toda la decisión cabe en **un viewport sin scroll** sobre la barra fija: paso compacto (`Asientos ✓ → Pago → Listo`), temporizador delgado con barra de avance, tarjeta del pedido con los boletos en un **acordeón cerrado**, métodos en dos tarjetas (`grid-cols-2`, una línea de apoyo) y «Requiero factura» con el RFC configurado o un acceso para capturarlo **en una hoja**, sin salir del pago ni perder la reserva. Sin «Volver al evento» repetido.
+
+### 5.13 Recintos en vista compacta (zero tedious scroll)
+- Prohibidas las tarjetas gigantes con la suscripción desplegada y un «Editar plano» a todo el ancho por recinto.
+- Suscripción: franja de 1–2 líneas (estado, días restantes, comisión) con «Ver detalles» para monto y vigencia.
+- «Solicitar ampliación» va en la barra superior (`meta.accionMovil`, «+ Ampliar»).
+- Encabezado «Tus recintos (N)», buscador solo con más de 3, y **una fila por recinto** (menos de la mitad del alto de la tarjeta): icono, nombre, dirección en una línea, tipo y estado del plano, butacas y eventos, y toda la fila abre el editor del plano.
+
 ## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**
 
@@ -114,6 +130,7 @@ Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene
 | `compartir(titulo, texto)` | `navigator.share`, o copiar al portapapeles |
 | `abrirEscaner()` → Android llama `window.KikiiTickEscaneo(codigo)` | cámara web (`getUserMedia`) |
 | `abrirEnlaceExterno(url)` (Chrome Custom Tabs) | `window.location.assign(url)` |
+| `setQrBrightness(activo)` (brillo máximo temporal) | ninguna; hoy la app lo activa sola al ver `img[alt^="Código QR"]` |
 
 - Nunca pases por el puente el token del QR, cookies ni datos personales. Valida que las URL sean `https:`.
 - El contrato nativo vive en la skill `senior-android-webview`: si cambia uno, cambia el otro.

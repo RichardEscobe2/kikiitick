@@ -5,7 +5,7 @@ import FormField from '../ui/FormField.vue';
 import { useApi } from '../../composables/useApi';
 
 /** Datos fiscales en el propio pago: resumen precargado, editable aquí mismo; avisa cuando están completos y guardados. */
-const emit = defineEmits(['listo']);
+const emit = defineEmits(['listo', 'guardado']);
 const api = useApi();
 
 const f = reactive({ rfc: '', razon_social: '', regimen_fiscal: '', codigo_postal: '', uso_cfdi: '', correo_facturacion: null });
@@ -37,6 +37,7 @@ const guardar = async () => {
     await api.put('/api/perfil/datos-fiscales', { ...f, correo_facturacion: f.correo_facturacion || null }, { silencioso: true });
     guardados.value = true;
     editando.value = false;
+    emit('guardado', { ...f });
   } catch (e) {
     Object.entries(e.errores ?? {}).forEach(([campo, m]) => { errores[campo] = m[0]; });
     fallo.value = Object.keys(e.errores ?? {}).length ? 'Revisa los campos marcados.' : e.message;

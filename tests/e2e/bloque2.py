@@ -6,7 +6,7 @@ y el cambio de contraseña en Perfil (con la contraseña vieja ya no se entra). 
 """
 import re
 
-from comun import BASE, api, consola_limpia, contexto, ejecutar, foto, ok, tinker, codigo_correo
+from comun import BASE, api, consola_limpia, contexto, ejecutar, foto, ok, tinker, codigo_correo, PASSWORD
 from playwright.sync_api import expect
 
 CORREO = "bloque2@kikiitick.test"
@@ -192,6 +192,98 @@ def sid_de(page):
     return re.search(r"/mis-solicitudes/(\d+)", page.url).group(1)
 
 
+def compra_en_telefono(browser):
+    """Móvil: evento con pestañas sin scroll de página, y pago completo en una sola pantalla."""
+    for ancho, alto in ((360, 740), (390, 844)):
+        et = f"{ancho}x{alto}"
+        ctx, page = contexto(browser, ancho, alto)
+        entrar(page, CORREO, CLAVE)
+        evento = api(page, "GET", "/api/eventos")[1][0]["id"]
+        page.goto(f"{BASE}/evento/{evento}", wait_until="networkidle")
+        page.wait_for_selector('[data-testid="leyenda-compacta"]')
+        page.wait_for_timeout(500)
+        alto_pagina = lambda: page.evaluate("document.documentElement.scrollHeight - innerHeight")
+        ok(alto_pagina() <= 1, f"Evento [{et}]: «Asientos» sin scroll de página ({alto_pagina()})")
+        mapa = page.locator('[data-testid="evento-movil"] .touch-none').bounding_box()
+        barra = page.locator('[data-testid="barra-accion"]').bounding_box()
+        leyenda = page.locator('[data-testid="leyenda-compacta"]').bounding_box()
+        ok(mapa["height"] >= 200 and leyenda["y"] + leyenda["height"] <= barra["y"] + 1, f"Evento [{et}]: plano de {mapa['height']:.0f} px y leyenda sobre la barra")
+        page.mouse.move(mapa["x"] + 150, mapa["y"] + 100)
+        page.mouse.down(); page.mouse.move(mapa["x"] + 100, mapa["y"] + 40, steps=5); page.mouse.up()
+        ok(page.evaluate("scrollY") == 0, f"Evento [{et}]: arrastrar el plano no desplaza la página")
+        sin_desborde(page, f"Evento [{et}] asientos")
+        foto(page, f"b2-evento-asientos-{ancho}")
+        page.click('[data-segmento="info"]')
+        page.wait_for_selector('#panel-info')
+        page.wait_for_timeout(300)
+        ok(alto_pagina() <= 1 and page.locator('#panel-info [data-testid="info-recinto"]').count() == 1, f"Evento [{et}]: «Información» se desplaza dentro de su panel")
+        page.eval_on_selector('#panel-info', "p => p.scrollTo(0, p.scrollHeight)")
+        page.wait_for_timeout(200)
+        caja = page.locator('#panel-info a[target="_blank"]').bounding_box()
+        ok(caja["y"] + caja["height"] <= barra["y"] + 1, f"Evento [{et}]: «Ver en mapa» alcanzable sobre la barra")
+        sin_desborde(page, f"Evento [{et}] info")
+        foto(page, f"b2-evento-info-{ancho}")
+        page.click('[data-segmento="asientos"]')
+        libres = page.locator('#panel-asientos button[aria-pressed="false"]:not([disabled])[aria-label^="Fila"]')
+        libres.nth(40).dispatch_event("click"); libres.nth(41).dispatch_event("click")
+        page.click('[data-testid="reservar-movil"]')
+        page.wait_for_url(re.compile(rf"/checkout/{evento}"), timeout=10000)
+        page.wait_for_selector('[data-testid="pedido"]')
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(400)
+        ok(alto_pagina() <= 1, f"Pago [{et}]: todo en una pantalla, sin scroll ({alto_pagina()} px de más)")
+        barra = page.locator('[data-testid="barra-accion"]').bounding_box()
+        for selector in ('[data-testid="pedido"]', '[data-metodo="tarjeta"]', '[data-metodo="oxxo"]', '[data-testid="factura-movil"]', '[data-testid="seguridad"]'):
+            c = page.locator(selector).bounding_box()
+            ok(c["y"] + c["height"] <= barra["y"] + 1, f"Pago [{et}]: {selector} visible sobre la barra")
+        a, b = page.locator('[data-metodo="tarjeta"]').bounding_box(), page.locator('[data-metodo="oxxo"]').bounding_box()
+        ok(abs(a["y"] - b["y"]) <= 1, f"Pago [{et}]: métodos lado a lado")
+        ok(page.locator('[data-testid="franja-checkout"] ol li').all_inner_texts()[-1].strip().startswith("3") and "Listo" in page.inner_text('[data-testid="franja-checkout"]'), f"Pago [{et}]: pasos «Asientos · Pago · Listo»")
+        ok(page.locator('[role="timer"]').count() == 1, f"Pago [{et}]: temporizador")
+        sin_desborde(page, f"Pago [{et}]")
+        foto(page, f"b2-pago-{ancho}")
+        page.click('[data-testid="ver-detalle"]')
+        ok(page.locator('#boletos-pedido li').count() == 2, f"Pago [{et}]: el acordeón muestra los 2 boletos")
+        sin_desborde(page, f"Pago [{et}] detalle")
+        page.click('[data-testid="datos-fiscales-rapido"]')
+        page.wait_for_selector('[role="dialog"] [data-testid="datos-factura"]')
+        sin_desborde(page, f"Pago [{et}] hoja fiscal")
+        page.click('[role="dialog"] button[aria-label="Cerrar"]')
+        page.locator('[data-metodo="oxxo"]').click()
+        ok("OXXO" in page.inner_text('[data-testid="pagar"]'), f"Pago [{et}]: OXXO cambia la acción principal")
+        consola_limpia(page, f"Compra móvil [{et}]")
+        ctx.close()
+
+
+def recintos_en_telefono(browser):
+    for ancho in (360, 390, 1440):
+        ctx, page = contexto(browser, ancho, 800 if ancho < 768 else 900)
+        entrar(page, "organizador@kikiitick.com", PASSWORD)
+        page.goto(f"{BASE}/organizador/recintos", wait_until="networkidle")
+        page.wait_for_selector('[data-testid="recinto"]')
+        n = page.locator('[data-testid="recinto"]').count()
+        if ancho < 768:
+            altos = page.eval_on_selector_all('[data-testid="recinto"]', "l => l.map(e => e.getBoundingClientRect().height)")
+            ok(max(altos) <= 105, f"Recintos [{ancho}]: filas compactas {[round(a) for a in altos]}")
+            ok(page.locator('[data-testid="suscripcion"]').bounding_box()["height"] <= 76, f"Recintos [{ancho}]: suscripción en 1 o 2 líneas")
+            ok(page.locator('header [data-testid="accion-barra"]').inner_text().strip() == "Ampliar", f"Recintos [{ancho}]: «+ Ampliar» en la barra superior")
+            ok(page.get_by_text("Solicitar ampliación").count() == 0, f"Recintos [{ancho}]: sin botón suelto")
+            foto(page, f"b2-recintos-{ancho}")
+            page.click('[data-testid="ver-suscripcion"]')
+            ok("$" in page.inner_text('[data-testid="suscripcion"]'), f"Recintos [{ancho}]: «Ver detalles» muestra el monto")
+            sin_desborde(page, f"Recintos [{ancho}]")
+            page.locator('[data-testid="recinto"] a').first.click()
+            page.wait_for_url(re.compile(r"/organizador/recintos/\d+/plano"))
+            ok(True, f"Recintos [{ancho}]: tocar la fila abre el plano")
+        else:
+            ok(page.get_by_role("link", name="Solicitar ampliación").count() == 1 and page.get_by_role("link", name="Editar plano").count() == n, "Recintos [1440]: escritorio sin cambios (botón de ampliación y «Editar plano» por tarjeta)")
+            ok(page.locator('[data-testid="suscripcion"] dl dt').count() == 4 and page.locator('[data-testid="recintos-movil"]').count() == 0, "Recintos [1440]: suscripción desplegada")
+            sin_desborde(page, "Recintos [1440]")
+            foto(page, "b2-recintos-1440")
+        consola_limpia(page, f"Recintos [{ancho}]")
+        ctx.close()
+
+
 def solicitudes_en_perfil(browser):
     """Escritorio: el alta de organizador y «Mis solicitudes» viven en el panel derecho; en móvil, en sus pantallas."""
     ctx, page = contexto(browser, 1440, 900)
@@ -341,6 +433,8 @@ def principal(browser):
         for ancho in (375, 1440):
             recorrer(browser, ids, t, ancho)
     perfil_telefonos(browser)
+    compra_en_telefono(browser)
+    recintos_en_telefono(browser)
     solicitudes_en_perfil(browser)
     contrasena(browser)
 

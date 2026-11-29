@@ -16,6 +16,8 @@ const props = defineProps({
   total: { type: Number, default: 300 },
   /** Variante de una línea para el banner global. */
   compacto: { type: Boolean, default: false },
+  /** Franja delgada del pago en móvil: texto y dígitos en una línea con la barra debajo. */
+  delgado: { type: Boolean, default: false },
   etiqueta: { type: String, default: 'Tu reserva expira en' },
 });
 const emit = defineEmits(['expirado']);
@@ -54,21 +56,21 @@ watch(restanteSeg, (s, previo) => {
       data-testid="temporizador-reserva"
       :data-fase="fase"
       class="rounded-2xl"
-      :class="[CLASES[fase], compacto ? 'inline-flex items-center gap-2 px-3 py-1.5' : 'px-4 py-3']"
+      :class="[CLASES[fase], compacto ? 'inline-flex items-center gap-2 px-3 py-1.5' : delgado ? 'rounded-xl px-3 py-1.5' : 'px-4 py-3']"
     >
       <div class="flex items-center" :class="compacto ? 'gap-2' : 'gap-3'">
         <component
           :is="fase === 'rojo' ? AlarmClock : Timer"
           class="shrink-0"
-          :class="[compacto ? 'size-4' : 'size-6', fase === 'rojo' ? 'motion-safe:animate-pulse' : '']"
+          :class="[compacto || delgado ? 'size-4' : 'size-6', fase === 'rojo' ? 'motion-safe:animate-pulse' : '']"
           aria-hidden="true"
         />
-        <div class="flex min-w-0 items-baseline gap-2" :class="compacto ? '' : 'flex-wrap'">
+        <div class="flex min-w-0 items-baseline gap-2" :class="[compacto ? '' : 'flex-wrap', delgado ? 'flex-1 justify-between' : '']">
           <span class="text-xs font-semibold" :class="compacto ? 'max-sm:sr-only' : ''">{{ etiqueta }}</span>
-          <span data-testid="digitos" class="tabular font-black leading-none" :class="compacto ? 'text-lg' : 'text-2xl sm:text-3xl'">{{ corto }}</span>
+          <span data-testid="digitos" class="tabular font-black leading-none" :class="compacto || delgado ? 'text-lg' : 'text-2xl sm:text-3xl'">{{ corto }}</span>
         </div>
       </div>
-      <div v-if="!compacto" class="mt-2 h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/15" aria-hidden="true">
+      <div v-if="!compacto" :class="delgado ? 'mt-1 h-1' : 'mt-2 h-1.5'" class="overflow-hidden rounded-full bg-black/10 dark:bg-white/15" aria-hidden="true">
         <div data-testid="barra" class="h-full rounded-full transition-[width] duration-1000 ease-linear motion-reduce:transition-none" :class="BARRA[fase]" :style="{ width: `${fraccion}%` }"></div>
       </div>
     </div>

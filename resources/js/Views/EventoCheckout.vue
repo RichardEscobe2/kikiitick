@@ -2,7 +2,7 @@
 import Esqueleto from '../Components/ui/Esqueleto.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { CreditCard, Lock, Store } from 'lucide-vue-next';
+import { ChevronDown, CreditCard, Lock, Store } from 'lucide-vue-next';
 import EventoResumen from '../Components/orden/EventoResumen.vue';
 import DatosFacturaCheckout from '../Components/orden/DatosFacturaCheckout.vue';
 import MoneyText from '../Components/ui/MoneyText.vue';
@@ -14,6 +14,7 @@ import { useNativo } from '../composables/useNativo';
 import { useApi } from '../composables/useApi';
 import { useCountdown } from '../composables/useCountdown';
 import { useReserva } from '../composables/useReserva';
+import { formatFechaHora } from '../utils/format';
 
 const route = useRoute();
 const router = useRouter();
@@ -36,13 +37,20 @@ const evento = ref(null);
 const teatro = ref(null);
 const metodoPago = ref('tarjeta'); // 'tarjeta' | 'oxxo' (ambos por Mercado Pago Checkout Pro)
 const procesandoPago = ref(false);
-const tieneDatosFiscales = ref(false);
+const fiscales = ref(null);
+const tieneDatosFiscales = computed(() => !!fiscales.value);
 const requiereFactura = ref(false);
-const facturaLista = ref(false);
+// Móvil: boletos plegados y captura fiscal en una hoja, para que todo el pago quepa en una pantalla.
+const detalleAbierto = ref(false);
+const facturaAbierta = ref(false);
+const alMarcarFactura = () => { if (requiereFactura.value && !tieneDatosFiscales.value) facturaAbierta.value = true; };
+const alGuardarFiscales = (datos) => { fiscales.value = datos; facturaAbierta.value = false; };
+// Cerrar la hoja sin guardar deja la factura sin marcar: no se puede pedir sin datos.
+const alCerrarFactura = (abierta) => { facturaAbierta.value = abierta; if (!abierta && !tieneDatosFiscales.value) requiereFactura.value = false; };
 
 const METODOS = [
-  { id: 'tarjeta', icono: CreditCard, etiqueta: 'Tarjeta' },
-  { id: 'oxxo', icono: Store, etiqueta: 'Efectivo en OXXO' },
+  { id: 'tarjeta', icono: CreditCard, etiqueta: 'Tarjeta', apoyo: 'En Mercado Pago' },
+  { id: 'oxxo', icono: Store, etiqueta: 'Efectivo en OXXO', apoyo: 'Tienes 24 horas' },
 ];
 
 const formatearFecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
@@ -96,7 +104,7 @@ onMounted(async () => {
   }
   reservaLista.value = true;
 
-  const [mapa, fiscales] = await Promise.allSettled([
+  const [mapa, datos] = await Promise.allSettled([
     api.get(`/api/eventos/${route.params.id}/mapa`, { silencioso: true }),
     api.get('/api/perfil/datos-fiscales', { silencioso: true }),
   ]);
@@ -106,13 +114,96 @@ onMounted(async () => {
   } else {
     errorMsg.value = 'No se pudieron cargar los datos del evento, pero tu reserva sigue activa.';
   }
-  tieneDatosFiscales.value = fiscales.status === 'fulfilled' && !!fiscales.value.data;
+  fiscales.value = datos.status === 'fulfilled' ? (datos.value.data ?? null) : null;
   cargando.value = false;
 });
 </script>
 
 <template>
-  <div class="space-y-5">
+  <!-- Móvil y app: toda la decisión de compra en una pantalla. -->
+  <div v-if="esMovil" class="space-y-3" data-testid="pago-movil">
+    <h1 class="titulo-pagina">Confirma y paga tu orden</h1>
+    <p v-if="errorMsg" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ errorMsg }}</p>
+    <Esqueleto v-if="cargando" tipo="detalle" texto="Preparando tu orden…" class="card py-16 text-center text-sm text-ink-muted" />
+
+    <template v-else>
+      <section class="card overflow-hidden" aria-label="Tu pedido" data-testid="pedido">
+        <div class="flex items-center gap-3 p-3">
+          <img v-if="evento?.imagen_url" :src="evento.imagen_url" alt="" class="size-12 shrink-0 rounded-lg bg-brand-soft object-cover" @error="$event.target.style.display = 'none'" />
+          <div class="min-w-0 flex-1">
+            <h2 class="truncate text-sm font-black text-ink">{{ evento?.titulo }}</h2>
+            <p class="truncate text-xs text-ink-muted">{{ teatro?.nombre }}</p>
+            <p v-if="evento" class="truncate text-xs text-ink-muted">{{ formatFechaHora(evento.fecha_hora) }}</p>
+          </div>
+        </div>
+        <button type="button" data-testid="ver-detalle" class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 border-t border-line/50 px-3 text-sm font-semibold text-ink" :aria-expanded="detalleAbierto" aria-controls="boletos-pedido" @click="detalleAbierto = !detalleAbierto">
+          <span><span data-testid="cantidad">{{ reserva.asientos.length }}</span> {{ reserva.asientos.length === 1 ? 'boleto seleccionado' : 'boletos seleccionados' }}</span>
+          <span class="inline-flex items-center gap-1 text-brand-text">{{ detalleAbierto ? 'Ocultar' : 'Ver detalle' }} <ChevronDown class="size-4 transition-transform" :class="detalleAbierto ? 'rotate-180' : ''" aria-hidden="true" /></span>
+        </button>
+        <ul v-if="detalleAbierto" id="boletos-pedido" class="max-h-44 divide-y divide-line/50 overflow-y-auto border-t border-line/50 px-3">
+          <li v-for="s in reserva.asientos" :key="s.id" class="flex items-center justify-between gap-3 py-2 text-sm">
+            <p class="min-w-0 truncate text-ink">{{ s.nombre_zona }} · Asiento <span class="font-mono">{{ s.etiqueta }}</span></p>
+            <MoneyText :valor="s.precio_base" :mostrar-moneda="false" class="font-bold text-ink" />
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="t-pago-movil">
+        <h2 id="t-pago-movil" class="mb-1.5 text-sm font-bold text-ink">Método de pago</h2>
+        <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Método de pago">
+          <button v-for="m in METODOS" :key="m.id" type="button" role="radio" :data-metodo="m.id" :aria-checked="metodoPago === m.id"
+            class="flex min-h-[76px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-1.5 py-2 text-center"
+            :class="metodoPago === m.id ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-surface text-ink'" @click="metodoPago = m.id">
+            <component :is="m.icono" class="size-5" aria-hidden="true" />
+            <span class="text-[13px] font-bold leading-tight">{{ m.etiqueta }}</span>
+            <span class="w-full truncate text-[11px] text-ink-muted">{{ m.apoyo }}</span>
+          </button>
+        </div>
+      </section>
+
+      <div class="card flex min-h-14 items-center gap-3 px-3 py-1.5" data-testid="factura-movil">
+        <label class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
+          <input v-model="requiereFactura" type="checkbox" data-testid="requiere-factura" class="size-5 shrink-0 rounded border-line accent-brand" @change="alMarcarFactura" />
+          <span class="min-w-0">
+            <span class="block text-sm font-semibold text-ink">Requiero factura</span>
+            <span class="block truncate text-xs text-ink-muted" data-testid="rfc-configurado">{{ tieneDatosFiscales ? `RFC ${fiscales.rfc}` : 'Sin datos fiscales' }}</span>
+          </span>
+        </label>
+        <button type="button" data-testid="datos-fiscales-rapido" class="min-h-11 shrink-0 cursor-pointer px-2 text-sm font-bold text-brand-text" @click="facturaAbierta = true">{{ tieneDatosFiscales ? 'Editar' : 'Capturar' }}</button>
+      </div>
+
+      <p class="text-balance text-center text-xs text-ink-muted" data-testid="seguridad">
+        <Lock class="mr-1 inline size-3.5 align-[-2px] text-cta-accent" aria-hidden="true" />Pago seguro con Mercado Pago; no guardamos tu tarjeta.
+      </p>
+
+      <BarraAccion hueco="h-32">
+        <button type="button" data-testid="ver-desglose" class="mb-2 flex min-h-11 w-full cursor-pointer items-center justify-between text-sm" :aria-expanded="desgloseAbierto" @click="desgloseAbierto = true">
+          <span class="font-semibold text-ink-muted underline">Ver desglose</span>
+          <span data-testid="total" class="text-xl font-black text-brand-text"><MoneyText :valor="total" /></span>
+        </button>
+        <button type="button" data-testid="pagar" class="btn-cta w-full py-4 text-base" :disabled="procesandoPago" @click="pagar">
+          <Lock class="size-4" aria-hidden="true" />
+          {{ procesandoPago ? 'Procesando…' : metodoPago === 'tarjeta' ? 'Pagar con Mercado Pago' : 'Generar ficha de pago OXXO' }}
+        </button>
+      </BarraAccion>
+    </template>
+
+    <TransicionPago v-if="procesandoPago || urlPago" :total="totalEnPago" :efectivo="metodoPago === 'oxxo'" :url="urlPago" @abrir="abrirEnlaceExterno(urlPago)" />
+
+    <ModalBase :model-value="facturaAbierta" titulo="Datos para tu factura" tamano="sm" @update:model-value="alCerrarFactura">
+      <DatosFacturaCheckout @guardado="alGuardarFiscales" />
+    </ModalBase>
+
+    <ModalBase v-model="desgloseAbierto" titulo="Desglose del pago" tamano="sm">
+      <dl class="space-y-3 text-sm">
+        <div class="flex justify-between text-ink-muted"><dt>Subtotal boletos ({{ reserva.asientos.length }})</dt><dd data-testid="subtotal"><MoneyText :valor="subtotal" :mostrar-moneda="false" /></dd></div>
+        <div class="flex justify-between text-ink-muted"><dt>Cargo por servicio</dt><dd data-testid="comisiones"><MoneyText :valor="comisionTotal" :mostrar-moneda="false" /></dd></div>
+        <div class="flex justify-between border-t border-line/50 pt-3 text-lg font-black text-ink"><dt>Total a pagar</dt><dd class="text-brand-text"><MoneyText :valor="total" /></dd></div>
+      </dl>
+    </ModalBase>
+  </div>
+
+  <div v-else class="space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 class="titulo-pagina text-xl font-black text-ink">Confirma y paga tu orden</h1>
@@ -172,15 +263,7 @@ onMounted(async () => {
           Pagarás en efectivo en una tienda <strong>OXXO</strong> con la ficha que te muestra Mercado Pago. Tus asientos quedan apartados 24 horas.
         </p>
 
-        <div v-if="esMovil" class="mb-4 space-y-3 text-sm">
-          <label class="flex min-h-11 cursor-pointer items-center gap-3">
-            <input v-model="requiereFactura" type="checkbox" data-testid="requiere-factura" class="size-5 rounded border-line accent-brand" />
-            <span class="font-semibold text-ink">Requiero factura</span>
-          </label>
-          <DatosFacturaCheckout v-if="requiereFactura" @listo="(v) => (facturaLista = v)" />
-        </div>
-
-        <div v-else class="mb-4 text-sm">
+        <div class="mb-4 text-sm">
           <label class="flex items-start gap-2" :class="tieneDatosFiscales ? 'cursor-pointer' : 'opacity-70'">
             <input v-model="requiereFactura" type="checkbox" class="mt-1 size-4 rounded border-line accent-brand" :disabled="!tieneDatosFiscales" />
             <span class="text-ink">Requiero factura</span>
@@ -191,27 +274,13 @@ onMounted(async () => {
           <p v-else-if="requiereFactura" class="ml-6 mt-1 text-xs text-ink-muted">Registraremos tu solicitud de factura con los datos de tu perfil.</p>
         </div>
 
-        <component :is="esMovil ? BarraAccion : 'div'">
-          <button v-if="esMovil" type="button" data-testid="ver-desglose" class="mb-2 flex min-h-11 w-full cursor-pointer items-center justify-between text-sm" :aria-expanded="desgloseAbierto" @click="desgloseAbierto = true">
-            <span class="font-semibold text-ink-muted underline">Ver desglose</span>
-            <span class="text-lg font-black text-brand-text"><MoneyText :valor="total" /></span>
-          </button>
-          <button type="button" data-testid="pagar" class="btn-cta w-full py-4 text-base" :disabled="procesandoPago || (esMovil && requiereFactura && !facturaLista)" @click="pagar">
+        <div>
+          <button type="button" data-testid="pagar" class="btn-cta w-full py-4 text-base" :disabled="procesandoPago" @click="pagar">
             <Lock class="size-4" aria-hidden="true" />
             {{ procesandoPago ? 'Procesando…' : metodoPago === 'tarjeta' ? 'Pagar con Mercado Pago' : 'Generar ficha de pago OXXO' }}
           </button>
-        </component>
+        </div>
       </section>
     </div>
-
-    <TransicionPago v-if="esMovil && (procesandoPago || urlPago)" :total="totalEnPago" :efectivo="metodoPago === 'oxxo'" :url="urlPago" @abrir="abrirEnlaceExterno(urlPago)" />
-
-    <ModalBase v-if="esMovil" v-model="desgloseAbierto" titulo="Desglose del pago" tamano="sm">
-      <dl class="space-y-3 text-sm">
-        <div class="flex justify-between text-ink-muted"><dt>Subtotal boletos ({{ reserva.asientos.length }})</dt><dd><MoneyText :valor="subtotal" :mostrar-moneda="false" /></dd></div>
-        <div class="flex justify-between text-ink-muted"><dt>Cargo por servicio</dt><dd><MoneyText :valor="comisionTotal" :mostrar-moneda="false" /></dd></div>
-        <div class="flex justify-between border-t border-line/50 pt-3 text-lg font-black text-ink"><dt>Total a pagar</dt><dd class="text-brand-text"><MoneyText :valor="total" /></dd></div>
-      </dl>
-    </ModalBase>
   </div>
 </template>

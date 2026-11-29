@@ -185,18 +185,31 @@ def flujo(browser):
             page.goto(f"{BASE}/", wait_until="networkidle")
             page.locator('[data-testid="evento-destacado"]').first.click()
             page.wait_for_url(re.compile(r"/evento/\d+"))
-            volver = page.locator('[data-testid="volver-cartelera"]')
-            volver.wait_for()
-            caja = volver.bounding_box()
-            ok(caja["height"] >= 43.5, f"Evento [{et}]: «Todos los eventos» mide ≥ 44 px de alto ({caja['height']:.0f})")
-            ok(volver.locator("svg").count() == 1 and "←" not in volver.inner_text(), f"Evento [{et}]: icono ArrowLeft en lugar de la flecha de texto")
-            ok(caja["y"] + caja["height"] < page.locator("h1").bounding_box()["y"], f"Evento [{et}]: el botón va en su propia fila sobre el título")
-            sin_desborde(page, f"Evento [{et}]")
-            if tema == "claro":
-                foto(page, f"fase1-evento-{ancho}")
-            volver.click()
-            page.wait_for_url(lambda u: u.rstrip("/") == BASE)
-            ok(True, f"Evento [{et}]: «Todos los eventos» regresa a la cartelera")
+            if ancho < 768:
+                # En móvil el regreso es el «←» de la barra superior: no se repite un botón bajo la cabecera.
+                page.wait_for_selector('[data-testid="cabecera-compacta"]')
+                ok(page.locator('[data-testid="volver-cartelera"]').count() == 0, f"Evento [{et}]: sin «Todos los eventos» duplicado")
+                regresar = page.locator('[data-testid="regresar"]')
+                ok(regresar.bounding_box()["height"] >= 43.5, f"Evento [{et}]: «←» mide ≥ 44 px")
+                sin_desborde(page, f"Evento [{et}]")
+                if tema == "claro":
+                    foto(page, f"fase1-evento-{ancho}")
+                regresar.click()
+                page.wait_for_url(lambda u: u.rstrip("/") == BASE)
+                ok(True, f"Evento [{et}]: «←» regresa a la cartelera")
+            else:
+                volver = page.locator('[data-testid="volver-cartelera"]')
+                volver.wait_for()
+                caja = volver.bounding_box()
+                ok(caja["height"] >= 43.5, f"Evento [{et}]: «Todos los eventos» mide ≥ 44 px de alto ({caja['height']:.0f})")
+                ok(volver.locator("svg").count() == 1 and "←" not in volver.inner_text(), f"Evento [{et}]: icono ArrowLeft en lugar de la flecha de texto")
+                ok(caja["y"] + caja["height"] < page.locator("h1").bounding_box()["y"], f"Evento [{et}]: el botón va en su propia fila sobre el título")
+                sin_desborde(page, f"Evento [{et}]")
+                if tema == "claro":
+                    foto(page, f"fase1-evento-{ancho}")
+                volver.click()
+                page.wait_for_url(lambda u: u.rstrip("/") == BASE)
+                ok(True, f"Evento [{et}]: «Todos los eventos» regresa a la cartelera")
             consola_limpia(page, f"Evento [{et}]")
             ctx.close()
 

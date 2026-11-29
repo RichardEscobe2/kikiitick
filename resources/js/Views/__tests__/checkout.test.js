@@ -137,3 +137,67 @@ describe('EventoCheckout', () => {
         expect((await montar()).text()).not.toMatch(/PCI|3D Secure|SPEI|wallet|reembolso|profeco|meses sin intereses/i);
     });
 });
+
+describe('Pago en móvil: todo en una pantalla', () => {
+    beforeEach(() => {
+        vi.clearAllMocks(); sessionStorage.clear(); useReserva().limpiar(); useReserva().iniciar(7, ASIENTOS);
+        vi.stubGlobal('location', { assign: vi.fn(), href: '' });
+        window.matchMedia = vi.fn(() => ({ matches: true }));
+    });
+    afterEach(() => { vi.unstubAllGlobals(); delete window.matchMedia; document.body.innerHTML = ''; });
+    const hoja = () => document.querySelector('[role="dialog"]');
+
+    it('pedido en una tarjeta con los boletos plegados, sin enlaces repetidos', async () => {
+        const w = await montar();
+        expect(w.find('[data-testid="pedido"]').text()).toContain('Torneo Estelar');
+        expect(w.find('[data-testid="cantidad"]').text()).toBe('2');
+        expect(w.find('#boletos-pedido').exists()).toBe(false);
+        expect(w.text()).not.toContain('Volver al evento');
+        await w.find('[data-testid="ver-detalle"]').trigger('click');
+        expect(w.findAll('#boletos-pedido li').map((l) => l.text())).toEqual([expect.stringContaining('A1'), expect.stringContaining('A2')]);
+        expect(w.find('[data-testid="ver-detalle"]').attributes('aria-expanded')).toBe('true');
+    });
+
+    it('métodos lado a lado y el total en la barra fija; OXXO se envía como oxxo', async () => {
+        api.post.mockResolvedValue({ venta_id: 1, init_point: 'https://mp.test/x' });
+        const w = await montar();
+        expect(w.findAll('[data-metodo]').map((m) => m.attributes('data-metodo'))).toEqual(['tarjeta', 'oxxo']);
+        expect(w.find('[data-testid="barra-accion"] [data-testid="total"]').text()).toBe('$634.00 MXN');
+        await w.find('[data-metodo="oxxo"]').trigger('click');
+        await w.find('[data-testid="pagar"]').trigger('click');
+        await flushPromises();
+        expect(api.post.mock.calls[0][1]).toMatchObject({ metodo_pago: 'oxxo', requiere_factura: false });
+    });
+
+    it('con RFC configurado lo muestra y marca la factura sin abrir nada', async () => {
+        api.post.mockResolvedValue({ venta_id: 1, init_point: 'https://mp.test/x' });
+        const w = await montar({ fiscales: { rfc: 'XAXX010101000' } });
+        expect(w.find('[data-testid="rfc-configurado"]').text()).toBe('RFC XAXX010101000');
+        await w.find('[data-testid="requiere-factura"]').setValue(true);
+        expect(hoja()).toBeNull();
+        await w.find('[data-testid="pagar"]').trigger('click');
+        await flushPromises();
+        expect(api.post.mock.calls[0][1].requiere_factura).toBe(true);
+    });
+
+    it('sin datos fiscales los captura en una hoja; cerrarla sin guardar deja la factura sin marcar', async () => {
+        const w = await montar({ fiscales: null });
+        expect(w.find('[data-testid="rfc-configurado"]').text()).toBe('Sin datos fiscales');
+        const casilla = w.find('[data-testid="requiere-factura"]');
+        await casilla.setValue(true);
+        await flushPromises();
+        expect(hoja().textContent).toContain('Datos para tu factura');
+        hoja().querySelector('button[aria-label="Cerrar"]').click();
+        await flushPromises();
+        expect(hoja()).toBeNull();
+        expect(casilla.element.checked).toBe(false);
+        expect(useReserva().reserva.asientos).toHaveLength(2);
+    });
+
+    it('el desglose va en una hoja', async () => {
+        const w = await montar();
+        await w.find('[data-testid="ver-desglose"]').trigger('click');
+        expect(hoja().querySelector('[data-testid="subtotal"]').textContent).toBe('$600.00');
+        expect(hoja().querySelector('[data-testid="comisiones"]').textContent).toBe('$34.00');
+    });
+});

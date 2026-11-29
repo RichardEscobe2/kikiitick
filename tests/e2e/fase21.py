@@ -105,7 +105,8 @@ def flujo(browser):
             ok(franja.locator('ol[aria-label="Progreso"]').count() == 1 and franja.locator('[role="timer"]').count() == 1, f"Checkout [{et}]: stepper y reloj en la misma franja")
             ok(re.fullmatch(r"0[0-4]:\d\d", franja.locator('[data-testid="digitos"]').inner_text()) is not None, f"Checkout [{et}]: dígitos MM:SS destacados")
             tam = page2.evaluate("() => parseFloat(getComputedStyle(document.querySelector('[data-testid=digitos]')).fontSize)")
-            ok(tam >= 24, f"Checkout [{et}]: los dígitos miden ≥ 24 px ({tam:.0f})")
+            minimo = 18 if movil else 24   # en móvil el temporizador es una franja delgada
+            ok(tam >= minimo, f"Checkout [{et}]: los dígitos miden ≥ {minimo} px ({tam:.0f})")
             ok(franja.locator('[data-testid="temporizador-reserva"]').get_attribute("data-fase") == "normal", f"Checkout [{et}]: fase normal con más de 2 min")
             sin_desborde(page2, f"Checkout [{et}]")
             if ancho == 1440 and tema == "claro":

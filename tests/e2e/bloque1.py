@@ -98,9 +98,14 @@ def recorrer(browser, tema, ancho):
     eventos = api(page, "GET", "/api/eventos")[1]
     conocido = next(e for e in eventos if e["subtitulo"])
     page.goto(f"{BASE}/evento/{conocido['id']}", wait_until="networkidle")
+    movil = page.viewport_size["width"] < 768
+    if movil:   # en móvil la ficha vive en la pestaña «Información»; el recinto tiene su propia tarjeta
+        page.click('[data-segmento="info"]')
     page.wait_for_selector('[data-testid="ficha-evento"]')
     fuente_real(page, f"Evento [{etiqueta}]")
     ficha = page.locator('[data-testid="ficha-evento"]').inner_text()
+    if movil:
+        ficha += page.locator('[data-testid="info-recinto"]').inner_text()
     ok(conocido["teatro_nombre"] in ficha, f"Evento [{etiqueta}]: ficha con el recinto")
     ok(conocido["teatro_ciudad"] in ficha, f"Evento [{etiqueta}]: ficha con la ciudad")
     ok("Duración" in ficha and "Clasificación" in ficha, f"Evento [{etiqueta}]: ficha con duración y clasificación")

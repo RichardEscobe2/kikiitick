@@ -1,12 +1,12 @@
 <template>
-  <div class="card overflow-hidden">
+  <div class="card overflow-hidden" :class="compacto ? 'flex h-full min-h-0 flex-col' : ''">
     <!-- Barra de herramientas -->
-    <div class="px-5 py-3.5 border-b border-line/50 flex flex-wrap items-center justify-between gap-3 bg-surface-low/70">
-      <div>
+    <div class="border-b border-line/50 flex flex-wrap items-center justify-between gap-3 bg-surface-low/70" :class="compacto ? 'shrink-0 justify-center px-2' : 'px-5 py-3.5'">
+      <div :class="compacto ? 'sr-only' : ''">
         <h2 class="text-sm font-bold text-ink">{{ titulo }}</h2>
         <p class="text-[11px] text-ink-muted">{{ subtitulo }}</p>
       </div>
-      <div class="flex items-center gap-1.5 bg-surface rounded-xl p-1 border border-line" role="group" aria-label="Zoom del plano">
+      <div class="flex items-center gap-1.5" :class="compacto ? '' : 'bg-surface rounded-xl p-1 border border-line'" role="group" aria-label="Zoom del plano">
         <button type="button" @click="zoomOut" aria-label="Alejar" class="size-11 rounded-lg text-ink-muted font-black hover:bg-surface-low cursor-pointer escritorio:size-8">−</button>
         <span class="text-[11px] font-bold text-ink-muted w-11 text-center tabular-nums">{{ Math.round(zoomLevel * 100) }}%</span>
         <button type="button" @click="zoomIn" aria-label="Acercar" class="size-11 rounded-lg text-ink-muted font-black hover:bg-surface-low cursor-pointer escritorio:size-8">+</button>
@@ -17,8 +17,8 @@
     <!-- Lienzo con zoom / pan -->
     <div
       ref="viewport"
-      class="relative overflow-hidden bg-surface-low/60 select-none touch-none h-[400px] sm:h-[500px]"
-      :class="arrastrando ? 'cursor-grabbing' : 'cursor-grab'"
+      class="relative overflow-hidden bg-surface-low/60 select-none touch-none"
+      :class="[arrastrando ? 'cursor-grabbing' : 'cursor-grab', compacto ? 'min-h-[200px] flex-1' : 'h-[400px] sm:h-[500px]']"
       @wheel.prevent="alRueda"
       @pointerdown="iniciarPan"
       @pointermove="moverPan"
@@ -58,6 +58,7 @@
                     :style="colorDisponible(asiento)"
                     :class="[
                       'w-8 h-8 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 transition-all',
+                      atenuado(asiento) ? 'opacity-25' : '',
                       estaSeleccionado(asiento.id)
                         ? 'bg-seat-selected text-white shadow-lg ring-2 ring-surface outline outline-2 outline-brand z-10 scale-110 cursor-pointer'
                         : asiento.estatus === 'reservado'
@@ -76,8 +77,25 @@
       </div>
     </div>
 
+    <!-- Leyenda compacta (móvil): cada zona resalta sus butacas -->
+    <div v-if="compacto" data-testid="leyenda-compacta" class="shrink-0 space-y-1.5 border-t border-line/50 bg-surface px-3 py-2">
+      <div class="grid max-h-24 grid-cols-3 gap-1.5 overflow-y-auto" role="group" aria-label="Resaltar una zona">
+        <button v-for="z in zonas" :key="z.id" type="button" :data-zona="z.id" :aria-pressed="String(zonaResaltada) === String(z.id)"
+          class="flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2 text-left text-[11px] leading-tight text-ink"
+          :class="String(zonaResaltada) === String(z.id) ? 'border-brand bg-brand-soft' : 'border-line bg-surface-low'" @click="resaltar(z.id)">
+          <span class="size-3 shrink-0 rounded-full shadow" :style="{ backgroundColor: z.color_bg }" aria-hidden="true"></span>
+          <span class="min-w-0 flex-1"><span class="block truncate font-semibold" :title="z.nombre_zona">{{ z.nombre_zona }}</span> <span class="block truncate font-bold tabular-nums">${{ precio(z.precio_base) }}</span></span>
+        </button>
+      </div>
+      <p class="flex flex-wrap items-center gap-x-3 text-[11px] text-ink-muted">
+        <span class="inline-flex items-center gap-1"><span class="size-3 rounded bg-seat-selected"></span> Tuyo</span>
+        <span class="inline-flex items-center gap-1"><span class="size-3 rounded border border-seat-held-border bg-seat-held"></span> En reserva</span>
+        <span class="inline-flex items-center gap-1"><span class="flex size-3 items-center justify-center rounded border border-line bg-seat-sold text-[8px]">✕</span> Ocupado</span>
+      </p>
+    </div>
+
     <!-- Leyenda de estados y tarifas -->
-    <div class="px-5 py-4 border-t border-line/50 bg-surface flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-xs">
+    <div v-else class="px-5 py-4 border-t border-line/50 bg-surface flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-xs">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-ink-muted">
         <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-selected"></span> Seleccionado</span>
         <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-held border border-seat-held-border"></span> En reserva</span>
@@ -106,11 +124,18 @@ const props = defineProps({
   bloqueado: { type: Boolean, default: false },
   titulo: { type: String, default: 'Elige tus asientos' },
   subtitulo: { type: String, default: 'Toca los asientos disponibles. Arrastra para mover el plano.' },
+  /** Vista de compra en móvil: ocupa el alto disponible, sin título y con la leyenda de zonas tocable. */
+  compacto: { type: Boolean, default: false },
 });
 const emit = defineEmits(['toggle']);
 const esMovil = useEsMovil();
 // Butaca de 32 px × 1.4 ≈ 45 px: en el teléfono el plano abre con áreas táctiles completas y se recorre con el dedo.
 const ZOOM_TACTIL = 1.4;
+
+// Resaltar una zona solo atenúa las demás: no cambia qué se puede elegir.
+const zonaResaltada = ref(null);
+const resaltar = (id) => { zonaResaltada.value = String(zonaResaltada.value) === String(id) ? null : id; };
+const atenuado = (a) => zonaResaltada.value !== null && String(a.zona_evento_id) !== String(zonaResaltada.value) && !estaSeleccionado(a.id);
 
 const precio = (v) => (Number(v) || 0).toFixed(2);
 // Las filas sin butacas (p. ej. la del escenario) se rotulan '~N' internamente y no se muestran.

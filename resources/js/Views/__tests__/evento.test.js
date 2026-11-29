@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 
 const api = { get: vi.fn(), post: vi.fn() };
@@ -14,6 +14,7 @@ vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '7' }, query: {}
 
 import { useReserva } from '../../composables/useReserva';
 import EventoLanding from '../EventoLanding.vue';
+import SeatMap from '../../Components/SeatMap.vue';
 
 const MAPA = (extra = {}) => ({
     evento: { id: 7, titulo: 'Torneo Estelar', descripcion: 'Lucha', categoria: 'Deportes', imagen_url: 'x.jpg', fecha_hora: '2030-12-12T20:00:00', comision_por_boleto: 12, max_boletos_por_orden: 3, apertura_puertas_minutos: 90, ...extra },
@@ -171,5 +172,77 @@ describe('EventoLanding', () => {
         const texto = (await montar()).text();
         expect(texto).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
         expect(texto).not.toMatch(/wallet|nfc|24\/7/i);
+    });
+});
+
+describe('Evento en móvil: pantalla enfocada con pestañas', () => {
+    beforeEach(() => {
+        vi.clearAllMocks(); sessionStorage.clear(); useReserva().limpiar(); autenticado.value = true;
+        window.matchMedia = vi.fn(() => ({ matches: true }));
+        api.get.mockResolvedValue(MAPA({ subtitulo: 'Noche de campeones', clasificacion: '+12', duracion_minutos: 120 }));
+    });
+    afterEach(() => { delete window.matchMedia; document.body.innerHTML = ''; });
+
+    it('cabecera compacta sin «Todos los eventos» y «Asientos» activa por defecto', async () => {
+        const w = await montar();
+        expect(w.find('[data-testid="volver-cartelera"]').exists()).toBe(false);
+        const cab = w.find('[data-testid="cabecera-compacta"]');
+        expect(cab.find('h1').text()).toBe('Torneo Estelar');
+        expect(cab.find('img').classes()).toContain('size-16');
+        expect(cab.find('[data-testid="fecha-corta"]').text()).toBe('Jue 12 dic · 20:00 hrs');
+        expect(cab.text()).toContain('Arena Neza');
+        expect(w.findAll('[role="tab"]').map((t) => [t.text(), t.attributes('aria-selected')])).toEqual([['Asientos', 'true'], ['Información', 'false']]);
+        expect(w.find('#panel-info').exists()).toBe(false);
+        expect(w.text()).not.toContain('Acerca del evento');
+        expect(w.findAll('aside')).toHaveLength(0);
+    });
+
+    it('«Información» agrupa portada, datos, descripción y recinto; el plano conserva la selección al volver', async () => {
+        const w = await montar();
+        await elegir(w, 1);
+        await w.find('[data-segmento="info"]').trigger('click');
+        const info = w.find('#panel-info');
+        expect(info.find('[data-testid="clasificacion"]').text()).toBe('+12');
+        expect(info.find('[data-testid="subtitulo"]').text()).toBe('Noche de campeones');
+        expect(info.find('[data-testid="ficha-evento"]').text()).toContain('2 h');
+        expect(info.text()).toContain('Acerca del evento');
+        expect(info.find('[data-testid="info-recinto"] a[target="_blank"]').text()).toBe('Ver en mapa');
+        expect(w.find('#panel-asientos').attributes('style')).toContain('display: none');
+        await w.find('[data-segmento="asientos"]').trigger('click');
+        expect(w.find('[data-testid="ver-seleccion"]').text()).toContain('1 / 3 asientos');
+    });
+
+    it('la barra inferior reserva desde cualquier pestaña', async () => {
+        api.post.mockResolvedValue({});
+        const w = await montar();
+        await elegir(w, 1, 2);
+        await w.find('[data-segmento="info"]').trigger('click');
+        await w.find('[data-testid="reservar-movil"]').trigger('click');
+        await flushPromises();
+        expect(api.post.mock.calls[0][1]).toEqual({ evento_id: 7, asiento_ids: [1, 2] });
+    });
+});
+
+describe('SeatMap compacto: leyenda que resalta zonas', () => {
+    const zonas = [{ id: 1, nombre_zona: 'Ring', precio_base: 300, color_bg: '#8b5cf6' }, { id: 2, nombre_zona: 'Gradas', precio_base: 150, color_bg: '#2563eb' }];
+    const asientos = [1, 2].map((n) => ({ id: n, fila: 'A', numero: n, estatus: 'disponible', zona_evento_id: n, precio_base: 100, tipo: 'asiento' }));
+    const butacas = (w) => w.findAll('button[aria-pressed]').filter((b) => b.attributes('aria-label')?.startsWith('Fila'));
+
+    it('atenúa las demás zonas sin impedir elegirlas, y se puede quitar el resaltado', async () => {
+        const w = mount(SeatMap, { props: { asientos, zonas, compacto: true } });
+        const ring = w.find('[data-testid="leyenda-compacta"] [data-zona="1"]');
+        expect(ring.text()).toContain('Ring');
+        expect(ring.text()).toContain('$300.00');
+        await ring.trigger('click');
+        expect(butacas(w).map((b) => b.classes().includes('opacity-25'))).toEqual([false, true]);
+        expect(butacas(w)[1].attributes('disabled')).toBeUndefined();
+        await ring.trigger('click');
+        expect(butacas(w).some((b) => b.classes().includes('opacity-25'))).toBe(false);
+    });
+
+    it('sin «compacto» (escritorio y taquilla) no cambia', () => {
+        const w = mount(SeatMap, { props: { asientos, zonas } });
+        expect(w.find('[data-testid="leyenda-compacta"]').exists()).toBe(false);
+        expect(w.text()).toContain('Elige tus asientos');
     });
 });

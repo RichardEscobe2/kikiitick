@@ -376,3 +376,51 @@ describe('Personal y taquillas', () => {
         expect(api.post).toHaveBeenCalledWith('/api/organizador/taquillas', { teatro_id: 2, nombre: 'Caja 2' }, { silencioso: true });
     });
 });
+
+describe('Recintos en móvil: compacto', () => {
+    const teatro = (id, nombre, extra = {}) => ({ id, nombre, ubicacion: `Calle ${id}, Texcoco`, capacidad_total: 400, butacas: 324, eventos_count: 2, layout_activo: { version: 1, tipo_escenario: 'frontal', estado: 'publicado' }, ...extra });
+    const SUS = { estatus: 'activa', monto_anual: 50000, comision_porcentaje: 6, vigente_desde: '2026-11-22', vigente_hasta: '2027-11-22', dias_restantes: 358 };
+    const montar = async (teatros) => {
+        api.get.mockImplementation(async (u) => (u === '/api/suscripcion' ? { data: SUS } : teatros));
+        const w = mount(Recintos, { global: { stubs: { RouterLink: { props: ['to'], template: '<a :data-ruta="to.name" :data-id="to.params?.id"><slot /></a>' } } } });
+        await flushPromises();
+
+        return w;
+    };
+    beforeEach(() => { window.matchMedia = vi.fn(() => ({ matches: true })); });
+    afterEach(() => { delete window.matchMedia; });
+
+    it('la suscripción es una franja que despliega monto y vigencia bajo demanda', async () => {
+        const w = await montar([teatro(1, 'Foro Uno')]);
+        const s = w.find('[data-testid="suscripcion"]');
+        expect(s.find('[data-testid="resumen-suscripcion"]').text()).toBe('358 días restantes · 6 % de comisión');
+        expect(s.text()).toContain('Activa');
+        expect(s.text()).not.toContain('$50,000.00');
+        await s.find('[data-testid="ver-suscripcion"]').trigger('click');
+        expect(s.text()).toContain('$50,000.00');
+        expect(s.text()).toContain('22 de noviembre de 2027');
+    });
+
+    it('cada recinto es una fila que abre su plano, sin botón repetido ni «ampliación» suelta', async () => {
+        const w = await montar([teatro(1, 'Foro Uno'), teatro(2, 'Arena Dos', { layout_activo: { version: 2, tipo_escenario: 'centro', estado: 'publicado' }, eventos_count: 1 }), teatro(3, 'Sin Plano', { layout_activo: null, butacas: 0 })]);
+        expect(w.find('[data-testid="conteo-recintos"]').text()).toBe('Tus recintos (3)');
+        const filas = w.findAll('[data-testid="recinto"] > a');
+        expect(filas.map((a) => [a.attributes('data-ruta'), a.attributes('data-id')])).toEqual([['OrganizadorEditorPlano', '1'], ['OrganizadorEditorPlano', '2'], ['OrganizadorEditorPlano', '3']]);
+        expect(filas[0].text()).toContain('324 butacas · 2 eventos');
+        expect(filas[1].text()).toContain('Arena 360°');
+        expect(filas[1].text()).toContain('324 butacas · 1 evento');
+        expect(filas[2].text()).toContain('Sin plano publicado');
+        expect(w.text()).not.toContain('Solicitar ampliación');
+        expect(w.text()).not.toContain('Editar plano');
+        expect(w.find('[data-testid="buscador"]').exists()).toBe(false);
+    });
+
+    it('con más de 3 recintos aparece el buscador (sin distinguir acentos)', async () => {
+        const w = await montar([teatro(1, 'Foro Uno'), teatro(2, 'Teatro Metropólitan'), teatro(3, 'Tres'), teatro(4, 'Cuatro')]);
+        await w.find('[data-testid="buscador"]').setValue('metropolitan');
+        expect(w.findAll('[data-testid="recinto"]')).toHaveLength(1);
+        await w.find('[data-testid="buscador"]').setValue('zzz');
+        expect(w.find('[data-testid="sin-resultados"]').exists()).toBe(true);
+    });
+});
+
