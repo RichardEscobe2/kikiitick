@@ -398,7 +398,9 @@ describe('Recintos en móvil: compacto', () => {
         expect(s.text()).not.toContain('$50,000.00');
         await s.find('[data-testid="ver-suscripcion"]').trigger('click');
         expect(s.text()).toContain('$50,000.00');
-        expect(s.text()).toContain('22 de noviembre de 2027');
+        const v = s.find('[data-testid="vigencia"]');
+        expect(v.text()).toBe('22 nov 2026 – 22 nov 2027');
+        expect(v.classes()).toEqual(expect.arrayContaining(['text-xs', 'font-medium', 'tabular', 'whitespace-nowrap']));
     });
 
     it('cada recinto es una fila que abre su plano, sin botón repetido ni «ampliación» suelta', async () => {

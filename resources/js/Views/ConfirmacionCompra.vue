@@ -56,7 +56,7 @@ onUnmounted(detener);
 
 <template>
   <div class="mx-auto w-full max-w-2xl">
-    <Esqueleto v-if="cargando" tipo="detalle" texto="Buscando tu orden…" class="py-20 text-center text-sm font-medium text-ink-muted" />
+    <Esqueleto v-if="cargando" siempre tipo="detalle" texto="Buscando tu orden…" class="py-20 text-center text-sm font-medium text-ink-muted" />
 
     <div v-else-if="error" class="card p-8 text-center">
       <TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" />

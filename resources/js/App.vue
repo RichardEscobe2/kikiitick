@@ -1,6 +1,7 @@
 <template>
   <router-view />
   <QuickAuthModal />
+  <CookieConsentBanner />
   <ToastHost />
 </template>
 
@@ -12,8 +13,12 @@ import { useReserva } from './composables/useReserva';
 import { useTheme } from './composables/useTheme';
 import QuickAuthModal from './Components/QuickAuthModal.vue';
 import ToastHost from './Components/ui/ToastHost.vue';
+import CookieConsentBanner from './Components/privacidad/CookieConsentBanner.vue';
+import { sincronizarConApp } from './composables/useConsentimiento';
 
 const { fetchUser, isAuthenticated } = useAuth();
+// En la app, la decisión ya se tomó en la pantalla nativa de privacidad.
+sincronizarConApp();
 const api = useApi();
 const { sincronizar, limpiar: limpiarReserva } = useReserva();
 // Aplica el tema guardado en toda la app, también en pantallas sin interruptor (antes lo hacía el router).

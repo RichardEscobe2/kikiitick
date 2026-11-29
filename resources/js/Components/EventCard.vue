@@ -1,6 +1,6 @@
 <template>
   <!-- Móvil: tarjeta compacta; toda ella lleva al mapa de asientos. -->
-  <router-link v-if="esMovil" :to="{ name: 'EventoLanding', params: { id: evento?.id } }" data-testid="tarjeta-evento" class="card flex gap-3 p-3">
+  <router-link v-if="esMovil" :to="{ name: 'EventoLanding', params: { id: evento?.id } }" data-testid="tarjeta-evento" class="card flex gap-3 p-3" @touchstart.passive="precargar('evento')">
     <img :src="evento?.imagen_url" :alt="evento?.titulo" class="size-24 shrink-0 rounded-xl bg-brand-soft object-cover" loading="lazy" @error="e => e.target.src = imagenFallback" />
     <span class="flex min-w-0 flex-1 flex-col">
       <span v-if="fechaCorta" class="text-[11px] font-bold uppercase text-brand-text">{{ fechaCorta.dia }} {{ fechaCorta.mes }}</span>
@@ -16,6 +16,7 @@
   <div
     v-else
     class="group card-hover overflow-hidden flex flex-col h-full cursor-pointer"
+    @pointerenter="precargar('evento')"
     @click="irAlEvento"
   >
     <!-- IMAGEN + BADGE DE CATEGORÍA -->
@@ -76,6 +77,7 @@ import { useRouter } from 'vue-router';
 import { MapPin } from 'lucide-vue-next';
 import { formatFechaCorta, formatMxn } from '../utils/format';
 import { useEsMovil } from '../composables/useDispositivo';
+import { precargar } from '../utils/precarga';
 
 const props = defineProps({
   evento: Object

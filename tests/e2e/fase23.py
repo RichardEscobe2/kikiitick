@@ -45,6 +45,7 @@ def flujo(browser):
     ok(int(org.locator('[data-testid="total-asientos"]').inner_text().replace(",", "")) > 0, "Confirmación: total de asientos")
     foto(org, "fase23-confirmar-envio")
     org.get_by_role("button", name="Revisar de nuevo").click()
+    org.wait_for_selector('[data-testid="confirmar-envio"]', state="detached", timeout=2000)   # la hoja sale con una transición
     ok(org.locator('[data-testid="confirmar-envio"]').count() == 0 and "/solicitud/nueva/recintos" in org.url, "«Revisar de nuevo» no envía")
     org.get_by_role("button", name="Enviar solicitud").click()
     org.locator('[data-testid="confirmar-envio-si"]').click()

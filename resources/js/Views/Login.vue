@@ -1,4 +1,5 @@
 <script setup>
+import { useConsentimiento } from '../composables/useConsentimiento';
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AuthCard from '../Components/ui/AuthCard.vue';
@@ -8,6 +9,7 @@ import { useApi } from '../composables/useApi';
 import { useAuth } from '../composables/useAuth';
 import { homeParaRol } from '../config/navConfig';
 
+const { configurar } = useConsentimiento();
 const router = useRouter();
 const route = useRoute();
 const api = useApi();
@@ -64,6 +66,7 @@ const entrar = async () => {
     <template #pie>
       ¿Aún no tienes cuenta?
       <router-link to="/registro" class="font-bold text-brand-text hover:underline">Crea una</router-link>
+      <button type="button" data-testid="preferencias-cookies-acceso" class="mx-auto mt-2 block min-h-11 cursor-pointer text-xs font-semibold text-ink-muted underline" @click="configurar">Preferencias de cookies</button>
     </template>
   </AuthCard>
 </template>

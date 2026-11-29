@@ -51,5 +51,13 @@ La web (Vue) es la interfaz; la app aporta lo nativo. El contrato con la web est
 - Es **temporal**: se restablece al cambiar de página y al salir de la pantalla del QR. No usa `WRITE_SETTINGS` ni cambia el brillo del sistema.
 - La web aún no lo llama: la app observa la página y lo activa cuando hay un QR visible (`img[alt^="Código QR"]`).
 
+## 4.3 Bienvenida de primera apertura (obligatorio)
+- Se muestra una sola vez (`SharedPreferences` `kikiitick_onboarding_v1_done`) como capa **sobre el WebView ya cargando**, y se retira con un fundido.
+- Orden: aviso de privacidad (aceptar todas / solo esenciales / configurar) → 3 diapositivas en `ViewPager2` con «Saltar» y puntos → notificaciones → ubicación. En privacidad y permisos no se avanza deslizando.
+- Cada permiso se explica **antes** del diálogo del sistema y ofrece una salida («Ahora no», «Elegir ciudad manualmente»). `POST_NOTIFICATIONS` solo en Android 13+.
+- Identidad propia de KikiiTick (índigo y violeta); ilustraciones vectoriales dibujadas en la app, animadas solo si el sistema tiene animaciones activas.
+- No prometas lo que no existe: hoy no hay envío de notificaciones, y la pantalla lo dice.
+- El consentimiento nativo es la fuente en la app: puente `consentimientoCookies()` / `guardarConsentimiento()`.
+
 ## 5. Antes de entregar
 Compila `assembleDebug`, pasa `lint`, y prueba en emulador o equipo: inicio de sesión persistente, botón atrás, sin conexión, pago de prueba con retorno, cámara concedida y negada, y rotación.

@@ -1,24 +1,24 @@
 @import 'tailwindcss';
 
 /*
- * Tipografía de marca: Instrument Sans autoalojada (paquete @fontsource-variable, sin CDN ni tracking).
- * Fuente variable 400–700; `swap` evita texto invisible mientras carga. Subconjuntos latin (incluye acentos y ñ)
+ * Tipografía de marca: Plus Jakarta Sans autoalojada (paquete @fontsource-variable, sin CDN ni tracking).
+ * Fuente variable 200–800; `swap` evita texto invisible mientras carga. Subconjuntos latin (incluye acentos y ñ)
  * y latin-ext, descargados solo si la página usa esos caracteres.
  */
 @font-face {
-    font-family: 'Instrument Sans';
+    font-family: 'Plus Jakarta Sans';
     font-style: normal;
-    font-weight: 400 700;
+    font-weight: 200 800;
     font-display: swap;
-    src: url('@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2') format('woff2-variations');
+    src: url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations');
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-    font-family: 'Instrument Sans';
+    font-family: 'Plus Jakarta Sans';
     font-style: normal;
-    font-weight: 400 700;
+    font-weight: 200 800;
     font-display: swap;
-    src: url('@fontsource-variable/instrument-sans/files/instrument-sans-latin-ext-wght-normal.woff2') format('woff2-variations');
+    src: url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2-variations');
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
@@ -47,8 +47,10 @@
  * Los tokens semánticos (canvas, surface, ink, line…) se redefinen en `.dark`; los utilitarios los leen con var().
  */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-weight-black: 800;   /* la fuente llega a 800: sin negritas sintéticas */
+    --ease-suave: cubic-bezier(0.16, 1, 0.3, 1);
     --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
 
     /* Marca */
@@ -69,12 +71,12 @@
     --color-warn-soft: #fef3c7;
 
     /* Superficies y texto (semánticos: cambian en modo oscuro) */
-    --color-canvas: #f9f9ff;
+    --color-canvas: #f8f9fd;
     --color-surface: #ffffff;
-    --color-surface-low: #f1f3ff;
+    --color-surface-low: #f1f3fb;
     --color-ink: #141b2b;
     --color-ink-muted: #464555;
-    --color-line: #c7c4d8;
+    --color-line: #dde1ee;           /* gris pizarra: bordes finos, la elevación separa */
 
     /* Escala oscura (hero, pase, escáner y modo oscuro) */
     --color-night-0: #0b1020;
@@ -97,7 +99,7 @@
     --color-cta-700: var(--color-cta-hover);
 
     /* Sombras sutiles en tres niveles */
-    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
+    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 14px -6px rgb(49 46 129 / 0.10);
     --shadow-lift: 0 4px 6px -2px rgb(15 23 42 / 0.05), 0 12px 24px -6px rgb(15 23 42 / 0.12);
     --shadow-pop: 0 20px 40px -12px rgb(15 23 42 / 0.28);
 }
@@ -105,23 +107,29 @@
 /* Modo oscuro: solo se redefinen los tokens semánticos (contrastes: texto/lienzo 16.7, muted/superficie 8.3). */
 .dark {
     --color-brand-text: #c3c0ff;
-    --color-canvas: #0b1020;
-    --color-surface: #11172b;
-    --color-surface-low: #1b2340;
+    --color-canvas: #111322;
+    --color-surface: #181b2e;
+    --color-surface-low: #232741;
     --color-ink: #edf0ff;
-    --color-ink-muted: #a9b0cc;
-    --color-line: #2b3558;
+    --color-ink-muted: #adb3d0;
+    --color-line: rgb(255 255 255 / 0.09);
     --color-brand-soft: #25225e;
     --color-danger-soft: #4a1a1a;
     --color-warn-soft: #4a3a0e;
-    --color-seat-sold: #2b3558;
+    --color-seat-sold: #2f3455;
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-lift: 0 8px 24px -8px rgb(0 0 0 / 0.6);
 }
 
 @layer base {
     html { -webkit-tap-highlight-color: transparent; }
-    body { background-color: var(--color-canvas); color: var(--color-ink); text-rendering: optimizeLegibility; }
+    body { background-color: var(--color-canvas); color: var(--color-ink); text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-variant-numeric: tabular-nums; }
+    h1 { letter-spacing: -0.018em; }
+    h2, h3 { letter-spacing: -0.006em; }
+
+    /* Respuesta táctil inmediata en todo lo pulsable (las utilidades `transition-*` de cada componente tienen prioridad) */
+    :where(button, a[href], [role='button'], summary) { transition: scale 150ms var(--ease-suave), background-color 150ms, color 150ms, border-color 150ms, box-shadow 150ms; }
+    :where(button:not(:disabled), a[href], [role='button']):active { scale: 0.98; }
 
     /* Foco visible y consistente (AA) en todo elemento interactivo */
     :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
@@ -154,7 +162,9 @@
         aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20; }
 
 /* Tarjeta base y variantes */
-@utility card { @apply bg-surface rounded-2xl border border-line/60 shadow-card; }
+@utility card { @apply bg-surface rounded-2xl border border-line/70 shadow-card; }
+/* Una tarjeta dentro de otra no suma otro marco elevado. */
+@layer components { .card .card { box-shadow: none; background-color: color-mix(in oklab, var(--color-surface-low) 55%, var(--color-surface)); } }
 @utility card-hover { @apply card transition-all duration-300 hover:shadow-lift hover:-translate-y-0.5; }
 
 /* Insignias (un tono por significado; ver Components/ui/statusMap.js) */
@@ -180,7 +190,23 @@
 
 /* Entrada de una sub-pantalla (drill-down) en móvil */
 @keyframes entrada-lateral { from { opacity: 0; transform: translateX(1rem); } }
-@utility entrada-lateral { animation: entrada-lateral 150ms ease-out; }
+@utility entrada-lateral { animation: entrada-lateral 180ms var(--ease-suave); }
+
+/* Cambio de pestaña, sección o vista: fundido con un desplazamiento mínimo */
+@keyframes aparece { from { opacity: 0; transform: translateY(6px); } }
+@utility aparece { animation: aparece 180ms var(--ease-suave); }
+
+/* Hojas y modales (ui/ModalBase.vue) */
+.modal-enter-active { transition: opacity 180ms var(--ease-suave); }
+.modal-leave-active { transition: opacity 140ms ease-in; pointer-events: none; }
+.modal-enter-active [role='dialog'], .modal-leave-active [role='dialog'] { transition: transform 200ms var(--ease-suave); }
+.modal-enter-from, .modal-leave-to { opacity: 0; }
+.modal-enter-from [role='dialog'], .modal-leave-to [role='dialog'] { transform: translateY(1.25rem); }
+
+/* Brillo que recorre los esqueletos de carga */
+@keyframes brillo { from { background-position: 180% 0; } to { background-position: -80% 0; } }
+@utility brillo { background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.65) 50%, transparent 70%); background-size: 200% 100%; animation: brillo 1.4s linear infinite; }
+.dark .brillo { background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.07) 50%, transparent 70%); }
 
 /* Física nativa: sin rebote ni recarga por arrastre, y sin destello al tocar */
 @layer base {
@@ -202,10 +228,8 @@ html.app-android .tarjeta-movil :is(button, a) { min-height: 44px; min-width: 44
 @media (width < 48rem) {
     .titulo-pagina { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     :where(button:not(:disabled), a[href], [role='button']) { touch-action: manipulation; }
-    :where(button:not(:disabled), a[href], [role='button']):active { scale: 0.98; }
 }
 html.app-android .titulo-pagina { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-html.app-android :where(button:not(:disabled), a[href], [role='button']):active { scale: 0.98; }
 @media (prefers-reduced-motion: reduce) {
     :where(button, a, [role='button']):active { scale: 1 !important; }
 }

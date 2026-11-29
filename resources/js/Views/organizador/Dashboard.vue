@@ -139,7 +139,7 @@ onMounted(async () => {
     </form>
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
-    <Esqueleto v-if="cargando" tipo="detalle" texto="Calculando indicadores…" class="py-10 text-center text-sm text-ink-muted" />
+    <Esqueleto v-if="cargando" siempre tipo="panel" texto="Calculando indicadores…" class="py-10 text-center text-sm text-ink-muted" />
 
     <div v-else-if="sinActividad" class="card">
       <EmptyState titulo="Aún no hay ventas en este periodo" descripcion="Cuando publiques un evento y se venda el primer boleto, aquí verás tus indicadores." :icono="Ticket">

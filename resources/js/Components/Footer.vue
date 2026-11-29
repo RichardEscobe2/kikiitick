@@ -6,6 +6,7 @@
         <router-link to="/" class="hover:text-white transition-colors">Explorar eventos</router-link>
         <router-link to="/mis-boletos" class="hover:text-white transition-colors">Mis boletos</router-link>
         <router-link to="/solicitud/nueva" class="hover:text-white transition-colors">Vende con nosotros</router-link>
+        <button type="button" data-testid="preferencias-cookies-pie" class="cursor-pointer hover:text-white transition-colors" @click="configurar">Preferencias de cookies</button>
       </nav>
       <p class="text-xs">© {{ anioActual }} KikiiTick · Pagos con Mercado Pago</p>
     </div>
@@ -14,6 +15,9 @@
 
 <script setup>
 import BrandLogo from './ui/BrandLogo.vue';
+import { useConsentimiento } from '../composables/useConsentimiento';
+
+const { configurar } = useConsentimiento();
 
 const anioActual = new Date().getFullYear();
 </script>

@@ -53,6 +53,9 @@ function abrirEnlaceExterno(url) {
 
 export function useNativo() {
     return {
+        /** undefined: este contenedor no gestiona el consentimiento; '' : todavía sin decidir. */
+        consentimientoNativo: () => (tiene('consentimientoCookies') ? String(puente().consentimientoCookies() ?? '') : undefined),
+        guardarConsentimientoNativo: (preferencias, analitica) => { if (tiene('guardarConsentimiento')) puente().guardarConsentimiento(preferencias, analitica); },
         tieneEscanerNativo: () => tiene('abrirEscaner'),
         abrirEscaner: () => puente().abrirEscaner(),
         vibrar,

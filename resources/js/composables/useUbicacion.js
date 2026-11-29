@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import { RADIO_CERCANIA_KM, ciudadMasCercana } from '../utils/ciudades';
+import { permitePreferencias } from './useConsentimiento';
 
 export const CLAVE_CIUDAD = 'kikiitick_selected_city';
 /** Tope propio: un WebView sin manejador de permisos puede no responder nunca. */
@@ -14,7 +15,8 @@ const eventos = ref([]);
 function elegir(nueva) {
     ciudad.value = nueva ?? '';
     try {
-        if (ciudad.value) localStorage.setItem(CLAVE_CIUDAD, ciudad.value);
+        // Sin permiso de preferencias la ciudad solo vale para esta visita.
+        if (ciudad.value && permitePreferencias()) localStorage.setItem(CLAVE_CIUDAD, ciudad.value);
         else localStorage.removeItem(CLAVE_CIUDAD);
     } catch { /* modo privado: la elección dura lo que la sesión */ }
 }
@@ -31,6 +33,7 @@ const ciudades = computed(() => {
 function publicarEventos(lista) {
     eventos.value = lista ?? [];
     if (eventos.value.length && ciudad.value && !ciudades.value.some((c) => c.nombre === ciudad.value)) elegir('');
+    if (eventos.value.length && cercanaPendiente) { cercanaPendiente = false; detectar(); }
 }
 
 const posicionActual = () => new Promise((resolver, rechazar) => {
@@ -58,6 +61,18 @@ async function detectar() {
     return { ok: true, mensaje: `Elegimos ${cercana.ciudad}, la ciudad con eventos más cercana.` };
 }
 
+// Pedidos de la app tras su bienvenida: elegir la ciudad cercana (ya con permiso) o abrir el selector.
+let cercanaPendiente = false;
+const selectorPedido = ref(false);
+function elegirCercana() {
+    if (eventos.value.length) detectar();
+    else cercanaPendiente = true;
+}
+if (typeof window !== 'undefined') {
+    window.KikiiTickUbicacion = elegirCercana;
+    window.KikiiTickElegirCiudad = () => { selectorPedido.value = true; };
+}
+
 export function useUbicacion() {
-    return { ciudad, ciudades, total: computed(() => eventos.value.length), elegir, publicarEventos, detectar };
+    return { selectorPedido, ciudad, ciudades, total: computed(() => eventos.value.length), elegir, publicarEventos, detectar };
 }

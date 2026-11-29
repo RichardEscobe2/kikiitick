@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
  * Puro y sin DOM: `query`/`reemplazar` vienen del router (búsqueda y estatus viven en la URL) y la vista se recuerda
  * en localStorage. «En venta» es el estatus interno `activo`.
  */
+import { permitePreferencias } from './useConsentimiento';
 export const CLAVE_VISTA = 'kikiitick_org_events_view';
 const CLAVE_ANTERIOR = 'kikiitick.eventos.vista';
 export const ESTATUS_FILTRO = [['', 'Todos'], ['borrador', 'Borrador'], ['activo', 'En venta'], ['finalizado', 'Finalizado']];
@@ -17,7 +18,7 @@ export function useFiltroEventos(eventos, { query = {}, reemplazar = () => {} } 
     const estatus = ref(ESTATUS_FILTRO.some(([v]) => v === query.estatus) ? String(query.estatus ?? '') : '');
     const vista = ref(leerVista());
 
-    watch(vista, (v) => { try { localStorage.setItem(CLAVE_VISTA, v); } catch { /* modo privado */ } });
+    watch(vista, (v) => { if (!permitePreferencias()) return; try { localStorage.setItem(CLAVE_VISTA, v); } catch { /* modo privado */ } });
     watch([q, estatus], () => reemplazar({ ...(q.value.trim() ? { q: q.value.trim() } : {}), ...(estatus.value ? { estatus: estatus.value } : {}) }));
 
     const filtrados = computed(() => {

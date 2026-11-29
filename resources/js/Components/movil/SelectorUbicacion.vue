@@ -5,12 +5,13 @@ import ModalBase from '../ui/ModalBase.vue';
 import { useUbicacion } from '../../composables/useUbicacion';
 
 /** Ubicación en la cabecera de la portada móvil: disparador compacto y hoja inferior con GPS y lista de ciudades. */
-const { ciudad, ciudades, total, elegir, detectar } = useUbicacion();
+const { ciudad, ciudades, total, elegir, detectar, selectorPedido } = useUbicacion();
 
 const abierta = ref(false);
 const buscando = ref(false);
 const aviso = ref(null);
 watch(abierta, (v) => { if (v) aviso.value = null; });
+watch(selectorPedido, (v) => { if (v) { selectorPedido.value = false; abierta.value = true; } }, { immediate: true });
 
 const etiqueta = computed(() => ciudad.value || 'Todas las ciudades');
 const opciones = computed(() => [{ valor: '', nombre: 'Todas las ciudades', total: total.value }, ...ciudades.value.map((c) => ({ valor: c.nombre, nombre: c.nombre, total: c.total }))]);

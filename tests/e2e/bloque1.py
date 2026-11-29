@@ -1,6 +1,6 @@
 """E2E del Bloque 1 del refinamiento: tipografía real, Home, ficha del evento y barra de marca del alta B2B.
 
-Claro y oscuro, a 375 y 1440 px: la fuente «Instrument Sans» se carga de verdad, el Home tiene el hero de dos
+Claro y oscuro, a 375 y 1440 px: la fuente «Plus Jakarta Sans» se carga de verdad, el Home tiene el hero de dos
 columnas con el evento destacado, píldoras con ícono, tarjetas, próximos eventos y el banner B2B; la ficha del
 evento muestra los datos nuevos; /solicitud/nueva trae el Navbar completo con el avance de 3 pasos debajo; y la API
 pública no filtra campos internos. Sin errores de consola ni desborde horizontal.
@@ -28,11 +28,11 @@ def preparar(page, tema):
 def fuente_real(page, donde):
     """La fuente variable se descargó y es la que usa el <body> (no el fallback del sistema)."""
     page.wait_for_function("() => document.fonts.status === 'loaded'", timeout=8000)
-    cargada = page.evaluate("async () => { await document.fonts.load('600 1em \"Instrument Sans\"'); return document.fonts.check('600 1em \"Instrument Sans\"'); }")
+    cargada = page.evaluate("async () => { await document.fonts.load('600 1em \"Plus Jakarta Sans\"'); return document.fonts.check('600 1em \"Plus Jakarta Sans\"'); }")
     familia = page.evaluate("() => getComputedStyle(document.body).fontFamily")
-    ok(cargada, f"{donde}: «Instrument Sans» cargada (document.fonts.check)")
-    ok(familia.replace('"', "").startswith("Instrument Sans"), f"{donde}: el body usa Instrument Sans ({familia[:40]})")
-    ok("serif" not in familia.split("Instrument Sans")[0], f"{donde}: sin serif delante")
+    ok(cargada, f"{donde}: «Plus Jakarta Sans» cargada (document.fonts.check)")
+    ok(familia.replace('"', "").startswith("Plus Jakarta Sans"), f"{donde}: el body usa Plus Jakarta Sans ({familia[:40]})")
+    ok("serif" not in familia.split("Plus Jakarta Sans")[0], f"{donde}: sin serif delante")
 
 
 def recorrer(browser, tema, ancho):

@@ -12,6 +12,8 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
 
+import privacidad  # noqa: F401  (consentimiento ya dado)
+
 BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8011")
 OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-e2e-fase5")
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

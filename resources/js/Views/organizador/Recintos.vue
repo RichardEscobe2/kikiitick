@@ -28,6 +28,8 @@ const visibles = computed(() => {
 
   return q ? teatros.value.filter((t) => sinAcentos(`${t.nombre} ${t.ubicacion} ${t.ciudad ?? ''}`).includes(q)) : teatros.value;
 });
+// «22 nov 2026»: cabe en una línea junto a la otra fecha.
+const fechaCorta = (f) => new Date(`${f}T00:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '').replace(/ de /g, ' ');
 const tipoPlano = (l) => (l.tipo_escenario === 'centro' ? 'Arena 360°' : 'Frontal 2D');
 const cuantos = (n, uno, varios) => `${n} ${Number(n) === 1 ? uno : varios}`;
 
@@ -55,7 +57,7 @@ onMounted(async () => {
       </button>
       <dl v-if="detallesSus" id="detalle-suscripcion" class="space-y-1.5 border-t border-line/50 px-3 py-2.5 text-sm">
         <div class="flex justify-between gap-3"><dt class="text-ink-muted">Monto anual</dt><dd class="font-bold text-ink"><MoneyText :valor="sus.monto_anual" /></dd></div>
-        <div class="flex justify-between gap-3"><dt class="shrink-0 text-ink-muted">Vigencia</dt><dd class="text-right font-bold text-ink">{{ fecha(sus.vigente_desde) }} al {{ fecha(sus.vigente_hasta) }}</dd></div>
+        <div class="flex items-center justify-between gap-3"><dt class="shrink-0 text-ink-muted">Vigencia</dt><dd data-testid="vigencia" class="tabular whitespace-nowrap text-xs font-medium text-ink">{{ fechaCorta(sus.vigente_desde) }} – {{ fechaCorta(sus.vigente_hasta) }}</dd></div>
         <div class="flex justify-between gap-3"><dt class="text-ink-muted">Comisión por boleto</dt><dd class="font-bold text-ink">{{ sus.comision_porcentaje }} % del precio</dd></div>
       </dl>
     </section>

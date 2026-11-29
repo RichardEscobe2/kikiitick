@@ -36,7 +36,7 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 **Sensación y estados.**
 - Carga: `ui/Esqueleto.vue` (`tipo`: lista, tarjetas, detalle, mapa) con el texto accesible; en escritorio conserva el texto.
 - Vacío: `ui/EmptyState.vue` con icono, explicación y **una acción clara** («Limpiar filtros», «Explorar eventos»).
-- Toque: la regla global aplica `active:scale` a botones y enlaces en móvil; no la dupliques ni animes más de 150 ms. Respeta `prefers-reduced-motion`.
+- Toque: la regla global aplica `active:scale` y 150 ms a botones y enlaces; no la dupliques. Entradas de vista y hojas: ver 5.15. Respeta `prefers-reduced-motion`.
 - Salida a la pasarela: `movil/TransicionPago.vue` a pantalla completa con total, estado y salida de emergencia. Nunca una pantalla en blanco ni un estado de pago inventado: lo confirma el servidor.
 
 ## 5. Reglas obligatorias de producto móvil
@@ -121,6 +121,20 @@ Solo móvil y app; escritorio no cambia.
 - «Solicitar ampliación» va en la barra superior (`meta.accionMovil`, «+ Ampliar»).
 - Encabezado «Tus recintos (N)», buscador solo con más de 3, y **una fila por recinto** (menos de la mitad del alto de la tarjeta): icono, nombre, dirección en una línea, tipo y estado del plano, butacas y eventos, y toda la fila abre el editor del plano.
 
+### 5.14 Consentimiento de privacidad y cookies (escritorio, móvil y app)
+- Fuente única `composables/useConsentimiento.js` (clave `kikiitick_cookie_consent`): `esenciales` siempre activas, `preferencias` (ciudad y vista elegidas) y `analitica`.
+- `privacidad/CookieConsentBanner.vue`: tarjeta no bloqueante con «Aceptar todas», «Solo esenciales» y «Configurar» (interruptores y «Guardar selección»). Abajo y sobre la barra inferior; en pantallas con barra de acción propia, arriba, para no tapar «Pagar».
+- La elección **se cumple**: sin `preferencias` no se guarda la ciudad ni la vista (y se borran las guardadas). No afirmes que hay analítica: hoy no existe.
+- Reabrible desde «Preferencias de cookies» (pie de escritorio, «Mi perfil» y acceso).
+- En la app manda el consentimiento nativo (`consentimientoCookies()`): la web **no** vuelve a preguntar y devuelve los cambios con `guardarConsentimiento()`.
+- La sesión y la protección CSRF no dependen de esta elección.
+
+### 5.15 Sistema visual y movimiento
+- Tipografía `Plus Jakarta Sans` (autohospedada por Vite), suavizado, títulos con `tracking-tight` y **cifras tabulares** en todo el cuerpo.
+- Superficies por elevación sutil y bordes de 1 px (claro: gris pizarra; oscuro: `#111322` / `#181B2E` con blanco al 7–9 %). Evita cajas con borde dentro de cajas.
+- Movimiento de 150–220 ms con `cubic-bezier(0.16, 1, 0.3, 1)`: clase `aparece` para pestañas, secciones y cambios de vista; las hojas y modales entran y salen con la transición de `ui/ModalBase.vue`. Con `prefers-reduced-motion` no hay movimiento.
+- Mientras carga: `ui/Esqueleto.vue` con brillo (`tipo` según lo que llegará), también en escritorio en cartelera, boletos y panel; nunca una pantalla en blanco. Se precargan los módulos de las pantallas probables, **no** datos de disponibilidad.
+
 ## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**
 
@@ -131,6 +145,10 @@ Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene
 | `abrirEscaner()` → Android llama `window.KikiiTickEscaneo(codigo)` | cámara web (`getUserMedia`) |
 | `abrirEnlaceExterno(url)` (Chrome Custom Tabs) | `window.location.assign(url)` |
 | `setQrBrightness(activo)` (brillo máximo temporal) | ninguna; hoy la app lo activa sola al ver `img[alt^="Código QR"]` |
+| `consentimientoCookies()` → `{"preferencias":bool,"analitica":bool}` o `""` | banner web |
+| `guardarConsentimiento(preferencias, analitica)` | `localStorage` |
+
+La app llama a `window.KikiiTickConsentimiento()` cuando cambia el consentimiento, `window.KikiiTickUbicacion()` para elegir la ciudad cercana y `window.KikiiTickElegirCiudad()` para abrir el selector.
 
 - Nunca pases por el puente el token del QR, cookies ni datos personales. Valida que las URL sean `https:`.
 - El contrato nativo vive en la skill `senior-android-webview`: si cambia uno, cambia el otro.

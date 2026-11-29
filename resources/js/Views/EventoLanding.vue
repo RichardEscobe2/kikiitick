@@ -32,11 +32,11 @@
 
         <ControlSegmentado v-model="pestana" rol="tablist" etiqueta="Secciones del evento" :opciones="PESTANAS" class="mx-4 mt-2 shrink-0" />
 
-        <div v-show="pestana === 'asientos'" id="panel-asientos" role="tabpanel" aria-labelledby="tab-asientos" class="flex min-h-[320px] flex-1 flex-col px-4 py-2">
+        <div v-show="pestana === 'asientos'" id="panel-asientos" role="tabpanel" aria-labelledby="tab-asientos" class="aparece flex min-h-[320px] flex-1 flex-col px-4 py-2">
           <SeatMap compacto class="flex-1" :asientos="asientos" :zonas="zonas" :seleccionados="seleccionados.map((s) => s.id)" :bloqueado="reservando" @toggle="alternarAsiento" />
         </div>
 
-        <div v-if="pestana === 'info'" id="panel-info" role="tabpanel" aria-labelledby="tab-info" class="entrada-lateral min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+        <div v-if="pestana === 'info'" id="panel-info" role="tabpanel" aria-labelledby="tab-info" class="aparece min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           <img v-if="evento?.imagen_url" :src="evento.imagen_url" :alt="evento?.titulo" class="aspect-[16/10] w-full rounded-2xl bg-brand-soft object-cover" @error="(e) => (e.target.style.display = 'none')" />
           <div class="flex flex-wrap items-center gap-2">
             <span class="badge bg-brand text-white uppercase tracking-wider">{{ evento?.categoria }}</span>

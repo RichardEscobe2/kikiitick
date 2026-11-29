@@ -8,6 +8,7 @@ import re
 
 from comun import BASE, api, consola_limpia, contexto, ejecutar, foto, ok, tinker, codigo_correo, PASSWORD
 from playwright.sync_api import expect
+from privacidad import contexto_sin_decidir
 
 CORREO = "bloque2@kikiitick.test"
 CLAVE = "Clave#12345"
@@ -271,6 +272,8 @@ def recintos_en_telefono(browser):
             foto(page, f"b2-recintos-{ancho}")
             page.click('[data-testid="ver-suscripcion"]')
             ok("$" in page.inner_text('[data-testid="suscripcion"]'), f"Recintos [{ancho}]: «Ver detalles» muestra el monto")
+            v = page.eval_on_selector('[data-testid="vigencia"]', "e => ({h: e.getBoundingClientRect().height, f: parseFloat(getComputedStyle(e).fontSize), t: e.textContent.trim()})")
+            ok(v["h"] <= 18 and v["f"] <= 12.5 and re.fullmatch(r"\d{1,2} \w{3,4} \d{4} – \d{1,2} \w{3,4} \d{4}", v["t"]) is not None, f"Recintos [{ancho}]: vigencia compacta en una línea {v}")
             sin_desborde(page, f"Recintos [{ancho}]")
             page.locator('[data-testid="recinto"] a').first.click()
             page.wait_for_url(re.compile(r"/organizador/recintos/\d+/plano"))
@@ -281,6 +284,64 @@ def recintos_en_telefono(browser):
             sin_desborde(page, "Recintos [1440]")
             foto(page, "b2-recintos-1440")
         consola_limpia(page, f"Recintos [{ancho}]")
+        ctx.close()
+
+
+def privacidad_y_carga(browser):
+    """Aviso de cookies (no bloquea, se recuerda y se puede reabrir) y esqueleto mientras responde la cartelera."""
+    for ancho, alto in ((360, 740), (1440, 900)):
+        movil = ancho < 768
+        ctx = contexto_sin_decidir(browser, viewport={"width": ancho, "height": alto})
+        page = ctx.new_page()
+        errores = []
+        page.on("pageerror", lambda x: errores.append(str(x)))
+        page.errores = errores
+        retenidas = []
+        page.route("**/api/eventos", lambda r: retenidas.append(r))
+        page.goto(f"{BASE}/", wait_until="domcontentloaded")
+        page.wait_for_selector('[data-testid="esqueleto-cartelera"]')
+        ok(page.locator('[data-testid="esqueleto-cartelera"] .brillo').count() >= 6, f"Carga [{ancho}]: esqueleto con brillo mientras llega la cartelera")
+        page.wait_for_timeout(300)
+        for r in retenidas:
+            r.continue_()
+        page.unroute("**/api/eventos")
+        page.wait_for_selector('[data-testid="aviso-cookies"]')
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(400)
+        aviso = page.locator('[data-testid="aviso-cookies"]').bounding_box()
+        ok(aviso["x"] >= 0 and aviso["x"] + aviso["width"] <= ancho and aviso["y"] + aviso["height"] <= alto, f"Cookies [{ancho}]: aviso dentro de la pantalla")
+        if movil:
+            barra = page.locator('[data-testid="barra-inferior"]').bounding_box()
+            ok(aviso["y"] + aviso["height"] <= barra["y"] + 1, f"Cookies [{ancho}]: sobre la barra inferior, sin taparla")
+        else:
+            ok(aviso["x"] > ancho / 2, f"Cookies [{ancho}]: tarjeta discreta en la esquina")
+        sin_desborde(page, f"Cookies [{ancho}]")
+        foto(page, f"b2-cookies-{ancho}")
+        page.click('[data-testid="cookies-configurar"]')
+        page.wait_for_selector('[data-testid="preferencias-cookies"]')
+        page.wait_for_timeout(300)
+        sin_desborde(page, f"Cookies [{ancho}] ajustes")
+        foto(page, f"b2-cookies-ajustes-{ancho}")
+        page.click('[data-opcion="preferencias"]')
+        page.click('[data-testid="cookies-guardar"]')
+        page.wait_for_selector('[data-testid="preferencias-cookies"]', state="detached")
+        guardado = page.evaluate("JSON.parse(localStorage.getItem('kikiitick_cookie_consent'))")
+        ok(guardado["preferencias"] is True and guardado["analitica"] is False, f"Cookies [{ancho}]: se guarda la selección")
+        page.reload(wait_until="networkidle")
+        ok(page.locator('[data-testid="aviso-cookies"]').count() == 0, f"Cookies [{ancho}]: no vuelve a preguntar")
+        if movil:
+            page.goto(f"{BASE}/login", wait_until="networkidle")
+            page.click('[data-testid="preferencias-cookies-acceso"]')
+        else:
+            page.click('[data-testid="preferencias-cookies-pie"]')
+        page.wait_for_selector('[data-testid="preferencias-cookies"]')
+        ok(page.get_attribute('[data-opcion="preferencias"]', "aria-checked") == "true", f"Cookies [{ancho}]: se reabre con la decisión anterior")
+        page.click('[role="dialog"] button[aria-label="Cerrar"]')
+        entrar(page, CORREO, CLAVE)
+        page.goto(f"{BASE}/perfil", wait_until="networkidle")
+        page.click('[data-testid="preferencias-cookies-perfil"]')
+        ok(page.locator('[data-testid="preferencias-cookies"]').count() == 1, f"Cookies [{ancho}]: accesibles desde «Mi perfil»")
+        consola_limpia(page, f"Privacidad [{ancho}]")
         ctx.close()
 
 
@@ -433,6 +494,7 @@ def principal(browser):
         for ancho in (375, 1440):
             recorrer(browser, ids, t, ancho)
     perfil_telefonos(browser)
+    privacidad_y_carga(browser)
     compra_en_telefono(browser)
     recintos_en_telefono(browser)
     solicitudes_en_perfil(browser)

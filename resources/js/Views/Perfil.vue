@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { FileText, FolderOpen, Inbox, LogOut, Phone, QrCode, Receipt, ShoppingBag, Store, Ticket } from 'lucide-vue-next';
+import { Cookie, FileText, FolderOpen, Inbox, LogOut, Phone, QrCode, Receipt, ShoppingBag, Store, Ticket } from 'lucide-vue-next';
 import OpcionPerfil from '../Components/perfil/OpcionPerfil.vue';
 import HeroCuenta from '../Components/perfil/HeroCuenta.vue';
 import MenuLateral from '../Components/perfil/MenuLateral.vue';
@@ -23,6 +23,7 @@ import { pestanasPara } from '../config/navMovil';
 import { seccionesPerfil } from '../config/perfil';
 import { PASOS_SOLICITUD } from '../config/pasosSolicitud';
 import { clasificarOrdenes, resumenBoletos } from '../utils/boletos';
+import { useConsentimiento } from '../composables/useConsentimiento';
 
 /**
  * «Mi perfil». Escritorio: panel lateral y contenido de la sección activa (maestro-detalle). Móvil y app: pantalla de
@@ -33,6 +34,7 @@ const route = useRoute();
 const router = useRouter();
 const { user, logout } = useAuth();
 const esMovil = useEsMovil();
+const { configurar: configurarCookies } = useConsentimiento();
 
 const rol = computed(() => user.value?.rol ?? 'cliente');
 const etiquetaRol = computed(() => ROLES_ETIQUETA[rol.value] ?? 'Cliente');
@@ -136,7 +138,7 @@ onMounted(() => {
 <template>
   <div :class="esMovil ? 'w-full overflow-x-clip' : 'mx-auto my-10 w-full max-w-5xl px-4'">
     <!-- Móvil: pantalla de cuenta -->
-    <div v-if="esMovil && !seccion" class="mx-auto w-full max-w-2xl space-y-5 px-4 py-4" data-testid="perfil-raiz">
+    <div v-if="esMovil && !seccion" class="aparece mx-auto w-full max-w-2xl space-y-5 px-4 py-4" data-testid="perfil-raiz">
       <h1 class="titulo-pagina">Mi perfil</h1>
       <HeroCuenta :usuario="user" :iniciales="iniciales" :rol="etiquetaRol" :metricas="metricas" />
 
@@ -157,6 +159,10 @@ onMounted(() => {
         </div>
       </nav>
 
+      <button type="button" data-testid="preferencias-cookies-perfil" class="card flex min-h-[56px] w-full cursor-pointer items-center gap-3 px-4 text-left text-sm font-bold text-ink active:bg-surface-low" @click="configurarCookies">
+        <Cookie class="size-5 shrink-0 text-brand-text" aria-hidden="true" /> Preferencias de cookies
+      </button>
+
       <button type="button" data-testid="cerrar-sesion" class="card flex min-h-[56px] w-full cursor-pointer items-center justify-center gap-2 text-sm font-bold text-danger active:bg-surface-low dark:text-rose-300" @click="logout">
         <LogOut class="size-5" aria-hidden="true" /> Cerrar sesión
       </button>
@@ -168,7 +174,7 @@ onMounted(() => {
       <MenuLateral v-if="!esMovil" :usuario="user" :iniciales="iniciales" :rol="etiquetaRol" :secciones="secciones" :activa="activa" :accesos="accesos" @salir="logout" />
 
       <!-- Alta de organizador y solicitudes: cabecera propia y las pantallas de siempre, sin tarjeta anidada. -->
-      <section v-if="seccion && enSolicitud" data-testid="panel-seccion" :data-seccion="seccion.slug" aria-labelledby="t-seccion" class="min-w-0 flex-1 space-y-4">
+      <section v-if="seccion && enSolicitud" data-testid="panel-seccion" :data-seccion="seccion.slug" aria-labelledby="t-seccion" class="aparece min-w-0 flex-1 space-y-4">
         <header class="card p-6">
           <h2 id="t-seccion" class="text-xl font-extrabold text-ink">{{ route.name === 'PerfilSolicitud' ? `Solicitud #${route.params.id}` : seccion.menu }}</h2>
           <p class="mt-1 text-sm text-ink-muted">{{ seccion.descripcion }}</p>
@@ -180,7 +186,7 @@ onMounted(() => {
       </section>
 
       <section v-else-if="seccion" :key="seccion.slug" :data-testid="esMovil ? 'sub-pantalla' : 'panel-seccion'" :data-seccion="seccion.slug" aria-labelledby="t-seccion"
-        :class="esMovil ? 'entrada-lateral mx-auto w-full max-w-2xl px-4 pt-4 [&_input]:scroll-mb-28 [&_select]:scroll-mb-28' : 'card min-w-0 flex-1 p-6'">
+        :class="esMovil ? 'entrada-lateral mx-auto w-full max-w-2xl px-4 pt-4 [&_input]:scroll-mb-28 [&_select]:scroll-mb-28' : 'aparece card min-w-0 flex-1 p-6'">
         <header :class="esMovil ? 'mb-4' : 'mb-5 border-b border-line/60 pb-4'">
           <h2 id="t-seccion" :class="esMovil ? 'sr-only' : 'text-xl font-extrabold text-ink'">{{ seccion.menu }}</h2>
           <p v-if="seccion.descripcion" class="text-sm text-ink-muted" :class="esMovil ? '' : 'mt-1'">{{ seccion.descripcion }}</p>

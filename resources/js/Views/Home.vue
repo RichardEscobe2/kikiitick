@@ -1,4 +1,5 @@
 <script setup>
+import { precargarEnReposo } from '../utils/precarga';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { ArrowRight, Armchair, ChevronUp, ShieldCheck, Zap } from 'lucide-vue-next';
 import EventCard from '../Components/EventCard.vue';
@@ -52,6 +53,7 @@ const alternar = async () => {
   tituloRef.value?.scrollIntoView?.({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'nearest' });
 };
 
+precargarEnReposo('evento');
 onMounted(cargar);
 </script>
 
@@ -104,10 +106,14 @@ onMounted(cargar);
           </button>
         </div>
 
-        <div v-if="cargando" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div v-for="n in 3" :key="n" class="h-80 animate-pulse rounded-2xl bg-surface-low"></div>
+        <div v-if="cargando" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="esqueleto-cartelera" role="status">
+          <span class="sr-only">Cargando la cartelera…</span>
+          <div v-for="n in 3" :key="n" class="overflow-hidden rounded-2xl bg-surface shadow-card" aria-hidden="true">
+            <div class="brillo h-44 bg-surface-low" />
+            <div class="space-y-3 p-4"><div class="brillo h-4 w-3/4 rounded bg-surface-low" /><div class="brillo h-3 w-1/2 rounded bg-surface-low" /><div class="brillo h-8 w-1/3 rounded-xl bg-surface-low" /></div>
+          </div>
         </div>
-        <div v-else-if="destacados.length" id="rejilla-destacados" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div v-else-if="destacados.length" id="rejilla-destacados" class="aparece grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <EventCard v-for="e in destacados" :key="e.id" :evento="e" />
         </div>
         <div v-else-if="!destacado" class="rounded-2xl border border-dashed border-line bg-surface py-16 text-center">

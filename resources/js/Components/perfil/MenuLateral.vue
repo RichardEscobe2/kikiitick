@@ -1,5 +1,6 @@
 <script setup>
-import { ChevronRight, LogOut } from 'lucide-vue-next';
+import { ChevronRight, Cookie, LogOut } from 'lucide-vue-next';
+import { useConsentimiento } from '../../composables/useConsentimiento';
 import InsigniasCuenta from './InsigniasCuenta.vue';
 
 /** Panel izquierdo de «Mi perfil» en escritorio: identidad, secciones, accesos del rol y cierre de sesión. */
@@ -12,6 +13,7 @@ defineProps({
   accesos: { type: Array, default: () => [] },
 });
 defineEmits(['salir']);
+const { configurar } = useConsentimiento();
 </script>
 
 <template>
@@ -45,6 +47,10 @@ defineEmits(['salir']);
         <ChevronRight class="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
       </router-link>
     </nav>
+
+    <button type="button" data-testid="preferencias-cookies-perfil" class="card flex min-h-12 w-full cursor-pointer items-center gap-3 px-6 text-sm font-semibold text-ink hover:bg-surface-low" @click="configurar">
+      <Cookie class="size-5 shrink-0 text-ink-muted" aria-hidden="true" /> Preferencias de cookies
+    </button>
 
     <button type="button" data-testid="cerrar-sesion" class="card flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 text-sm font-bold text-danger hover:bg-surface-low dark:text-rose-300" @click="$emit('salir')">
       <LogOut class="size-5" aria-hidden="true" /> Cerrar sesión

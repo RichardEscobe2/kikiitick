@@ -111,7 +111,7 @@ onMounted(cargar);
       </dl>
     </header>
 
-    <Esqueleto v-if="cargando" tipo="tarjetas" texto="Cargando tus boletos…" class="py-20 text-center text-sm font-medium text-ink-muted" />
+    <Esqueleto v-if="cargando" siempre tipo="tarjetas" texto="Cargando tus boletos…" class="py-20 text-center text-sm font-medium text-ink-muted" />
 
     <div v-else-if="error" class="card p-8 text-center">
       <TriangleAlert class="mx-auto mb-3 size-9 text-amber-600" aria-hidden="true" />
@@ -144,7 +144,7 @@ onMounted(cargar);
         </button>
       </div>
 
-      <div :id="`panel-${pestana}`" role="tabpanel" :aria-labelledby="`tab-${pestana}`">
+      <div :id="`panel-${pestana}`" :key="pestana" class="aparece" role="tabpanel" :aria-labelledby="`tab-${pestana}`">
         <div v-if="visibles.length" class="grid grid-cols-1 gap-6 md:grid-cols-2">
           <template v-for="orden in visibles" :key="orden.id">
             <OrdenPendienteCard v-if="orden.estatus_pago === 'pendiente'" :orden="orden" @vencida="cargar" />

@@ -77,6 +77,7 @@ const anchos = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
 
 <template>
   <Teleport to="body">
+    <Transition name="modal">
     <div
       v-if="modelValue"
       data-testid="fondo"
@@ -112,5 +113,6 @@ const anchos = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
         </footer>
       </div>
     </div>
+    </Transition>
   </Teleport>
 </template>
