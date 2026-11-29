@@ -6,7 +6,7 @@ y el cambio de contraseña en Perfil (con la contraseña vieja ya no se entra). 
 """
 import re
 
-from comun import BASE, api, consola_limpia, contexto, ejecutar, foto, ok, tinker
+from comun import BASE, api, consola_limpia, contexto, ejecutar, foto, ok, tinker, codigo_correo
 from playwright.sync_api import expect
 
 CORREO = "bloque2@kikiitick.test"
@@ -118,9 +118,23 @@ def recorrer(browser, ids, t, ancho):
 
     # ── Perfil ──────────────────────────────────────────
     page.goto(f"{BASE}/perfil", wait_until="networkidle")
-    page.wait_for_selector('[data-testid="form-contrasena"]')
+    page.wait_for_selector('[data-testid="identidad"]')
+    ok(page.locator("main form, main input, main select").count() == 0 and page.locator('[role="dialog"]').count() == 0, f"Perfil [{e}]: sin formularios abiertos")
     ok(page.locator('[data-testid="correo-verificado"]').count() == 1, f"Perfil [{e}]: insignia «Correo verificado»")
+    page.click('[data-testid="opcion-compras"]')
     ok(page.locator('[data-testid="resumen-compras"] [data-testid="ordenes"]').inner_text().strip() == "1", f"Perfil [{e}]: resumen de compras (1 orden pagada)")
+    page.click('[role="dialog"] button[aria-label="Cerrar"]')
+    for opcion in ("datos", "contrasena", "fiscales"):
+        page.click(f'[data-testid="opcion-{opcion}"]')
+        hoja = page.locator('[role="dialog"]')
+        hoja.wait_for()
+        caja = hoja.bounding_box()
+        alto = page.viewport_size["height"]
+        abajo = abs(caja["y"] + caja["height"] - alto) <= 2
+        ok(abajo if ancho < 768 else not abajo, f"Perfil [{e}]: «{opcion}» abre {'hoja inferior' if ancho < 768 else 'modal centrado'}")
+        sin_desborde(page, f"Perfil [{e}] {opcion}")
+        foto(page, f"b2-perfil-{opcion}-{t}-{ancho}")
+        page.click('[role="dialog"] button[aria-label="Cerrar"]')
     perf = page.inner_text("body")
     for humo in ("69-B", "Fecha de nacimiento", "Google Auth", "Sesiones activas", "2FA", "Anexo 20", "PAC"):
         ok(humo.lower() not in perf.lower(), f"Perfil [{e}]: sin «{humo}»")
@@ -146,10 +160,19 @@ def contrasena(browser):
     ctx, page = contexto(browser)
     entrar(page, CORREO, CLAVE)
     page.goto(f"{BASE}/perfil", wait_until="networkidle")
+    page.click('[data-testid="opcion-contrasena"]')
     f = page.locator('[data-testid="form-contrasena"]')
-    f.locator("input").nth(0).fill("incorrecta")
-    f.locator("input").nth(1).fill(NUEVA)
-    f.locator("input").nth(2).fill(NUEVA)
+    ok(f.locator("input").count() == 0, "Perfil: el paso 1 solo ofrece enviar el código")
+    f.locator('[data-testid="enviar-otp"]').click()
+    f.locator('[data-testid="codigo-otp"]').wait_for()
+    codigo = codigo_correo()
+    ok(len(codigo) == 6, "Perfil: el código llegó por correo")
+    ok(f.locator('[data-testid="reenviar-otp"]').is_disabled(), "Perfil: reenviar espera 60 s")
+    campos = f.locator('input:not([data-testid="codigo-otp"])')
+    campos.nth(0).fill("incorrecta")
+    f.locator('[data-testid="codigo-otp"]').fill(codigo)
+    campos.nth(1).fill(NUEVA)
+    campos.nth(2).fill(NUEVA)
     f.locator('button[type="submit"]').click()
     try:
         page.wait_for_selector("text=La contraseña actual no es correcta.", timeout=5000)
@@ -158,7 +181,12 @@ def contrasena(browser):
         foto(page, "b2-contrasena-fallo")
         raise
     ok(True, "Perfil: contraseña actual incorrecta → error en su campo")
-    f.locator("input").nth(0).fill(CLAVE)
+    campos.nth(0).fill(CLAVE)
+    f.locator('[data-testid="codigo-otp"]').fill("000000" if codigo != "000000" else "111111")
+    f.locator('button[type="submit"]').click()
+    page.wait_for_selector("text=El código no es correcto.")
+    ok(True, "Perfil: código equivocado → rechazado")
+    f.locator('[data-testid="codigo-otp"]').fill(codigo)
     f.locator('button[type="submit"]').click()
     page.wait_for_selector("text=Contraseña actualizada.")
     ok(True, "Perfil: contraseña cambiada")

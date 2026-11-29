@@ -80,7 +80,7 @@ const anchos = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
     <div
       v-if="modelValue"
       data-testid="fondo"
-      class="fixed inset-0 z-50 flex items-end justify-center bg-night-0/60 p-0 sm:items-center sm:p-4"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-night-0/60 p-0 escritorio:items-center escritorio:p-4"
       @click.self="cerrarAlClickFuera && cerrar()"
     >
       <div
@@ -89,7 +89,7 @@ const anchos = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
         aria-modal="true"
         :aria-labelledby="idTitulo"
         tabindex="-1"
-        class="flex max-h-[90dvh] w-full flex-col rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-pop sm:rounded-2xl sm:pb-0"
+        class="flex max-h-[90dvh] w-full flex-col rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-pop escritorio:rounded-2xl escritorio:pb-0"
         :class="anchos[tamano]"
         :style="arrastre ? { transform: `translateY(${arrastre}px)` } : undefined"
         @keydown="alTecla"
@@ -97,8 +97,8 @@ const anchos = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
         @pointerup="soltarArrastre"
         @pointercancel="soltarArrastre"
       >
-        <div class="flex shrink-0 touch-none justify-center py-2 sm:hidden" aria-hidden="true" @pointerdown="iniciarArrastre"><span class="h-1.5 w-10 rounded-full bg-line" /></div>
-        <header class="flex touch-none items-start justify-between gap-4 border-b border-line/60 px-6 py-4 sm:touch-auto" @pointerdown="iniciarArrastre">
+        <div class="flex shrink-0 touch-none justify-center py-2 escritorio:hidden" aria-hidden="true" @pointerdown="iniciarArrastre"><span class="h-1.5 w-10 rounded-full bg-line" /></div>
+        <header class="flex touch-none items-start justify-between gap-4 border-b border-line/60 px-6 py-4 escritorio:touch-auto" @pointerdown="iniciarArrastre">
           <h2 :id="idTitulo" class="text-lg font-bold text-ink">{{ titulo }}</h2>
           <button type="button" aria-label="Cerrar" class="-mr-2 flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-ink-muted hover:bg-surface-low escritorio:min-h-0 escritorio:min-w-0" @click="cerrar">
             <X class="size-5" aria-hidden="true" />

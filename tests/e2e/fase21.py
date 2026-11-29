@@ -9,7 +9,7 @@ import re
 import subprocess
 import time
 
-from comun import BASE, PASSWORD, RAIZ, api, consola_limpia, contexto, ejecutar, foto, login, ok, tinker
+from comun import BASE, PASSWORD, RAIZ, api, consola_limpia, contexto, ejecutar, foto, login, ok, tinker, codigo_correo
 
 SCAN = re.search(r'SCAN = r"""(.*?)"""', open(__file__.replace("fase21.py", "visual.py"), encoding="utf-8").read(), re.S).group(1)
 CLIENTE = "cliente@kikiitick.com"
@@ -263,7 +263,12 @@ def flujo(browser):
     ok(api(pb, "GET", "/api/user")[0] == 200, "dos sesiones del mismo usuario activas")
     st, _ = api(pa, "PUT", "/api/user/contrasena", {"contrasena_actual": PASSWORD, "contrasena": "debil", "contrasena_confirmation": "debil"})
     ok(st == 422, f"contraseña débil → 422 ({st})")
-    st, _ = api(pa, "PUT", "/api/user/contrasena", {"contrasena_actual": PASSWORD, "contrasena": "NuevaClave#2027", "contrasena_confirmation": "NuevaClave#2027"})
+    cambio = {"contrasena_actual": PASSWORD, "contrasena": "NuevaClave#2027", "contrasena_confirmation": "NuevaClave#2027"}
+    ok(api(pa, "PUT", "/api/user/contrasena", cambio)[0] == 422, "sin código OTP no se cambia la contraseña")
+    st, cuerpo = api(pa, "POST", "/api/perfil/codigo", {"proposito": "contrasena"})
+    codigo = codigo_correo()
+    ok(st == 200 and len(codigo) == 6 and codigo not in str(cuerpo), f"código enviado por correo y ausente de la respuesta ({st})")
+    st, _ = api(pa, "PUT", "/api/user/contrasena", {**cambio, "codigo": codigo})
     ok(st == 200, f"cambio válido → 200 ({st})")
     ok(api(pa, "GET", "/api/user")[0] == 200, "la sesión que cambió la contraseña continúa")
     ok(api(pb, "GET", "/api/user")[0] == 401, "la otra sesión fue cerrada (RNF-09)")
@@ -273,6 +278,7 @@ def flujo(browser):
     ctx, page = contexto(browser)
     login(page, CLIENTE)
     page.goto(f"{BASE}/perfil", wait_until="networkidle")
+    page.click('[data-testid="opcion-fiscales"]')
     page.wait_for_function("() => document.querySelectorAll('select.field')[0] && document.querySelectorAll('select.field')[0].options.length > 1", timeout=10000)
     correo_f = page.locator('input[type="email"]').first
     correo_f.fill("a@gmail")

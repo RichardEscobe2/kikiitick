@@ -59,6 +59,30 @@ const MIS_VENTAS = { label: 'Mis ventas de hoy', to: '/pos/mis-ventas', icon: Re
 const CORTE = { label: 'Corte de caja', to: '/organizador/corte-caja', icon: Wallet };
 const PUERTA = { label: 'Control de acceso', to: '/puerta', icon: DoorOpen };
 
+/** Texto de apoyo de cada acceso rápido de «Mi perfil». */
+const DETALLE_ACCESO = {
+    '/solicitud/nueva': 'Vende boletos en tus propios recintos',
+    '/mis-solicitudes': 'Estado de tus solicitudes y cotizaciones',
+    '/organizador/corte-caja': 'Arqueo y efectivo de tus taquillas',
+    '/pos': 'Vende boletos en ventanilla',
+    '/puerta': 'Escanea y valida boletos',
+    '/mis-boletos': 'Tus compras y códigos QR',
+    '/': 'Eventos publicados',
+};
+
+/**
+ * Accesos rápidos de «Mi perfil»: los destinos del menú de cuenta que no están en la barra inferior del rol.
+ * El cajero y la puerta, cuyos destinos ya están en la barra, conservan su acceso principal.
+ */
+export function accesosPerfilPara(rol, enBarra = [], taquilla = '') {
+    if (rol === 'vendedor') {
+        return [{ ...MIS_VENTAS, label: 'Mi caja', icon: Wallet, detalle: `Caja: ${taquilla || 'Sin asignar'} · Mis ventas de hoy` }];
+    }
+    const lista = rol === 'acceso' ? [PUERTA] : menuCuentaPara(rol).flat().filter((a) => a.to !== MI_PERFIL.to && !enBarra.includes(a.to));
+
+    return lista.map((a) => ({ ...a, detalle: DETALLE_ACCESO[a.to] ?? '' }));
+}
+
 /** Opciones del menú de cuenta por rol: arreglo de grupos. «Cerrar sesión» lo añade siempre el propio menú. */
 export const MENU_CUENTA = {
     cliente: [[MIS_BOLETOS, MI_PERFIL], [SOLICITAR, MIS_SOLICITUDES]],

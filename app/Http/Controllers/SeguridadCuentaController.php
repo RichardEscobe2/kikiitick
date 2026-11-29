@@ -26,6 +26,7 @@ class SeguridadCuentaController extends Controller
 
         return response()->json([
             'otp_exigido' => $this->otp->exigido($u), 'canal' => $this->otp->canal($u),
+            'contrasena_disponible' => $this->otp->puedeEntregar($u),
             'telefono_verificado' => $u->telefono_verificado_at !== null,
             'telegram' => $this->telegram->configurado() ? 'disponible' : ($this->telegram->simulado() ? 'simulado' : 'no_configurado'),
         ]);
@@ -34,10 +35,15 @@ class SeguridadCuentaController extends Controller
     public function enviarCodigo(Request $request): JsonResponse
     {
         $proposito = $request->validate(['proposito' => ['required', 'string', Rule::in(['contrasena', 'expediente'])]])['proposito'];
-        abort_unless($this->otp->exigido($request->user()), 422, 'No hace falta un código para esta acción.');
-        $canal = $this->otp->enviar($request->user(), $proposito);
+        abort_unless($this->otp->exigido($request->user(), $proposito), 422, 'No hace falta un código para esta acción.');
+        $canales = $this->otp->enviar($request->user(), $proposito);
+        $destinos = implode(' y ', array_map(fn ($c) => $c === 'telegram' ? 'por Telegram' : 'a tu correo', $canales));
 
-        return response()->json(['message' => $canal === 'telegram' ? 'Te enviamos un código por Telegram.' : 'Te enviamos un código a tu correo.', 'canal' => $canal]);
+        // El código NUNCA va en la respuesta.
+        return response()->json([
+            'message' => "Te enviamos un código {$destinos}.", 'canales' => $canales, 'canal' => $canales[0],
+            'expira_en' => OtpService::MINUTOS * 60, 'reenviar_en' => OtpService::ESPERA_REENVIO,
+        ]);
     }
 
     /** Paso 1: genera el enlace al bot (o, en modo simulado, el código en el log). */

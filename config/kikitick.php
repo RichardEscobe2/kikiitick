@@ -3,6 +3,7 @@
 return [
     /*
     | Códigos de seguridad para acciones sensibles: auto (solo si hay canal real), obligatorio o desactivado.
+    | Cambiar la contraseña lo exige siempre, sin importar este valor.
     */
     'otp' => env('KIKITICK_OTP', 'auto'),
 

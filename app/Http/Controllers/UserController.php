@@ -41,14 +41,15 @@ class UserController extends Controller
     }
 
     /**
-     * PUT /api/user/contrasena — cambio de contraseña del propio usuario. Exige la contraseña actual (una sesión
-     * robada no basta para cambiarla) y que la nueva sea distinta y esté confirmada. Nunca se registra la contraseña.
+     * PUT /api/user/contrasena — cambio de contraseña del propio usuario. Exige la contraseña actual y un código OTP de
+     * un solo uso (una sesión robada no basta para cambiarla), y que la nueva sea distinta y esté confirmada. Nunca se registra la contraseña.
      */
     public function cambiarContrasena(Request $request)
     {
         $datos = $request->validate([
             'contrasena_actual' => ['required', 'string', 'max:128'],
             'contrasena' => ['required', 'string', ...ReglasContrasena::reglas(), 'confirmed', 'different:contrasena_actual'],
+            'codigo' => ['nullable', 'string', 'max:6'],
         ], ReglasContrasena::mensajes() + [
             'contrasena.confirmed' => 'La confirmación no coincide con la nueva contraseña.',
             'contrasena.different' => 'La nueva contraseña debe ser distinta a la actual.',
@@ -65,8 +66,8 @@ class UserController extends Controller
             ], 422);
         }
 
-        // Segundo factor cuando hay un canal que lo entregue (ver OtpService).
-        app(OtpService::class)->exigir($usuario, 'contrasena', $request->string('codigo')->toString() ?: null);
+        // Código OTP obligatorio (ver OtpService). Se comprueba al final: un error previo no lo consume.
+        app(OtpService::class)->exigir($usuario, 'contrasena', $datos['codigo'] ?? null);
 
         $usuario->contrasena = Hash::make($datos['contrasena']);
         $usuario->save();

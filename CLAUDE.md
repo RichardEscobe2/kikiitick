@@ -29,7 +29,7 @@ CI (`.github/workflows/ci.yml`) runs PHPStan and `php artisan test`. Frontend: `
 
 Docker (`docker compose --env-file .env.docker up -d --build`, plantilla `.env.docker.example`) runs **3 containers**: `db` (MariaDB 12.3, volume `mariadb_data`, 3306 only on `127.0.0.1:3307`), `backend` (PHP-FPM + `queue:work` + `schedule:work` under supervisord; `entrypoint.sh` waits for the DB, runs `migrate --force` and caches config in production) and `frontend` (Nginx with the compiled Vue assets, `/storage/*` and FastCGI proxy to `backend:9000`, security rules in `docker/nginx/default.conf`). One `Dockerfile` with two targets (`backend`, `frontend`); code is **baked into the image**, so changes need `docker compose --env-file .env.docker up -d --build`. App on http://localhost:8080. Seed: `docker compose --env-file .env.docker exec backend php artisan migrate:fresh --seed --force`. The `app` image is a `--no-dev` build, so it has no PHPUnit.
 
-Mail: the Docker stack has no mail container (`MAIL_MAILER=log` in `.env.docker.example`); set `MAIL_MAILER=smtp` with your provider for real delivery. Local dev uses the `log` mailer by default (`.env.example`).
+Mail: the Docker stack has no mail container (`MAIL_MAILER=log` in `.env.docker.example`); set `MAIL_MAILER=smtp` with your provider for real delivery. Local dev uses the `log` mailer by default (`.env.example`). Changing one's own password **always** requires a one-time code (`OtpService`: 6 digits, hashed in cache, 10 min, 5 attempts, 60 s between resends), sent by mail (and Telegram if linked) via `POST /api/perfil/codigo`; in production a `log` mailer does not count as delivery (503 `otp_sin_canal`), so real or sandbox SMTP is required.
 
 ## Architecture
 

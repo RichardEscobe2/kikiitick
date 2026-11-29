@@ -38,6 +38,19 @@ def tinker(codigo):
     return lineas[-1].strip() if lineas else ""
 
 
+def codigo_correo():
+    """Último código de 6 dígitos que el mailer «log» escribió (solo en el entorno desechable de pruebas)."""
+    carpeta = os.path.join(RAIZ, "storage", "logs")
+    archivos = sorted((os.path.join(carpeta, x) for x in os.listdir(carpeta) if x.startswith("laravel") and x.endswith(".log")), key=os.path.getmtime)
+    for ruta_log in reversed(archivos):
+        with open(ruta_log, errors="ignore") as f:
+            texto = re.sub(r"=\r?\n", "", f.read())
+        hallados = re.findall(r'class=(?:3D)?"code">\s*(\d{6})\s*<', texto)
+        if hallados:
+            return hallados[-1]
+    return ""
+
+
 def contexto(browser, ancho=1440, alto=900):
     ctx = browser.new_context(viewport={"width": ancho, "height": alto})
     page = ctx.new_page()

@@ -2,10 +2,21 @@
 
 namespace Tests;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** Deja vigente un código de seguridad conocido, como si se hubiera enviado. */
+    protected function codigoVigente(User $u, string $codigo = '135790', string $proposito = 'contrasena'): string
+    {
+        Cache::put("otp:{$proposito}:{$u->id}", ['hash' => Hash::make($codigo), 'intentos' => 0, 'expira' => now()->addMinutes(10)->timestamp], now()->addMinutes(10));
+
+        return $codigo;
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

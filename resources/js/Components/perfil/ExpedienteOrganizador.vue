@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { Download, Eye, FileText, Pencil, RefreshCw } from 'lucide-vue-next';
-import ModalBase from '../ui/ModalBase.vue';
+import { ArrowLeft, Download, Eye, FileText, Pencil, RefreshCw } from 'lucide-vue-next';
 import FormField from '../ui/FormField.vue';
 import CodigoSeguridad from './CodigoSeguridad.vue';
 import { useApi } from '../../composables/useApi';
@@ -9,9 +8,11 @@ import { useNativo } from '../../composables/useNativo';
 import { ACCEPT_DOCUMENTO, validarArchivo } from '../../utils/documentos';
 
 /** Expediente vigente del organizador: ver y descargar documentos; los cambios quedan «En revisión». */
+const emit = defineEmits(['cambio']);
 const api = useApi();
 const { abrirEnlaceExterno } = useNativo();
 const e = ref(null);
+const cargando = ref(true);
 const otp = ref(false);
 const codigo = ref('');
 const error = ref('');
@@ -28,8 +29,9 @@ const ETIQUETA = { en_revision: ['En revisión', 'badge-warn'], aprobado: ['Apro
 const cargar = async () => {
   try {
     e.value = (await api.get('/api/perfil/expediente', { silencioso: true }))?.data ?? null;
+    emit('cambio', e.value);
     if (e.value) otp.value = Boolean((await api.get('/api/perfil/seguridad', { silencioso: true }))?.otp_exigido);
-  } catch (x) { error.value = x.message; }
+  } catch (x) { error.value = x.message; } finally { cargando.value = false; }
 };
 onMounted(cargar);
 
@@ -46,6 +48,7 @@ const elegir = (ev) => {
   error.value = motivo || '';
   archivo.value = motivo ? null : a;
 };
+const volver = () => { reemplazo.value = null; editando.value = false; error.value = ''; };
 const enviar = async (fn) => {
   trabajando.value = true;
   error.value = '';
@@ -68,11 +71,34 @@ const enviarFiscales = () => enviar(() => api.post('/api/perfil/expediente/fisca
 </script>
 
 <template>
-  <section v-if="e" class="card min-w-0 p-5" aria-labelledby="t-expediente" data-testid="expediente">
-    <h2 id="t-expediente" class="text-lg font-bold text-ink">Expediente y contratos</h2>
-    <p v-if="aviso" role="status" class="mt-2 text-sm font-semibold text-cta dark:text-emerald-300">{{ aviso }}</p>
-    <p v-if="error && !reemplazo && !editando" role="alert" class="mt-2 text-sm font-semibold text-danger dark:text-rose-300">{{ error }}</p>
+  <div class="min-w-0" data-testid="expediente">
+    <p v-if="cargando" class="text-sm text-ink-muted" role="status">Cargando tu expediente…</p>
+    <p v-else-if="!e && !error" class="text-sm text-ink-muted">Todavía no hay un expediente aprobado en tu cuenta.</p>
+    <p v-if="aviso" role="status" class="mb-2 text-sm font-semibold text-cta dark:text-emerald-300">{{ aviso }}</p>
+    <p v-if="error && !reemplazo && !editando" role="alert" class="mb-2 text-sm font-semibold text-danger dark:text-rose-300">{{ error }}</p>
 
+    <template v-if="reemplazo || editando">
+      <button type="button" data-testid="volver-expediente" class="-ml-2 mb-3 flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-brand-text" @click="volver"><ArrowLeft class="size-4" aria-hidden="true" /> Volver al expediente</button>
+
+      <form v-if="reemplazo" class="space-y-4" @submit.prevent="enviarDocumento">
+        <h3 class="font-bold text-ink">Reemplazar {{ reemplazo.etiqueta }}</h3>
+        <p class="text-sm text-ink-muted">El documento actual sigue vigente hasta que un administrador apruebe el nuevo.</p>
+        <input type="file" :accept="ACCEPT_DOCUMENTO" class="field" aria-label="Archivo nuevo (PDF, JPG o PNG)" @change="elegir" />
+        <CodigoSeguridad v-if="otp" v-model="codigo" proposito="expediente" />
+        <p v-if="error" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ error }}</p>
+        <button type="submit" class="btn-primary min-h-12 w-full text-sm" :disabled="trabajando || !archivo">Enviar a revisión</button>
+      </form>
+
+      <form v-else class="space-y-3" @submit.prevent="enviarFiscales">
+        <h3 class="font-bold text-ink">Datos fiscales del expediente</h3>
+        <FormField v-for="[campo, etiqueta] in CAMPOS" :key="campo" v-slot="{ id }" :label="etiqueta"><input :id="id" v-model="f[campo]" class="field" :type="campo === 'correo_facturacion' ? 'email' : 'text'" :inputmode="campo === 'codigo_postal_fiscal' ? 'numeric' : undefined" maxlength="255" /></FormField>
+        <CodigoSeguridad v-if="otp" v-model="codigo" proposito="expediente" />
+        <p v-if="error" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ error }}</p>
+        <button type="submit" class="btn-primary min-h-12 w-full text-sm" :disabled="trabajando">Enviar a revisión</button>
+      </form>
+    </template>
+
+    <template v-else-if="e">
     <ul class="mt-3 divide-y divide-line/50">
       <li v-for="d in e.documentos" :key="d.id" data-testid="documento-vigente" class="flex min-w-0 items-center gap-2 py-3">
         <FileText class="size-5 shrink-0 text-brand-text" aria-hidden="true" />
@@ -99,23 +125,6 @@ const enviarFiscales = () => enviar(() => api.post('/api/perfil/expediente/fisca
       <li v-for="c in e.cambios.slice(0, 4)" :key="c.id" class="flex min-w-0 items-center justify-between gap-2"><span class="truncate text-ink-muted">{{ c.etiqueta }}<template v-if="c.motivo_rechazo"> · {{ c.motivo_rechazo }}</template></span><span :class="ETIQUETA[c.estatus]?.[1]" class="shrink-0">{{ ETIQUETA[c.estatus]?.[0] }}</span></li>
     </ul>
 
-    <ModalBase :model-value="!!reemplazo" :titulo="`Reemplazar ${reemplazo?.etiqueta ?? ''}`" tamano="sm" @update:model-value="(v) => { if (!v) reemplazo = null; }">
-      <form class="space-y-4" @submit.prevent="enviarDocumento">
-        <p class="text-sm text-ink-muted">El documento actual sigue vigente hasta que un administrador apruebe el nuevo.</p>
-        <input type="file" :accept="ACCEPT_DOCUMENTO" class="field" aria-label="Archivo nuevo (PDF, JPG o PNG)" @change="elegir" />
-        <CodigoSeguridad v-if="otp" v-model="codigo" proposito="expediente" />
-        <p v-if="error" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ error }}</p>
-        <button type="submit" class="btn-primary min-h-12 w-full text-sm" :disabled="trabajando || !archivo">Enviar a revisión</button>
-      </form>
-    </ModalBase>
-
-    <ModalBase :model-value="editando" titulo="Datos fiscales del expediente" tamano="sm" @update:model-value="(v) => { editando = v; }">
-      <form class="space-y-3" @submit.prevent="enviarFiscales">
-        <FormField v-for="[campo, etiqueta] in CAMPOS" :key="campo" v-slot="{ id }" :label="etiqueta"><input :id="id" v-model="f[campo]" class="field" :type="campo === 'correo_facturacion' ? 'email' : 'text'" :inputmode="campo === 'codigo_postal_fiscal' ? 'numeric' : undefined" maxlength="255" /></FormField>
-        <CodigoSeguridad v-if="otp" v-model="codigo" proposito="expediente" />
-        <p v-if="error" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ error }}</p>
-        <button type="submit" class="btn-primary min-h-12 w-full text-sm" :disabled="trabajando">Enviar a revisión</button>
-      </form>
-    </ModalBase>
-  </section>
+    </template>
+  </div>
 </template>

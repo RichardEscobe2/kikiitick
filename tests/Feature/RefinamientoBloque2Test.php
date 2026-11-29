@@ -127,7 +127,7 @@ class RefinamientoBloque2Test extends TestCase
     {
         $u = User::factory()->create(['contrasena' => 'ClaveVieja#1']);
 
-        $this->actingAs($u)->putJson('/api/user/contrasena', ['contrasena_actual' => 'ClaveVieja#1', 'contrasena' => 'ClaveNueva#2', 'contrasena_confirmation' => 'ClaveNueva#2'])
+        $this->actingAs($u)->putJson('/api/user/contrasena', ['contrasena_actual' => 'ClaveVieja#1', 'contrasena' => 'ClaveNueva#2', 'contrasena_confirmation' => 'ClaveNueva#2', 'codigo' => $this->codigoVigente($u)])
             ->assertOk()->assertJsonPath('message', 'Contraseña actualizada correctamente.');
 
         $this->assertTrue(Hash::check('ClaveNueva#2', $u->fresh()->contrasena));

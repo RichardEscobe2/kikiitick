@@ -36,7 +36,7 @@ class PerfilContrasenaCorreoTest extends TestCase
         $u = $this->usuario();
 
         $this->actingAs($u)->putJson('/api/user/contrasena', [
-            'contrasena_actual' => 'Vieja#2026', 'contrasena' => 'Nueva#2026x', 'contrasena_confirmation' => 'Nueva#2026x',
+            'contrasena_actual' => 'Vieja#2026', 'contrasena' => 'Nueva#2026x', 'contrasena_confirmation' => 'Nueva#2026x', 'codigo' => $this->codigoVigente($u),
         ])->assertOk();
 
         $this->assertTrue(Hash::check('Nueva#2026x', $u->fresh()->contrasena));

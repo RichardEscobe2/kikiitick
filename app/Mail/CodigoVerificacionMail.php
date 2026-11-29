@@ -12,12 +12,17 @@ class CodigoVerificacionMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public string $codigo) {}
+    /** @param  string  $proposito  `acceso` (registro y recuperación), `contrasena` o `expediente` */
+    public function __construct(public string $codigo, public string $proposito = 'acceso') {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Tu código de verificación - KikiiTick',
+            subject: match ($this->proposito) {
+                'contrasena' => 'Código para cambiar tu contraseña - KikiiTick',
+                'expediente' => 'Código para actualizar tu expediente - KikiiTick',
+                default => 'Tu código de verificación - KikiiTick',
+            },
         );
     }
 

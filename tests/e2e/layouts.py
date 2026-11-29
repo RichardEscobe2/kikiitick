@@ -202,7 +202,7 @@ with sync_playwright() as p:
     ok(etiquetas == ["Explorar", "Boletos", "Perfil"], f"móvil cliente: 3 pestañas {etiquetas}")
     page.click('[data-testid="barra-inferior"] a[href="/perfil"]')
     page.wait_for_selector('[data-testid="mas-opciones"]')
-    filas = [t.strip() for t in page.locator('[data-testid="mas-opciones"] a').all_inner_texts()]
+    filas = [t.strip() for t in page.locator('[data-testid="mas-opciones"] a [data-testid="titulo-opcion"]').all_inner_texts()]
     ok(filas == ["Solicitar ser organizador", "Mis solicitudes"], f"móvil cliente: accesos en Perfil {filas}")
     page.click('[data-testid="mas-opciones"] a[href="/mis-solicitudes"]')
     page.wait_for_url("**/mis-solicitudes")

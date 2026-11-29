@@ -2,15 +2,18 @@
 
 namespace Tests\Feature\Security;
 
+use App\Exceptions\CodigoSeguridadException;
 use App\Mail\CodigoVerificacionMail;
 use App\Models\User;
 use App\Services\OtpService;
 use App\Services\TelegramService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** Segundo factor para cambiar la contraseña y verificación del teléfono con el bot de Telegram. */
@@ -68,19 +71,124 @@ class CodigosYTelefonoTest extends TestCase
         $servicio->exigir($this->u, 'contrasena', $codigo);
     }
 
-    public function test_en_modo_auto_sin_canal_de_entrega_no_se_bloquea_el_cambio(): void
+    public static function modosOtp(): array
+    {
+        return ['auto' => ['auto'], 'desactivado' => ['desactivado'], 'obligatorio' => ['obligatorio']];
+    }
+
+    #[DataProvider('modosOtp')]
+    public function test_cambiar_la_contrasena_exige_codigo_en_cualquier_modo(string $modo): void
+    {
+        config(['kikitick.otp' => $modo, 'mail.default' => 'log']);
+
+        $this->actingAs($this->u)->putJson('/api/user/contrasena', $this->cambio)->assertStatus(422)->assertJsonValidationErrors('codigo');
+        $this->assertTrue(Hash::check('Actual#2026x', $this->u->fresh()->contrasena));
+    }
+
+    public function test_el_codigo_llega_por_correo_y_nunca_en_la_respuesta(): void
+    {
+        Mail::fake();
+
+        $r = $this->actingAs($this->u)->postJson('/api/perfil/codigo', ['proposito' => 'contrasena'])->assertOk()
+            ->assertJsonPath('canales', ['correo'])->assertJsonPath('reenviar_en', 60)->assertJsonPath('expira_en', 600);
+
+        $correo = Mail::sent(CodigoVerificacionMail::class)->first();
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $correo->codigo);
+        $this->assertTrue($correo->hasTo($this->u->correo));
+        $this->assertSame('contrasena', $correo->proposito);
+        $correo->assertSeeInHtml($correo->codigo);
+        $this->assertStringNotContainsString($correo->codigo, $r->getContent());
+        $guardado = Cache::get("otp:contrasena:{$this->u->id}");
+        $this->assertNotSame($correo->codigo, $guardado['hash']);
+        $this->assertTrue(Hash::check($correo->codigo, $guardado['hash']));
+    }
+
+    public function test_el_codigo_vence_a_los_diez_minutos(): void
+    {
+        $codigo = $this->codigoVigente($this->u);
+        $this->travel(11)->minutes();
+
+        $this->actingAs($this->u)->putJson('/api/user/contrasena', $this->cambio + ['codigo' => $codigo])
+            ->assertStatus(422)->assertJsonValidationErrors('codigo');
+        $this->assertTrue(Hash::check('Actual#2026x', $this->u->fresh()->contrasena));
+    }
+
+    public function test_el_reenvio_espera_sesenta_segundos_y_anula_el_codigo_anterior(): void
+    {
+        Mail::fake();
+        $pedir = fn () => $this->actingAs($this->u)->postJson('/api/perfil/codigo', ['proposito' => 'contrasena']);
+
+        $pedir()->assertOk();
+        $pedir()->assertStatus(429)->assertJsonPath('codigo', 'otp_en_espera')->assertHeader('Retry-After');
+        Mail::assertSentCount(1);
+
+        $this->travel(61)->seconds();
+        $pedir()->assertOk();
+        Mail::assertSentCount(2);
+        [$viejo, $nuevo] = Mail::sent(CodigoVerificacionMail::class)->pluck('codigo')->all();
+        if ($viejo !== $nuevo) {
+            $this->actingAs($this->u)->putJson('/api/user/contrasena', $this->cambio + ['codigo' => $viejo])->assertStatus(422);
+        }
+        $this->actingAs($this->u)->putJson('/api/user/contrasena', $this->cambio + ['codigo' => $nuevo])->assertOk();
+    }
+
+    public function test_el_codigo_de_otra_persona_o_de_otra_accion_no_sirve(): void
+    {
+        $this->codigoVigente(User::factory()->create(), '111222');
+        $this->codigoVigente($this->u, '333444', 'expediente');
+
+        foreach (['111222', '333444'] as $codigo) {
+            $this->actingAs($this->u)->putJson('/api/user/contrasena', $this->cambio + ['codigo' => $codigo])->assertStatus(422);
+        }
+        $this->assertTrue(Hash::check('Actual#2026x', $this->u->fresh()->contrasena));
+    }
+
+    public function test_en_produccion_sin_correo_real_no_se_envia_ni_se_registra_el_codigo(): void
+    {
+        config(['mail.default' => 'log', 'services.telegram.bot_token' => '']);
+        $this->app['env'] = 'production';
+        Mail::fake();
+
+        $this->assertFalse(app(OtpService::class)->puedeEntregar($this->u));
+        try {
+            app(OtpService::class)->enviar($this->u, 'contrasena');
+            $this->fail('debía rechazar el envío');
+        } catch (CodigoSeguridadException $e) {
+            $this->assertSame([503, 'otp_sin_canal'], [$e->status, $e->codigo]);
+        }
+        Mail::assertNothingSent();
+        $this->assertNull(Cache::get("otp:contrasena:{$this->u->id}"));
+    }
+
+    public function test_si_el_servidor_de_correo_falla_se_avisa_y_se_puede_reintentar(): void
+    {
+        config(['mail.default' => 'smtp']);
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('smtp caído'));
+
+        $this->actingAs($this->u)->postJson('/api/perfil/codigo', ['proposito' => 'contrasena'])
+            ->assertStatus(503)->assertJsonPath('codigo', 'otp_no_enviado');
+        $this->assertNull(Cache::get("otp:contrasena:{$this->u->id}"));
+        $this->assertNull(Cache::get("otp:contrasena:{$this->u->id}:espera"));
+    }
+
+    public function test_con_telegram_verificado_sale_por_los_dos_canales(): void
+    {
+        $this->conBot();
+        Mail::fake();
+        $this->u->forceFill(['telegram_chat_id' => '999'])->save();
+
+        $this->actingAs($this->u)->postJson('/api/perfil/codigo', ['proposito' => 'contrasena'])->assertOk()->assertJsonPath('canales', ['correo', 'telegram']);
+
+        $codigo = Mail::sent(CodigoVerificacionMail::class)->first()->codigo;
+        Http::assertSent(fn ($p) => str_contains($p['text'], $codigo));
+    }
+
+    public function test_el_expediente_en_modo_auto_sin_canal_sigue_sin_pedir_codigo(): void
     {
         config(['kikitick.otp' => 'auto', 'mail.default' => 'log']);
 
-        $this->actingAs($this->u)->getJson('/api/perfil/seguridad')->assertJsonPath('otp_exigido', false)->assertJsonPath('canal', null);
-        $this->actingAs($this->u)->putJson('/api/user/contrasena', $this->cambio)->assertOk();
-    }
-
-    public function test_en_modo_auto_con_correo_real_si_se_exige(): void
-    {
-        config(['kikitick.otp' => 'auto', 'mail.default' => 'smtp']);
-
-        $this->actingAs($this->u)->putJson('/api/user/contrasena', $this->cambio)->assertStatus(422)->assertJsonValidationErrors('codigo');
+        $this->actingAs($this->u)->getJson('/api/perfil/seguridad')
+            ->assertJsonPath('otp_exigido', false)->assertJsonPath('canal', null)->assertJsonPath('contrasena_disponible', true);
     }
 
     private function conBot(): void

@@ -89,6 +89,14 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 - En catálogos visuales, buscador, «Filtros» y el interruptor Filas/Cuadrícula (44×44) comparten **una sola fila** (ranura `acciones` de `BarraFiltros`). La preferencia se recuerda en `localStorage`.
 - La cuadrícula usa `grid-cols-2 gap-3`: portada 4:3, estado flotante, título en 2 líneas, fecha corta, ocupación y toda la tarjeta abre la hoja de acciones.
 
+### 5.11 Pantalla de Perfil tipo Ajustes Nativos (Settings Menu Pattern)
+- **Prohibido** apilar abiertos en «Mi Perfil» los formularios editables (datos personales, contraseña, datos fiscales, expediente). Vale para **escritorio y móvil/app**: es la excepción a «la vista de escritorio no cambia».
+- Orden: **cabecera de identidad compacta** (avatar con iniciales, nombre, correo, insignia del rol), **tarjetas agrupadas de opciones** y «Cerrar sesión» al pie.
+- Cada opción es una fila táctil de `min-h-[52px]` (icono, título, subtítulo con el estado real y chevron «›») que abre su sección bajo demanda con `ui/ModalBase.vue`: hoja inferior en móvil/app, modal centrado en escritorio.
+- Escritorio: una sola columna centrada (`max-w-2xl`). Móvil/app: tarjetas a todo el ancho.
+- El subtítulo no inventa estados: mientras carga dice «Cargando…» y, si la consulta falla, lo dice.
+- Las acciones que cambian credenciales usan un flujo propio por pasos (contraseña: pedir código OTP → confirmar), y el código nunca llega en la respuesta del API.
+
 ## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**
 

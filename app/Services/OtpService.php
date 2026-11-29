@@ -4,23 +4,31 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Exceptions\CodigoSeguridadException;
 use App\Mail\CodigoVerificacionMail;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Códigos de seguridad de 6 dígitos para acciones sensibles (10 min, 5 intentos, un solo uso, guardados como hash).
- * Se envían por Telegram si el usuario lo verificó, o por correo. `KIKITICK_OTP`: `auto` (se exigen solo si hay un
- * canal que entregue de verdad), `obligatorio` o `desactivado`.
+ * Se envían por correo y, si el usuario verificó su teléfono, también por Telegram. Nunca viajan en la respuesta del API.
+ *
+ * Cambiar la contraseña lo exige SIEMPRE. Para el resto manda `KIKITICK_OTP`: `auto` (se exige solo si hay un canal que
+ * entregue de verdad), `obligatorio` o `desactivado`.
  */
 class OtpService
 {
-    private const MINUTOS = 10;
+    public const MINUTOS = 10;
+
+    public const ESPERA_REENVIO = 60;
 
     private const INTENTOS = 5;
+
+    private const SIEMPRE = ['contrasena'];
 
     public function __construct(private readonly TelegramService $telegram) {}
 
@@ -33,8 +41,23 @@ class OtpService
         return in_array(config('mail.default'), ['log', 'array', null], true) ? null : 'correo';
     }
 
-    public function exigido(User $u): bool
+    /** En producción un mailer `log` escribiría el código en el registro del servidor: ahí no cuenta como entrega. */
+    public function correoDisponible(): bool
     {
+        return ! app()->isProduction() || ! in_array(config('mail.default'), ['log', 'array', null], true);
+    }
+
+    public function puedeEntregar(User $u): bool
+    {
+        return $this->correoDisponible() || ($u->telegram_chat_id && $this->telegram->configurado());
+    }
+
+    public function exigido(User $u, ?string $proposito = null): bool
+    {
+        if (in_array($proposito, self::SIEMPRE, true)) {
+            return true;
+        }
+
         return match (config('kikitick.otp')) {
             'obligatorio' => true,
             'desactivado' => false,
@@ -42,26 +65,53 @@ class OtpService
         };
     }
 
-    /** @return string canal usado */
-    public function enviar(User $u, string $proposito): string
+    /**
+     * @return list<string> canales por los que sí salió el código
+     *
+     * @throws CodigoSeguridadException
+     */
+    public function enviar(User $u, string $proposito): array
     {
+        if (! $this->puedeEntregar($u)) {
+            throw new CodigoSeguridadException('El envío de códigos todavía no está configurado. Contacta a soporte.', 503, 'otp_sin_canal');
+        }
+        $espera = $this->clave($u, $proposito).':espera';
+        if (! Cache::add($espera, now()->addSeconds(self::ESPERA_REENVIO)->timestamp, self::ESPERA_REENVIO)) {
+            $segundos = max(1, (int) Cache::get($espera) - now()->timestamp);
+            throw new CodigoSeguridadException("Ya te enviamos un código. Espera {$segundos} segundos para pedir otro.", 429, 'otp_en_espera', $segundos);
+        }
+
         $codigo = (string) random_int(100000, 999999);
         Cache::put($this->clave($u, $proposito), ['hash' => Hash::make($codigo), 'intentos' => 0, 'expira' => now()->addMinutes(self::MINUTOS)->timestamp], now()->addMinutes(self::MINUTOS));
 
-        $canal = $this->canal($u) ?? 'correo';
-        if ($canal === 'telegram') {
-            $this->telegram->enviar((string) $u->telegram_chat_id, "KikiiTick: tu código de seguridad es {$codigo}. Vence en ".self::MINUTOS.' minutos. No lo compartas.');
-        } else {
-            Mail::to($u->correo)->send(new CodigoVerificacionMail($codigo));
+        $canales = [];
+        if ($this->correoDisponible()) {
+            try {
+                Mail::to($u->correo)->send(new CodigoVerificacionMail($codigo, $proposito));
+                $canales[] = 'correo';
+            } catch (\Throwable $e) {
+                // Solo la clase: el mensaje del transporte puede incluir credenciales o el cuerpo del correo.
+                Log::warning('No se pudo enviar el código por correo.', ['usuario_id' => $u->id, 'error' => $e::class]);
+            }
+        }
+        if ($u->telegram_chat_id && $this->telegram->configurado()
+            && $this->telegram->enviar((string) $u->telegram_chat_id, "KikiiTick: tu código de seguridad es {$codigo}. Vence en ".self::MINUTOS.' minutos. No lo compartas.')) {
+            $canales[] = 'telegram';
         }
 
-        return $canal;
+        if ($canales === []) {
+            Cache::forget($this->clave($u, $proposito));
+            Cache::forget($espera);
+            throw new CodigoSeguridadException('No pudimos enviarte el código. Inténtalo de nuevo en unos minutos.', 503, 'otp_no_enviado');
+        }
+
+        return $canales;
     }
 
     /** @throws ValidationException con el campo `codigo` */
     public function exigir(User $u, string $proposito, ?string $codigo): void
     {
-        if (! $this->exigido($u)) {
+        if (! $this->exigido($u, $proposito)) {
             return;
         }
 
@@ -74,8 +124,13 @@ class OtpService
             $error = 'El código venció o no se ha solicitado. Pide uno nuevo.';
         } elseif (! Hash::check($codigo, $dato['hash'])) {
             $dato['intentos']++;
-            $dato['intentos'] >= self::INTENTOS ? Cache::forget($clave) : Cache::put($clave, $dato, now()->addSeconds(max(1, $dato['expira'] - now()->timestamp)));
-            $error = 'El código no es correcto.';
+            if ($dato['intentos'] >= self::INTENTOS) {
+                Cache::forget($clave);
+                $error = 'Demasiados intentos. Pide un código nuevo.';
+            } else {
+                Cache::put($clave, $dato, now()->addSeconds(max(1, $dato['expira'] - now()->timestamp)));
+                $error = 'El código no es correcto.';
+            }
         }
 
         if ($error) {
