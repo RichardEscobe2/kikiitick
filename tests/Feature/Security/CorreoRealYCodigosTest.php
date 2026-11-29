@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Rules\CorreoConDominio;
 use App\Services\VerificadorDominioCorreo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -155,6 +156,12 @@ class CorreoRealYCodigosTest extends TestCase
     }
 
     // ───────── Registro del envío SMTP ─────────
+
+    public function test_el_registro_del_envio_esta_conectado_una_sola_vez(): void
+    {
+        // Laravel descubre solo los listeners de app/Listeners: registrarlo a mano duplicaba cada línea del log.
+        $this->assertCount(1, app('events')->getListeners(MessageSent::class));
+    }
 
     public function test_del_dialogo_smtp_solo_se_registra_la_linea_de_aceptacion(): void
     {
