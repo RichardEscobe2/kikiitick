@@ -5,11 +5,12 @@ import { computed, ref, watch } from 'vue';
  * Puro y sin DOM: `query`/`reemplazar` vienen del router (búsqueda y estatus viven en la URL) y la vista se recuerda
  * en localStorage. «En venta» es el estatus interno `activo`.
  */
-export const CLAVE_VISTA = 'kikiitick.eventos.vista';
+export const CLAVE_VISTA = 'kikiitick_org_events_view';
+const CLAVE_ANTERIOR = 'kikiitick.eventos.vista';
 export const ESTATUS_FILTRO = [['', 'Todos'], ['borrador', 'Borrador'], ['activo', 'En venta'], ['finalizado', 'Finalizado']];
 
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-const leerVista = () => { try { return localStorage.getItem(CLAVE_VISTA) === 'cuadricula' ? 'cuadricula' : 'lista'; } catch { return 'lista'; } };
+const leerVista = () => { try { return (localStorage.getItem(CLAVE_VISTA) ?? localStorage.getItem(CLAVE_ANTERIOR)) === 'cuadricula' ? 'cuadricula' : 'lista'; } catch { return 'lista'; } };
 
 export function useFiltroEventos(eventos, { query = {}, reemplazar = () => {} } = {}) {
     const q = ref(String(query.q ?? ''));

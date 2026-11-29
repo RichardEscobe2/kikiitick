@@ -1,7 +1,7 @@
 <script setup>
 import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { Banknote, Building2, DoorOpen, Receipt, Ticket, TrendingDown, UserRound } from 'lucide-vue-next';
+import { Banknote, Building2, CalendarDays, DoorOpen, Receipt, Ticket, TrendingDown, UserRound } from 'lucide-vue-next';
 import BentoGrid from '../../Components/ui/BentoGrid.vue';
 import BentoKpiCard from '../../Components/ui/BentoKpiCard.vue';
 import BarraProgreso from '../../Components/ui/BarraProgreso.vue';
@@ -64,6 +64,7 @@ const PERIODOS = [
   { valor: 'todo', etiqueta: 'Todo', corta: 'Todo' }, { valor: 'hoy', etiqueta: 'Hoy', corta: 'Hoy' },
   { valor: 'semana', etiqueta: 'Últimos 7 días', corta: '7 días' }, { valor: 'mes', etiqueta: 'Este mes', corta: 'Mes' },
 ];
+const FECHAS = [{ campo: 'desde', id: 'd-des', etiqueta: 'Desde' }, { campo: 'hasta', id: 'd-has', etiqueta: 'Hasta' }];
 const diaLocal = (d2) => `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, '0')}-${String(d2.getDate()).padStart(2, '0')}`;
 const rangoDe = (valor) => {
   if (valor === 'todo') return { desde: '', hasta: '' };
@@ -114,21 +115,26 @@ onMounted(async () => {
       </BarraFiltros>
     </div>
 
-    <form v-else class="card space-y-4 p-4" role="search" data-testid="barra-control" @submit.prevent="cargar">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap gap-2" role="group" aria-label="Periodo rápido">
-          <button v-for="p in PERIODOS" :key="p.valor" type="button" :data-periodo="p.valor" :aria-pressed="periodo === p.valor" class="h-8 cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors" :class="periodo === p.valor ? 'bg-brand text-white' : 'bg-surface-low text-ink hover:bg-brand-soft'" @click="elegirPeriodo(p.valor)">{{ p.etiqueta }}</button>
+    <form v-else class="card space-y-3 p-4" role="search" data-testid="barra-control" @submit.prevent="cargar">
+      <div class="flex flex-wrap items-center gap-2" data-testid="fila-periodo">
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Periodo rápido">
+          <button v-for="p in PERIODOS" :key="p.valor" type="button" :data-periodo="p.valor" :aria-pressed="periodo === p.valor" class="h-10 cursor-pointer rounded-xl px-3 text-xs font-semibold transition-colors" :class="periodo === p.valor ? 'bg-brand text-white' : 'bg-surface-low text-ink hover:bg-brand-soft'" @click="elegirPeriodo(p.valor)">{{ p.etiqueta }}</button>
         </div>
-        <button type="button" data-testid="limpiar" class="cursor-pointer text-sm font-semibold text-brand-text hover:underline disabled:cursor-default disabled:text-ink-muted disabled:no-underline disabled:opacity-60" :disabled="!hayFiltros" @click="limpiarFiltros">Limpiar filtros</button>
+        <div class="flex flex-wrap gap-2">
+          <label v-for="c in FECHAS" :key="c.campo" :for="c.id" class="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/30">
+            <CalendarDays class="hidden size-4 shrink-0 text-ink-muted xl:block" aria-hidden="true" />
+            <span class="text-xs font-semibold text-ink-muted">{{ c.etiqueta }}:</span>
+            <input :id="c.id" v-model="f[c.campo]" type="date" class="w-[8.25rem] border-0 bg-transparent p-0 text-sm text-ink [color-scheme:light] focus:outline-none dark:[color-scheme:dark]" />
+          </label>
+        </div>
+        <button type="button" data-testid="limpiar" class="ml-auto h-10 cursor-pointer text-sm font-semibold text-brand-text hover:underline disabled:cursor-default disabled:text-ink-muted disabled:no-underline disabled:opacity-60" :disabled="!hayFiltros" @click="limpiarFiltros">Limpiar filtros</button>
       </div>
-      <div class="grid grid-cols-12 items-end gap-3">
-        <div class="col-span-6 min-w-0 lg:col-span-2"><label for="d-des" class="mb-1 block text-xs font-semibold text-ink">Desde</label><input id="d-des" v-model="f.desde" type="date" class="field h-11 min-w-0" /></div>
-        <div class="col-span-6 min-w-0 lg:col-span-2"><label for="d-has" class="mb-1 block text-xs font-semibold text-ink">Hasta</label><input id="d-has" v-model="f.hasta" type="date" class="field h-11 min-w-0" /></div>
-        <div class="col-span-6 min-w-0 lg:col-span-3"><label for="d-rec" class="mb-1 block text-xs font-semibold text-ink">Recinto</label>
-          <select id="d-rec" v-model="f.teatro_id" class="field h-11 min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="t in teatros" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></div>
-        <div class="col-span-6 min-w-0 lg:col-span-3"><label for="d-eve" class="mb-1 block text-xs font-semibold text-ink">Evento</label>
-          <select id="d-eve" v-model="f.evento_id" class="field h-11 min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="e in eventos" :key="e.id" :value="e.id">{{ e.titulo }}</option></select></div>
-        <div class="col-span-12 flex justify-end lg:col-span-2"><button type="submit" class="btn-primary h-11 w-full px-4 text-sm md:w-auto lg:w-full" :disabled="cargando">Actualizar</button></div>
+      <div class="grid grid-cols-12 items-end gap-3" data-testid="fila-seleccion">
+        <div class="col-span-5 min-w-0"><label for="d-rec" class="mb-1 block text-xs font-semibold text-ink">Recinto</label>
+          <select id="d-rec" v-model="f.teatro_id" class="field h-10 min-w-0 text-ellipsis py-0"><option value="">Todos</option><option v-for="t in teatros" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></div>
+        <div class="col-span-5 min-w-0"><label for="d-eve" class="mb-1 block text-xs font-semibold text-ink">Evento</label>
+          <select id="d-eve" v-model="f.evento_id" class="field h-10 min-w-0 text-ellipsis py-0"><option value="">Todos</option><option v-for="e in eventos" :key="e.id" :value="e.id">{{ e.titulo }}</option></select></div>
+        <div class="col-span-2"><button type="submit" class="btn-primary h-10 w-full px-3 py-0 text-sm" :disabled="cargando">Actualizar</button></div>
       </div>
     </form>
 

@@ -1,10 +1,17 @@
 <script setup>
 import Esqueleto from '../../Components/ui/Esqueleto.vue';
-import { computed, onMounted, reactive, ref } from 'vue';
-import { KeyRound, Power, Trash2, UserPlus } from 'lucide-vue-next';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { Check, KeyRound, Power, Store, Trash2, UserPlus } from 'lucide-vue-next';
+import BotonFlotante from '../movil/BotonFlotante.vue';
+import FilaCompacta from '../movil/FilaCompacta.vue';
+import HojaAcciones from '../movil/HojaAcciones.vue';
+import BotonCopiar from '../ui/BotonCopiar.vue';
+import EmptyState from '../ui/EmptyState.vue';
+import ModalBase from '../ui/ModalBase.vue';
 import ConfirmModal from '../ui/ConfirmModal.vue';
 import FormField from '../ui/FormField.vue';
 import { useApi } from '../../composables/useApi';
+import { useEsMovil } from '../../composables/useDispositivo';
 import { PATRON_NOMBRE, onKeydownNombre, sanearNombre } from '../../composables/useSaneoFormulario';
 
 /**
@@ -12,6 +19,7 @@ import { PATRON_NOMBRE, onKeydownNombre, sanearNombre } from '../../composables/
  *  - cajeros (`vendedor`): se asignan a una taquilla y se eliminan;
  *  - personal de puerta (`acceso`): se activan o desactivan.
  */
+const emit = defineEmits(['lista']);
 const props = defineProps({
   titulo: { type: String, required: true },
   /** p. ej. /api/organizador/cajeros */
@@ -33,6 +41,33 @@ const aEliminar = ref(null);
 const esCajero = computed(() => props.tipo === 'cajero');
 const activo = (p) => (esCajero.value ? true : p.activo);
 
+// Móvil (solo cajeros): lista limpia; el alta y las acciones viven en hojas inferiores.
+const esMovil = useEsMovil();
+const enHojas = computed(() => esMovil.value && esCajero.value);
+const altaAbierta = ref(false);
+const deSel = ref(null); // cajero del menú «⋯»
+const asignando = ref(null);
+const aRestablecer = ref(null);
+const menuAbierto = ref(false);
+const idForm = 'alta-cajero';
+watch(lista, (v) => emit('lista', v));
+
+const taquillaDe = (p) => props.taquillas.find((t) => t.id === p.taquilla_id)?.nombre ?? '';
+const ACCIONES = [
+  { id: 'asignar', etiqueta: 'Asignar o cambiar taquilla', icono: Store },
+  { id: 'restablecer', etiqueta: 'Restablecer contraseña', icono: KeyRound },
+  { id: 'eliminar', etiqueta: 'Eliminar cajero', icono: Trash2, peligro: true },
+];
+const abrirMenu = (p) => { deSel.value = p; menuAbierto.value = true; };
+const abrirAlta = () => { error.value = ''; errores.value = {}; altaAbierta.value = true; };
+const elegirAccion = (id) => {
+  if (id === 'asignar') asignando.value = deSel.value;
+  else if (id === 'restablecer') aRestablecer.value = deSel.value;
+  else aEliminar.value = deSel.value;
+};
+const asignar = async (id) => { const p = asignando.value; asignando.value = null; await cambiarTaquilla(p, id); };
+const confirmarRestablecer = async () => { const p = aRestablecer.value; aRestablecer.value = null; await restablecer(p); };
+
 const cargar = async () => {
   try { lista.value = await api.get(props.url, { silencioso: true }); } catch (e) { error.value = e.message; } finally { cargando.value = false; }
 };
@@ -47,6 +82,7 @@ const crear = async () => {
     const r = await api.post(props.url, cuerpo, { silencioso: true });
     claveNueva.value = { correo: r.correo, password: r.password_inicial };
     Object.assign(f, { nombre: '', correo: '', taquilla_id: '' });
+    altaAbierta.value = false;
     await cargar();
   } catch (e) { error.value = e.message; errores.value = e.errores ?? {}; } finally { guardando.value = false; }
 };
@@ -71,7 +107,54 @@ onMounted(cargar);
 </script>
 
 <template>
-  <section class="card space-y-5 p-6" :aria-label="titulo">
+  <section v-if="enHojas" class="space-y-3 pb-20" :aria-label="titulo">
+    <p v-if="error && !altaAbierta" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
+    <div v-if="claveNueva" data-testid="clave" role="status" class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+      <p class="break-words">Contraseña temporal de <strong>{{ claveNueva.correo }}</strong>. Cópiala ahora: no se vuelve a mostrar.</p>
+      <p class="mt-2 flex items-center justify-between gap-2"><code class="min-w-0 break-all font-mono text-base font-bold">{{ claveNueva.password }}</code><BotonCopiar :texto="claveNueva.password" etiqueta="contraseña temporal" class="min-h-11 shrink-0 px-3" /></p>
+      <button type="button" class="mt-1 min-h-11 font-semibold underline" @click="claveNueva = null">Cerrar aviso</button>
+    </div>
+
+    <Esqueleto v-if="cargando" texto="Cargando…" class="text-sm text-ink-muted" />
+    <div v-else-if="!lista.length" class="card"><EmptyState titulo="Aún no hay cajeros" descripcion="Agrega a la primera persona que venderá en tus taquillas." /></div>
+    <ul v-else class="card divide-y divide-line/50 overflow-hidden">
+      <li v-for="p in lista" :key="p.id" data-testid="persona">
+        <FilaCompacta :titulo="p.nombre" :subtitulo="p.correo" menu pulsable @abrir="abrirMenu(p)" @menu="abrirMenu(p)">
+          <template #insignias><span :class="taquillaDe(p) ? 'badge-ok' : 'badge-neutral'" data-testid="taquilla-asignada">{{ taquillaDe(p) || 'Sin taquilla' }}</span></template>
+        </FilaCompacta>
+      </li>
+    </ul>
+
+    <BotonFlotante etiqueta="Nuevo cajero" @click="abrirAlta" />
+
+    <ModalBase v-model="altaAbierta" titulo="Nuevo cajero" tamano="sm">
+      <form :id="idForm" class="space-y-4" novalidate @submit.prevent="crear">
+        <p v-if="error" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ error }}</p>
+        <FormField v-slot="{ id }" label="Nombre" requerido :error="errores.nombre?.[0]"><input :id="id" v-model="f.nombre" class="field" maxlength="255" autocomplete="off" @keydown="onKeydownNombre" @input="f.nombre = sanearNombre(f.nombre)" /></FormField>
+        <FormField v-slot="{ id }" label="Correo" requerido :error="errores.correo?.[0]"><input :id="id" v-model="f.correo" type="email" inputmode="email" class="field" maxlength="255" autocomplete="off" /></FormField>
+        <FormField v-slot="{ id }" label="Taquilla" ayuda="Opcional."><select :id="id" v-model="f.taquilla_id" class="field"><option value="">Sin asignar</option><option v-for="t in taquillas" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></FormField>
+      </form>
+      <template #footer><button type="submit" :form="idForm" data-testid="crear" class="btn-primary min-h-12 w-full text-sm" :disabled="guardando || !f.nombre || !f.correo">{{ guardando ? 'Guardando…' : 'Agregar cajero' }}</button></template>
+    </ModalBase>
+
+    <HojaAcciones v-model="menuAbierto" :titulo="deSel?.nombre ?? 'Cajero'" :subtitulo="deSel?.correo" :acciones="ACCIONES" @elegir="elegirAccion" />
+
+    <ModalBase :model-value="!!asignando" titulo="Asignar taquilla" tamano="sm" @update:model-value="(v) => { if (!v) asignando = null; }">
+      <ul role="radiogroup" :aria-label="`Taquilla de ${asignando?.nombre}`" class="divide-y divide-line/50">
+        <li v-for="o in [{ id: null, nombre: 'Sin asignar' }, ...taquillas]" :key="o.id ?? 'sin'" role="none">
+          <button type="button" role="radio" :data-taquilla="o.id ?? ''" :aria-checked="(asignando?.taquilla_id ?? null) === o.id" class="flex min-h-12 w-full cursor-pointer items-center gap-3 py-2 text-left text-sm" @click="asignar(o.id)">
+            <span class="min-w-0 flex-1"><span class="block truncate font-semibold text-ink">{{ o.nombre }}</span><span v-if="o.teatro" class="block truncate text-xs text-ink-muted">{{ o.teatro.nombre }}{{ o.activa ? '' : ' · Inactiva' }}</span></span>
+            <Check class="size-5 shrink-0 text-brand-text" :class="(asignando?.taquilla_id ?? null) === o.id ? '' : 'invisible'" aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
+    </ModalBase>
+
+    <ConfirmModal :model-value="!!aRestablecer" titulo="¿Restablecer contraseña?" :mensaje="`Se generará una contraseña temporal para ${aRestablecer?.nombre}; la actual dejará de funcionar.`" confirmar="Restablecer" @update:model-value="(v) => { if (!v) aRestablecer = null; }" @confirm="confirmarRestablecer" />
+    <ConfirmModal :model-value="!!aEliminar" titulo="¿Eliminar cajero?" :mensaje="`${aEliminar?.nombre} ya no podrá iniciar sesión.`" confirmar="Eliminar" tono="danger" @update:model-value="(v) => { if (!v) aEliminar = null; }" @confirm="eliminar" />
+  </section>
+
+  <section v-else class="card space-y-5 p-6" :aria-label="titulo">
     <h2 class="font-bold text-ink">{{ titulo }}</h2>
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>

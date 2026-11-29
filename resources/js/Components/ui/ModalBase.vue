@@ -100,7 +100,7 @@ const anchos = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
         <div class="flex shrink-0 touch-none justify-center py-2 sm:hidden" aria-hidden="true" @pointerdown="iniciarArrastre"><span class="h-1.5 w-10 rounded-full bg-line" /></div>
         <header class="flex touch-none items-start justify-between gap-4 border-b border-line/60 px-6 py-4 sm:touch-auto" @pointerdown="iniciarArrastre">
           <h2 :id="idTitulo" class="text-lg font-bold text-ink">{{ titulo }}</h2>
-          <button type="button" aria-label="Cerrar" class="-mr-2 flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-ink-muted hover:bg-surface-low sm:min-h-0 sm:min-w-0" @click="cerrar">
+          <button type="button" aria-label="Cerrar" class="-mr-2 flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-ink-muted hover:bg-surface-low escritorio:min-h-0 escritorio:min-w-0" @click="cerrar">
             <X class="size-5" aria-hidden="true" />
           </button>
         </header>

@@ -24,7 +24,9 @@ const emit = defineEmits(['update:modelValue']);
       maxlength="100"
       :placeholder="etiqueta"
       data-testid="buscador"
-      class="h-12 w-full rounded-full border border-line/60 bg-surface pl-12 pr-12 text-ink shadow-card placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
+      :data-con-texto="Boolean(modelValue)"
+      class="h-12 w-full rounded-full border border-line/60 bg-surface pl-11 text-ink shadow-card placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
+      :class="modelValue ? 'pr-12' : 'pr-3'"
       @input="emit('update:modelValue', $event.target.value)"
       @keydown.enter="$event.target.blur()"
     />

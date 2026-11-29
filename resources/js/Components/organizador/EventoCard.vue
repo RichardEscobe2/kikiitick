@@ -5,6 +5,7 @@ import { BarChart3, CircleCheck, MapPin, Pencil, Settings2, Trash2 } from 'lucid
 import StatusBadge from '../ui/StatusBadge.vue';
 import FilaCompacta from '../movil/FilaCompacta.vue';
 import HojaAcciones from '../movil/HojaAcciones.vue';
+import EventoMosaico from './EventoMosaico.vue';
 import { useEsMovil } from '../../composables/useDispositivo';
 
 /** Un evento en la lista del organizador: fila (`vista="lista"`) o tarjeta vertical con portada (`vista="cuadricula"`). */
@@ -41,8 +42,9 @@ const elegir = (id) => {
 </script>
 
 <template>
-  <li v-if="esMovil" data-testid="evento" data-vista="movil" class="card min-w-0 overflow-hidden">
-    <FilaCompacta :titulo="evento.titulo" :subtitulo="`${fecha(evento.fecha_hora)} · ${evento.resumen.butacas} butacas`" :imagen="evento.imagen_url" menu pulsable @abrir="hoja = true" @menu="hoja = true">
+  <li v-if="esMovil" data-testid="evento" :data-vista="vista === 'cuadricula' ? 'cuadricula' : 'movil'" class="card min-w-0 overflow-hidden">
+    <EventoMosaico v-if="vista === 'cuadricula'" :evento="evento" @abrir="hoja = true" />
+    <FilaCompacta v-else :titulo="evento.titulo" :subtitulo="`${fecha(evento.fecha_hora)} · ${evento.resumen.butacas} butacas`" :imagen="evento.imagen_url" menu pulsable @abrir="hoja = true" @menu="hoja = true">
       <template #insignias>
         <StatusBadge dominio="evento" :valor="evento.estatus" />
         <span v-if="evento.resumen.butacas_sin_zona" class="badge-warn">{{ evento.resumen.butacas_sin_zona }} sin zona</span>

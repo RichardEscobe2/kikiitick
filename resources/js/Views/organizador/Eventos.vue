@@ -14,6 +14,7 @@ import { useEsMovil } from '../../composables/useDispositivo';
 
 const api = useApi();
 const esMovil = useEsMovil();
+const VISTAS = [{ valor: 'lista', etiqueta: 'Vista de filas', icono: List }, { valor: 'cuadricula', etiqueta: 'Vista de cuadrícula', icono: LayoutGrid }];
 const gruposFiltro = [{ id: 'estatus', etiqueta: 'Estado', opciones: ESTATUS_FILTRO.map(([valor, etiqueta]) => ({ valor, etiqueta })) }];
 const toast = useToast();
 const route = useRoute();
@@ -41,9 +42,11 @@ onMounted(cargar);
 </script>
 
 <template>
-  <div class="space-y-6">
-    <header class="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 class="titulo-pagina text-2xl font-black text-ink">Eventos</h1><p class="titulo-pagina text-sm text-ink-muted">Crea, configura y publica tus eventos.</p></div>
+  <div class="space-y-3 escritorio:space-y-6">
+    <!-- En móvil el título y «Nuevo» viven en la barra superior. -->
+    <h1 v-if="esMovil" class="sr-only">Eventos</h1>
+    <header v-else class="flex flex-wrap items-end justify-between gap-3">
+      <div><h1 class="text-2xl font-black text-ink">Eventos</h1><p class="text-sm text-ink-muted">Crea, configura y publica tus eventos.</p></div>
       <router-link :to="{ name: 'EventoNuevo' }" class="btn-primary px-4 py-2 text-sm"><Plus class="size-4" aria-hidden="true" /> Nuevo evento</router-link>
     </header>
 
@@ -53,7 +56,13 @@ onMounted(cargar);
 
     <template v-else-if="eventos.length">
       <div v-if="esMovil" data-testid="barra-eventos">
-        <BarraFiltros v-model:busqueda="q" etiqueta="Título o recinto" :grupos="gruposFiltro" :valores="{ estatus }" :total="filtrados.length" :unidad="['evento', 'eventos']" @cambiar="(_, v) => (estatus = v)" @limpiar="limpiar" />
+        <BarraFiltros v-model:busqueda="q" etiqueta="Buscar" :grupos="gruposFiltro" :valores="{ estatus }" :total="filtrados.length" :unidad="['evento', 'eventos']" @cambiar="(_, v) => (estatus = v)" @limpiar="limpiar">
+          <template #acciones>
+            <div class="flex shrink-0 rounded-2xl border border-line/60 bg-surface" role="radiogroup" aria-label="Vista">
+              <button v-for="o in VISTAS" :key="o.valor" type="button" role="radio" :aria-checked="vista === o.valor" :aria-label="o.etiqueta" :data-testid="`vista-${o.valor}`" class="flex h-[46px] w-11 cursor-pointer items-center justify-center rounded-2xl" :class="vista === o.valor ? 'bg-brand text-white' : 'text-ink-muted'" @click="vista = o.valor"><component :is="o.icono" class="size-5" aria-hidden="true" /></button>
+            </div>
+          </template>
+        </BarraFiltros>
       </div>
       <div v-else class="flex flex-wrap items-end gap-3" role="search" data-testid="barra-eventos">
         <div class="relative min-w-0 flex-1 basis-56">
@@ -79,7 +88,7 @@ onMounted(cargar);
 
       <section v-for="g in grupos" :key="g.recinto" class="space-y-3" data-testid="grupo-recinto" :aria-label="`Eventos en ${g.recinto}`">
         <h2 class="flex items-center gap-2 text-sm font-bold text-ink"><MapPin class="size-4 text-brand-text" aria-hidden="true" /> {{ g.recinto }} <span class="font-normal text-ink-muted" data-testid="contador-grupo">· {{ g.eventos.length }} {{ g.eventos.length === 1 ? 'evento' : 'eventos' }}</span></h2>
-        <ul :class="esMovil || vista === 'lista' ? 'space-y-3' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'">
+        <ul :class="vista === 'lista' ? 'space-y-3' : esMovil ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'">
           <EventoCard v-for="e in g.eventos" :key="e.id" :evento="e" :vista="vista" @eliminar="(ev) => (aEliminar = ev)" @finalizar="(ev) => (aFinalizar = ev)" />
         </ul>
       </section>

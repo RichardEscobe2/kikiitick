@@ -112,6 +112,86 @@ describe('Dashboard · periodos y resumen ejecutivo', () => {
     });
 });
 
+describe('Organizador móvil: Taquillas y Eventos', () => {
+    beforeEach(() => { localStorage.clear(); window.matchMedia = vi.fn(() => ({ matches: true })); });
+    afterEach(() => { delete window.matchMedia; });
+
+    const CAJAS = [{ id: 1, nombre: 'Caja 1', activa: true, teatro: { nombre: 'Arena' } }, { id: 2, nombre: 'Caja 2', activa: false, teatro: { nombre: 'Foro' } }];
+    const montarTaquillas = async () => {
+        api.get.mockImplementation(async (u) => (u.endsWith('taquillas') ? CAJAS : u.endsWith('teatros') ? [{ id: 2, nombre: 'Arena' }] : [{ id: 8, nombre: 'Luis Perez', correo: 'luis@e.com', taquilla_id: 1 }]));
+        api.put.mockResolvedValue({ correo: 'luis@e.com', password_inicial: 'Temp-999' });
+        api.post.mockResolvedValue({ correo: 'ana@e.com', password_inicial: 'Temp-123' });
+        const w = mount(Taquillas, { global: { stubs } });
+        await flushPromises();
+        return w;
+    };
+    const pulsar = async (w, selector) => { await w.find(selector).trigger('click'); await flushPromises(); };
+
+    it('dos pestañas con conteo, listas sin formularios abiertos y cajero asignado en cada caja', async () => {
+        const w = await montarTaquillas();
+        expect(w.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Taquillas físicas (2)', 'Cajeros (1)']);
+        expect(w.findAll('form')).toHaveLength(0);
+        expect(w.findAll('select')).toHaveLength(0);
+        expect(w.findAll('[data-testid="cajero-asignado"]').map((c) => c.text())).toEqual(['Luis Perez', 'Sin cajero']);
+        expect(w.find('[data-testid="persona"] [data-testid="taquilla-asignada"]').text()).toBe('Caja 1');
+    });
+
+    it('«Nueva taquilla» abre la hoja y crea; desactivar pide confirmación', async () => {
+        const w = await montarTaquillas();
+        await pulsar(w, '#panel-taquillas [data-testid="boton-flotante"]');
+        await w.find('#alta-taquilla select').setValue(2);
+        await w.find('#alta-taquilla input').setValue('Caja 3');
+        await w.find('#alta-taquilla').trigger('submit');
+        await flushPromises();
+        expect(api.post).toHaveBeenCalledWith('/api/organizador/taquillas', { teatro_id: 2, nombre: 'Caja 3' }, { silencioso: true });
+        expect(w.find('#alta-taquilla').exists()).toBe(false);
+
+        await pulsar(w, '[data-testid="taquilla"] [data-testid="fila-menu"]');
+        await pulsar(w, '[data-accion="alternar"]');
+        expect(api.put).not.toHaveBeenCalled();
+        await pulsar(w, '[data-testid="confirmar"]');
+        expect(api.put).toHaveBeenCalledWith('/api/organizador/taquillas/1', { activa: false }, { silencioso: true });
+    });
+
+    it('cajeros: alta en hoja con clave temporal, reasignar taquilla y restablecer con confirmación', async () => {
+        const w = await montarTaquillas();
+        await pulsar(w, '#panel-cajeros [data-testid="boton-flotante"]');
+        await w.find('#alta-cajero input').setValue('Ana Lopez');
+        await w.find('#alta-cajero input[type="email"]').setValue('ana@e.com');
+        await w.find('#alta-cajero').trigger('submit');
+        await flushPromises();
+        expect(api.post).toHaveBeenCalledWith('/api/organizador/cajeros', { nombre: 'Ana Lopez', correo: 'ana@e.com' }, { silencioso: true });
+        expect(w.find('[data-testid="clave"]').text()).toContain('Temp-123');
+
+        await pulsar(w, '[data-testid="persona"] [data-testid="fila-menu"]');
+        expect(w.findAll('[data-accion]').map((a) => a.attributes('data-accion'))).toEqual(['asignar', 'restablecer', 'eliminar']);
+        await pulsar(w, '[data-accion="asignar"]');
+        await pulsar(w, '[data-taquilla="2"]');
+        expect(api.put).toHaveBeenLastCalledWith('/api/organizador/cajeros/8', { taquilla_id: 2 }, { silencioso: true });
+
+        api.put.mockClear();
+        await pulsar(w, '[data-testid="persona"] [data-testid="fila-menu"]');
+        await pulsar(w, '[data-accion="restablecer"]');
+        expect(api.put).not.toHaveBeenCalled();
+        await pulsar(w, '[data-testid="confirmar"]');
+        expect(api.put).toHaveBeenCalledWith('/api/organizador/cajeros/8/contrasena', {}, { silencioso: true });
+    });
+
+    it('Eventos: una sola barra, sin botón suelto, y cuadrícula de 2 columnas recordada con acciones al tocar', async () => {
+        api.get.mockResolvedValue([{ id: 1, titulo: 'Torneo', estatus: 'activo', fecha_hora: '2030-05-01T20:00:00', imagen_url: 'x.jpg', teatro: { nombre: 'Arena' }, resumen: { butacas: 100, butacas_comprometidas: 25, butacas_sin_zona: 0, zonas: 1 } }]);
+        const w = mount(Eventos, { global: { stubs } });
+        await flushPromises();
+        expect(w.text()).not.toContain('Nuevo evento');
+        expect(w.find('[data-testid="mosaico"]').exists()).toBe(false);
+        await pulsar(w, '[data-testid="vista-cuadricula"]');
+        expect(localStorage.getItem('kikiitick_org_events_view')).toBe('cuadricula');
+        expect(w.find('[data-testid="grupo-recinto"] ul').classes()).toContain('grid-cols-2');
+        expect(w.find('[data-testid="ocupacion"]').text()).toBe('25 de 100 ocupadas');
+        await pulsar(w, '[data-testid="mosaico"]');
+        expect(w.findAll('[data-accion]').map((a) => a.attributes('data-accion'))).toContain('ventas');
+    });
+});
+
 describe('VentasEvento', () => {
     it('desglosa por zona y canal (Web vs POS 0 %) y enlaza el CSV real', async () => {
         api.get.mockResolvedValue({ evento: { titulo: 'Torneo', estatus: 'activo' }, ingresos: { brutos: 1000, neto: 900, comisiones: 100 }, canales: { online: { ordenes: 1, boletos: 2, total: 700 }, taquilla: { ordenes: 1, boletos: 1, total: 300 } }, accesos: { validados: 1, pendientes: 2 }, por_zona: [{ zona: 'Ring', precio_base: 300, capacidad: 10, vendidos: 3, reservados: 0, disponibles: 7, recaudado: 900 }] });

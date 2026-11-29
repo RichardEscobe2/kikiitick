@@ -42,6 +42,8 @@ const resumen = computed(() => (props.total === null ? 'Ver resultados' : `Ver $
       <span v-if="activos" data-testid="filtros-activos" class="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">{{ activos }}</span>
     </button>
 
+    <slot name="acciones" />
+
     <ModalBase v-model="abierta" titulo="Filtros" tamano="sm">
       <div class="space-y-5">
         <fieldset v-for="g in grupos" :key="g.id" :data-grupo="g.id">

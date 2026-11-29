@@ -62,7 +62,7 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 - **Prohibido** repetir una acción de navegación o autenticación en la barra superior (`movil/BarraSuperior.vue`) y en la inferior (`BottomTabBar.vue`).
 - Sin sesión, «Ingresar» y «Registrarme» viven **solo** en la barra inferior: la superior no pinta otro botón de ingreso. En las pantallas sin barra (`meta.sinBarra`) el ingreso se pide en el momento de la acción (modal de acceso).
 - Con sesión, en móvil no hay menú de cuenta arriba: «Perfil» es su único lugar. Los destinos del rol que no caben en la barra inferior y «Cerrar sesión» se ofrecen dentro de `Perfil`. Antes de quitar un acceso, comprueba que siga alcanzable.
-- A la derecha de la barra superior solo van utilidades compactas de 44×44: tema claro/oscuro y, con sesión, la campana con su contador.
+- A la derecha de la barra superior van utilidades compactas de 44×44 (tema claro/oscuro y, con sesión, la campana con su contador) y, si la vista la declara, **una** acción principal (ver 5.10).
 
 ### 5.6 Contexto geográfico nativo (ubicación en la cabecera)
 - En una app de descubrimiento la ciudad es un **filtro primario de contexto**: vive en la cabecera de la portada (`movil/SelectorUbicacion.vue`: pin, ciudad truncada, chevron) y abre su propia hoja inferior.
@@ -78,6 +78,16 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 - No apiles una tarjeta grande por indicador. Orden: periodo rápido + «Filtros» en una fila; **una** tarjeta protagonista (cifra en `text-3xl`) con 3 datos de apoyo; métricas secundarias en `grid-cols-2 gap-3`; comparativas relacionadas dentro de una sola tarjeta con columnas.
 - Todo porcentaje de ocupación o avance lleva `ui/BarraProgreso.vue`. No omitas cifras que el panel de escritorio sí muestra.
 - En escritorio, los filtros viven en una sola barra de control: periodos rápidos, campos con la etiqueta arriba y la misma altura, acción principal y «Limpiar filtros».
+
+### 5.9 Cero formularios de creación apilados en vistas de gestión
+- En las pantallas móviles de administración y operación (p. ej. *Taquillas y Cajeros*) la vista principal es el **listado limpio y accionable**. Los formularios de alta y edición viven en una **hoja inferior** (`ui/ModalBase.vue`) que abre un botón «+» (`movil/BotonFlotante.vue`), nunca abiertos encima de la lista.
+- El envío va en el pie de la hoja; los errores del servidor se muestran dentro de ella. Lo que solo se muestra una vez (contraseña temporal) queda visible en la lista, con «Copiar», hasta que la persona lo cierre.
+- Cada fila ofrece sus acciones con «⋯» en hoja inferior: sin `<select>` ni botones pequeños dentro de la fila. Las acciones destructivas o que cambian credenciales piden confirmación.
+
+### 5.10 Acción primaria integrada y alternancia Filas / Cuadrícula
+- **Prohibido** un botón primario solitario ocupando una fila sobre el buscador: decláralo en `meta.accionMovil` (se pinta en la barra superior) o usa el botón flotante.
+- En catálogos visuales, buscador, «Filtros» y el interruptor Filas/Cuadrícula (44×44) comparten **una sola fila** (ranura `acciones` de `BarraFiltros`). La preferencia se recuerda en `localStorage`.
+- La cuadrícula usa `grid-cols-2 gap-3`: portada 4:3, estado flotante, título en 2 líneas, fecha corta, ocupación y toda la tarjeta abre la hoja de acciones.
 
 ## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**

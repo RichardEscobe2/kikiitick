@@ -1,4 +1,7 @@
 <script setup>
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+import { Plus, Wallet } from 'lucide-vue-next';
 import { useAuth } from '../composables/useAuth';
 import { useEsMovil } from '../composables/useDispositivo';
 import MenuCuenta from './layout/MenuCuenta.vue';
@@ -13,8 +16,16 @@ import ThemeToggle from './ui/ThemeToggle.vue';
  * Sin buscador (el de la cartelera vive en el Hero de Home) y sin fila de enlaces: la navegación del rol está
  * en el menú de cuenta (la barra de herramientas solo existe en Operación en sitio).
  */
-const { isAuthenticated } = useAuth();
+const { isAuthenticated, userRole } = useAuth();
 const esMovil = useEsMovil();
+
+// Móvil: la vista puede declarar su acción principal (`meta.accionMovil`) para no gastar una fila propia.
+const route = useRoute();
+const accion = computed(() => {
+  const a = route?.meta?.accionMovil;
+
+  return esMovil.value && a && (!a.roles || a.roles.includes(userRole?.value)) ? a : null;
+});
 </script>
 
 <template>
@@ -24,6 +35,9 @@ const esMovil = useEsMovil();
       <router-link v-else to="/" class="shrink-0" aria-label="KikiiTick, inicio"><BrandLogo /></router-link>
 
       <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+        <router-link v-if="accion" :to="{ name: accion.ruta }" data-testid="accion-barra" :aria-label="accion.nombre" class="h-11 gap-1 rounded-full px-3 text-sm" :class="accion.tono === 'primaria' ? 'btn-primary' : 'btn-secondary'">
+          <component :is="accion.tono === 'primaria' ? Plus : Wallet" class="size-4" aria-hidden="true" /> {{ accion.etiqueta }}
+        </router-link>
         <ThemeToggle />
         <NotificacionesMenu v-if="isAuthenticated" />
 
