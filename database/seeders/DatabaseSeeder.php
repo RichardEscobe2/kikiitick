@@ -302,7 +302,7 @@ class DatabaseSeeder extends Seeder
      * Expediente del organizador: su solicitud de alta ya aprobada (con los tres recintos y la suscripción) y documentos
      * de demostración, claramente marcados como tales, en el disco privado.
      */
-    private function crearExpediente(User $organizador, User $admin, Suscripcion $suscripcion): void
+    protected function crearExpediente(User $organizador, User $admin, Suscripcion $suscripcion, array $fiscales = []): void
     {
         $recintos = Teatro::where('usuario_id', $organizador->id)->orderBy('id')->get();
 
@@ -328,6 +328,7 @@ class DatabaseSeeder extends Seeder
             'pago_confirmado_at' => now(),
             'pago_confirmado_por' => $admin->id,
             'resuelta_at' => now(),
+            ...$fiscales,
         ]);
         $suscripcion->update(['solicitud_id' => $solicitud->id]);
 
@@ -377,14 +378,14 @@ class DatabaseSeeder extends Seeder
     }
 
     /** Zonas comerciales por recinto (nombre → rango de filas). Se aplican a cada evento del recinto. */
-    private array $zonasPorRecinto = [];
+    protected array $zonasPorRecinto = [];
 
     /**
      * Crea un Teatro con su plano físico inicial (escenario, pasillos y asientos materializados) —
      * el mismo flujo que TeatroController::store(). El recinto NO tiene zonas: la zonificación
      * ($zonas, por rango de filas) se guarda aquí solo para aplicarla a cada evento en crearEvento().
      */
-    private function crearRecinto(User $organizador, array $datosTeatro, array $zonas): Teatro
+    protected function crearRecinto(User $organizador, array $datosTeatro, array $zonas): Teatro
     {
         $teatro = Teatro::create([
             'usuario_id' => $organizador->id,
@@ -411,7 +412,7 @@ class DatabaseSeeder extends Seeder
      * zonas con tarifa ($preciosPorZona, clave = nombre de zona), las asigna sobre las butacas y lo
      * publica (activo) por el mismo camino que usa un organizador real.
      */
-    private function crearEvento(Teatro $teatro, array $datosEvento, array $preciosPorZona): Evento
+    protected function crearEvento(Teatro $teatro, array $datosEvento, array $preciosPorZona): Evento
     {
         $evento = Evento::create([
             'teatro_id' => $teatro->id,

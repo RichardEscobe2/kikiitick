@@ -16,6 +16,7 @@ npm run dev                         # Vite HMR (needed when editing resources/js
 npm run build                       # required after JS/Vue changes if not running `npm run dev`
 composer dev                        # serve + queue:listen + pail + vite together
 
+php artisan db:seed --class=DemoPobladoSeeder   # optional, additive demo data: second organizer (`…+organizador2`), 2 venues, past/upcoming events, online and box-office sales, gate scans and cash cuts (nothing is deleted; no payments or e-mails)
 php artisan kikiitick:pagos-diagnostico   # checks Mercado Pago config (never prints secrets); --sin-red skips the token check
 php artisan kikiitick:simular-pago {venta} --confirm   # marks a pending sale as paid (card/OXXO QA); blocked in production
 
