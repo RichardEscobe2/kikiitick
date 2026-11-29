@@ -47,6 +47,10 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
 
+      # Sin `.env` PHPUnit marca cada prueba con una advertencia; las variables sensibles quedan vacías.
+      - name: Prepare environment file
+        run: cp .env.example .env
+
       - name: Execute automated tests
         run: php artisan test
 
@@ -88,6 +92,10 @@ jobs:
 
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
+
+      # Sin `.env` PHPUnit marca cada prueba con una advertencia; las variables sensibles quedan vacías.
+      - name: Prepare environment file
+        run: cp .env.example .env
 
       - name: Execute automated tests against MariaDB
         run: php artisan test

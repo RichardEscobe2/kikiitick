@@ -19,6 +19,9 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- Fijas para que la suite no dependa del .env de cada equipo (CI no tiene ninguno). -->
+        <env name="APP_URL" value="https://kikiitick.test" force="true"/>
+        <env name="FRONTEND_URL" value="https://kikiitick.test" force="true"/>
         <env name="APP_KEY" value="base64:382bn/sI9WXwjVHdFKZb/21ndq3LVWSgWVZJYza2ytE="/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

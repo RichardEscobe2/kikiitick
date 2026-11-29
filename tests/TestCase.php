@@ -21,6 +21,9 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // La suite no necesita los assets compilados (los comprueban Vitest, el build y los E2E).
+        $this->withoutVite();
+
         // Aislamiento: los tests NUNCA escriben en la bitácora de auditoría real
         // (storage/logs/auditoria-*.log), que el visor de admin lee (tope de 500 entradas) y que
         // además es el registro verdadero del sistema. Van a storage/logs/testing/.
