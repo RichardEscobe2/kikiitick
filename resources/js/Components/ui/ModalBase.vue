@@ -17,6 +17,19 @@ const dialogo = ref(null);
 const contenido = ref(null);
 let elementoPrevio = null;
 
+// Arrastrar la hoja hacia abajo desde su asa o su encabezado la cierra (móvil).
+const arrastre = ref(0);
+let origen = null;
+const iniciarArrastre = (e) => { if (e.pointerType !== 'mouse' && !e.target.closest('button')) origen = e.clientY; };
+const moverArrastre = (e) => { if (origen !== null) arrastre.value = Math.max(0, e.clientY - origen); };
+const soltarArrastre = () => {
+  if (origen === null) return;
+  const cierra = arrastre.value > 90;
+  origen = null;
+  arrastre.value = 0;
+  if (cierra) cerrar();
+};
+
 const cerrar = () => {
   emit('update:modelValue', false);
   emit('close');
@@ -78,10 +91,14 @@ const anchos = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
         tabindex="-1"
         class="flex max-h-[90dvh] w-full flex-col rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-pop sm:rounded-2xl sm:pb-0"
         :class="anchos[tamano]"
+        :style="arrastre ? { transform: `translateY(${arrastre}px)` } : undefined"
         @keydown="alTecla"
+        @pointermove="moverArrastre"
+        @pointerup="soltarArrastre"
+        @pointercancel="soltarArrastre"
       >
-        <div class="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden="true" />
-        <header class="flex items-start justify-between gap-4 border-b border-line/60 px-6 py-4">
+        <div class="flex shrink-0 touch-none justify-center py-2 sm:hidden" aria-hidden="true" @pointerdown="iniciarArrastre"><span class="h-1.5 w-10 rounded-full bg-line" /></div>
+        <header class="flex touch-none items-start justify-between gap-4 border-b border-line/60 px-6 py-4 sm:touch-auto" @pointerdown="iniciarArrastre">
           <h2 :id="idTitulo" class="text-lg font-bold text-ink">{{ titulo }}</h2>
           <button type="button" aria-label="Cerrar" class="-mr-2 flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-ink-muted hover:bg-surface-low sm:min-h-0 sm:min-w-0" @click="cerrar">
             <X class="size-5" aria-hidden="true" />

@@ -1,10 +1,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { Download, Info, OctagonAlert, SlidersHorizontal, TriangleAlert } from 'lucide-vue-next';
+import { Download, Info, OctagonAlert, TriangleAlert } from 'lucide-vue-next';
 import DataTable from '../../Components/ui/DataTable.vue';
 import ModalBase from '../../Components/ui/ModalBase.vue';
-import Buscador from '../../Components/movil/Buscador.vue';
-import Chips from '../../Components/movil/Chips.vue';
+import BarraFiltros from '../../Components/movil/BarraFiltros.vue';
 import FilaCompacta from '../../Components/movil/FilaCompacta.vue';
 import { useEsMovil } from '../../composables/useDispositivo';
 import { coincide } from '../../utils/busqueda';
@@ -54,16 +53,16 @@ const filtrar = () => { pagina.value = 1; cargar(); };
 // Móvil: nivel y categoría en píldoras (servidor), usuario y fechas en la hoja «Filtros» y texto sobre la página cargada.
 const esMovil = useEsMovil();
 const texto = ref('');
-const hoja = ref(false);
 const detalle = ref(null);
-const chipsNivel = [{ valor: '', etiqueta: 'Todos' }, { valor: 'INFO', etiqueta: 'Información' }, { valor: 'WARN', etiqueta: 'Avisos' }, { valor: 'CRIT', etiqueta: 'Críticos' }];
-const chipsCategoria = computed(() => [{ valor: '', etiqueta: 'Todas las categorías' }, ...categorias.value.map((c) => ({ valor: c.valor, etiqueta: c.etiqueta }))]);
+const grupos = computed(() => [
+  { id: 'nivel', etiqueta: 'Nivel', opciones: [{ valor: '', etiqueta: 'Todos' }, { valor: 'INFO', etiqueta: 'Información' }, { valor: 'WARN', etiqueta: 'Avisos' }, { valor: 'CRIT', etiqueta: 'Críticos' }] },
+  { id: 'categoria', etiqueta: 'Categoría', opciones: [{ valor: '', etiqueta: 'Todas' }, ...categorias.value.map((c) => ({ valor: c.valor, etiqueta: c.etiqueta }))] },
+]);
 const extras = computed(() => [f.usuario_id, f.desde, f.hasta].filter((v) => v !== '').length);
 const visibles = computed(() => (esMovil.value ? eventos.value.filter((e) => coincide(texto.value, e.accion, e.categoria_etiqueta, e.usuario?.correo, e.ip)) : eventos.value));
 const NIVEL = { INFO: { icono: Info, tono: 'brand' }, WARN: { icono: TriangleAlert, tono: 'warn' }, CRIT: { icono: OctagonAlert, tono: 'danger' } };
 const elegirChip = (campo, valor) => { f[campo] = valor; filtrar(); };
-const aplicar = () => { hoja.value = false; filtrar(); };
-const limpiarFiltros = () => { texto.value = ''; Object.assign(f, { categoria: '', nivel: '', usuario_id: '', desde: '', hasta: '' }); hoja.value = false; filtrar(); };
+const limpiarFiltros = () => { texto.value = ''; Object.assign(f, { categoria: '', nivel: '', usuario_id: '', desde: '', hasta: '' }); filtrar(); };
 
 onMounted(async () => {
   try { categorias.value = (await api.get('/api/catalogos', { silencioso: true })).categorias_auditoria ?? []; } catch { /* el filtro queda vacío */ }
@@ -81,25 +80,24 @@ onMounted(async () => {
       <a :href="urlCsv" download data-testid="csv" class="btn-ghost px-4 py-2 text-sm"><Download class="size-4" aria-hidden="true" /> Descargar CSV</a>
     </header>
 
-    <div v-if="esMovil" class="space-y-3">
-      <Buscador v-model="texto" etiqueta="Buscar en esta página" />
-      <Chips :model-value="f.nivel" :opciones="chipsNivel" etiqueta="Nivel" @update:model-value="(v) => elegirChip('nivel', v)" />
-      <Chips :model-value="f.categoria" :opciones="chipsCategoria" etiqueta="Categoría" @update:model-value="(v) => elegirChip('categoria', v)" />
-      <button type="button" data-testid="mas-filtros" class="btn-ghost min-h-11 rounded-full px-4 text-sm" @click="hoja = true"><SlidersHorizontal class="size-4" aria-hidden="true" /> Fechas y usuario<span v-if="extras" class="badge-brand">{{ extras }}</span></button>
-    </div>
+    <BarraFiltros v-if="esMovil" v-model:busqueda="texto" etiqueta="Buscar en esta página" :grupos="grupos" :valores="f" :extra="extras" :total="cargando ? null : (meta?.total ?? visibles.length)" :unidad="['evento', 'eventos']" @cambiar="elegirChip" @limpiar="limpiarFiltros">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="col-span-2"><label for="m-usr" class="mb-1 block text-xs font-bold uppercase text-ink-muted">ID de usuario</label><input id="m-usr" v-model="f.usuario_id" type="number" inputmode="numeric" min="1" class="field" @change="filtrar" /></div>
+        <div class="min-w-0"><label for="m-des" class="mb-1 block text-xs font-bold uppercase text-ink-muted">Desde</label><input id="m-des" v-model="f.desde" type="date" class="field min-w-0" @change="filtrar" /></div>
+        <div class="min-w-0"><label for="m-has" class="mb-1 block text-xs font-bold uppercase text-ink-muted">Hasta</label><input id="m-has" v-model="f.hasta" type="date" class="field min-w-0" @change="filtrar" /></div>
+      </div>
+    </BarraFiltros>
 
-    <component :is="esMovil ? ModalBase : 'div'" v-bind="esMovil ? { modelValue: hoja, titulo: 'Filtros', 'onUpdate:modelValue': (v) => { hoja = v; } } : {}">
-    <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6" :class="esMovil ? '' : 'card p-4'" role="search" @submit.prevent="esMovil ? aplicar() : filtrar()">
-      <div v-if="!esMovil"><label for="a-cat" class="mb-1 block text-xs font-semibold text-ink">Categoría</label>
+    <form v-else class="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6" role="search" @submit.prevent="filtrar">
+      <div><label for="a-cat" class="mb-1 block text-xs font-semibold text-ink">Categoría</label>
         <select id="a-cat" v-model="f.categoria" class="field"><option value="">Todas</option><option v-for="c in categorias" :key="c.valor" :value="c.valor">{{ c.etiqueta }}</option></select></div>
-      <div v-if="!esMovil"><label for="a-niv" class="mb-1 block text-xs font-semibold text-ink">Nivel</label>
+      <div><label for="a-niv" class="mb-1 block text-xs font-semibold text-ink">Nivel</label>
         <select id="a-niv" v-model="f.nivel" class="field"><option value="">Todos</option><option value="INFO">Información</option><option value="WARN">Aviso</option><option value="CRIT">Crítico</option></select></div>
       <div><label for="a-usr" class="mb-1 block text-xs font-semibold text-ink">ID de usuario</label><input id="a-usr" v-model="f.usuario_id" type="number" min="1" class="field" /></div>
       <div><label for="a-des" class="mb-1 block text-xs font-semibold text-ink">Desde</label><input id="a-des" v-model="f.desde" type="date" class="field" /></div>
       <div><label for="a-has" class="mb-1 block text-xs font-semibold text-ink">Hasta</label><input id="a-has" v-model="f.hasta" type="date" class="field" /></div>
-      <div class="flex items-end gap-2"><button v-if="esMovil" type="button" class="btn-ghost min-h-12 flex-1 text-sm" @click="limpiarFiltros">Limpiar</button><button type="submit" class="btn-primary w-full px-4 py-2 text-sm" :class="esMovil ? 'min-h-12 flex-1' : ''">{{ esMovil ? 'Aplicar' : 'Filtrar' }}</button></div>
+      <div class="flex items-end"><button type="submit" class="btn-primary w-full px-4 py-2 text-sm">Filtrar</button></div>
     </form>
-    </component>
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
 

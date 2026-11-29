@@ -184,7 +184,7 @@ onMounted(cargar);
 
       <section class="card p-6" aria-labelledby="t-fiscal">
         <h2 id="t-fiscal" class="mb-3 text-sm font-bold text-ink">Datos fiscales</h2>
-        <dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2" data-testid="fiscales">
+        <dl class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 [&>div]:min-w-0 [&_dd]:break-words" data-testid="fiscales">
           <div><dt class="text-xs text-ink-muted">Razón social</dt><dd class="text-ink">{{ s.razon_social || '—' }}</dd></div>
           <div><dt class="text-xs text-ink-muted">RFC</dt><dd class="font-mono text-ink">{{ s.rfc || '—' }}</dd></div>
           <div><dt class="text-xs text-ink-muted">Régimen fiscal</dt><dd class="text-ink">{{ s.regimen_fiscal || '—' }}</dd></div>
@@ -262,7 +262,7 @@ onMounted(cargar);
 
       <section v-if="s.aceptacion" class="card space-y-3 p-6" aria-labelledby="t-acept" data-testid="aceptacion">
         <h2 id="t-acept" class="flex items-center gap-2 text-sm font-bold text-ink"><FileSignature class="size-4 text-brand-text" aria-hidden="true" /> Aceptación formal</h2>
-        <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2 [&>div]:min-w-0 [&_dd]:break-words">
           <div><dt class="text-xs text-ink-muted">Aceptada el</dt><dd class="text-ink">{{ fecha(s.aceptacion.aceptada_en) }}</dd></div>
           <div><dt class="text-xs text-ink-muted">Versión de los términos</dt><dd class="text-ink">{{ s.aceptacion.terminos_version }}</dd></div>
           <div><dt class="text-xs text-ink-muted">Huella del contenido aceptado</dt><dd class="font-mono text-ink">{{ s.aceptacion.huella }}…</dd></div>

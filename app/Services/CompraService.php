@@ -310,7 +310,7 @@ class CompraService
      */
     public function confirmarPagoAprobado(Venta $venta): bool
     {
-        return DB::transaction(function () use ($venta) {
+        $confirmada = DB::transaction(function () use ($venta) {
             $ventaBloqueada = Venta::where('id', $venta->id)->lockForUpdate()->first();
 
             if (! $ventaBloqueada || $ventaBloqueada->estatus_pago === 'pagado') {
@@ -360,6 +360,17 @@ class CompraService
 
             return true;
         }, attempts: 3);
+
+        // La pre-factura se sella fuera de la transacción del cobro: un fallo aquí nunca deshace un pago confirmado.
+        if ($confirmada) {
+            try {
+                app(PrefacturaService::class)->sellar($venta);
+            } catch (\Throwable $e) {
+                Log::error('No se pudo sellar la pre-factura.', ['venta_id' => $venta->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $confirmada;
     }
 
     /**

@@ -9,8 +9,7 @@ import InputContrasena from '../../Components/ui/InputContrasena.vue';
 import FormField from '../../Components/ui/FormField.vue';
 import ModalBase from '../../Components/ui/ModalBase.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
-import Buscador from '../../Components/movil/Buscador.vue';
-import Chips from '../../Components/movil/Chips.vue';
+import BarraFiltros from '../../Components/movil/BarraFiltros.vue';
 import FilaCompacta from '../../Components/movil/FilaCompacta.vue';
 import HojaAcciones from '../../Components/movil/HojaAcciones.vue';
 import { useEsMovil } from '../../composables/useDispositivo';
@@ -72,12 +71,13 @@ const filtrar = () => { filtros.page = 1; cargar(); };
 const esMovil = useEsMovil();
 let espera = 0;
 watch(() => filtros.q, () => { if (!esMovil.value) return; clearTimeout(espera); espera = setTimeout(filtrar, 300); });
-const chipsRol = [{ valor: '', etiqueta: 'Todos' }, ...Object.entries(ROLES_ETIQUETA).map(([valor, etiqueta]) => ({ valor, etiqueta }))];
-const chipsOrganizador = [
-  { valor: '', etiqueta: 'Cualquier solicitud' }, { valor: 'pendiente', etiqueta: 'Pendientes' }, { valor: 'aprobado', etiqueta: 'Aprobados' },
-  { valor: 'rechazado', etiqueta: 'Rechazados' }, { valor: 'ninguno', etiqueta: 'Sin solicitud' },
+const grupos = [
+  { id: 'rol', etiqueta: 'Rol', opciones: [{ valor: '', etiqueta: 'Todos' }, ...Object.entries(ROLES_ETIQUETA).map(([valor, etiqueta]) => ({ valor, etiqueta }))] },
+  { id: 'estatus_organizador', etiqueta: 'Solicitud de organizador', opciones: [
+    { valor: '', etiqueta: 'Cualquiera' }, { valor: 'pendiente', etiqueta: 'Pendientes' }, { valor: 'aprobado', etiqueta: 'Aprobados' },
+    { valor: 'rechazado', etiqueta: 'Rechazados' }, { valor: 'ninguno', etiqueta: 'Sin solicitud' }] },
 ];
-const elegirChip = (campo, valor) => { filtros[campo] = valor; filtrar(); };
+const elegirFiltro = (campo, valor) => { filtros[campo] = valor; filtrar(); };
 const limpiarFiltros = () => { Object.assign(filtros, { q: '', rol: '', estatus_organizador: '' }); clearTimeout(espera); filtrar(); };
 const seleccionado = ref(null);
 const hojaAbierta = ref(false);
@@ -139,9 +139,7 @@ onMounted(() => { cargar(); cargarResumen(); });
     </BentoGrid>
 
     <div v-if="esMovil" class="space-y-3">
-      <Buscador v-model="filtros.q" etiqueta="Buscar por nombre o correo" />
-      <Chips :model-value="filtros.rol" :opciones="chipsRol" etiqueta="Rol" @update:model-value="(v) => elegirChip('rol', v)" />
-      <Chips :model-value="filtros.estatus_organizador" :opciones="chipsOrganizador" etiqueta="Solicitud de organizador" @update:model-value="(v) => elegirChip('estatus_organizador', v)" />
+      <BarraFiltros v-model:busqueda="filtros.q" etiqueta="Nombre o correo" :grupos="grupos" :valores="filtros" :total="meta?.total ?? null" :unidad="['usuario', 'usuarios']" @cambiar="elegirFiltro" @limpiar="limpiarFiltros" />
       <p v-if="meta" class="text-xs font-semibold text-ink-muted" role="status">{{ meta.total }} {{ meta.total === 1 ? 'usuario' : 'usuarios' }}</p>
     </div>
 

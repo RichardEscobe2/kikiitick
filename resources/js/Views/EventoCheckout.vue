@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { CreditCard, Lock, Store } from 'lucide-vue-next';
 import EventoResumen from '../Components/orden/EventoResumen.vue';
+import DatosFacturaCheckout from '../Components/orden/DatosFacturaCheckout.vue';
 import MoneyText from '../Components/ui/MoneyText.vue';
 import BarraAccion from '../Components/movil/BarraAccion.vue';
 import TransicionPago from '../Components/movil/TransicionPago.vue';
@@ -37,6 +38,7 @@ const metodoPago = ref('tarjeta'); // 'tarjeta' | 'oxxo' (ambos por Mercado Pago
 const procesandoPago = ref(false);
 const tieneDatosFiscales = ref(false);
 const requiereFactura = ref(false);
+const facturaLista = ref(false);
 
 const METODOS = [
   { id: 'tarjeta', icono: CreditCard, etiqueta: 'Tarjeta' },
@@ -170,7 +172,15 @@ onMounted(async () => {
           Pagarás en efectivo en una tienda <strong>OXXO</strong> con la ficha que te muestra Mercado Pago. Tus asientos quedan apartados 24 horas.
         </p>
 
-        <div class="mb-4 text-sm">
+        <div v-if="esMovil" class="mb-4 space-y-3 text-sm">
+          <label class="flex min-h-11 cursor-pointer items-center gap-3">
+            <input v-model="requiereFactura" type="checkbox" data-testid="requiere-factura" class="size-5 rounded border-line accent-brand" />
+            <span class="font-semibold text-ink">Requiero factura</span>
+          </label>
+          <DatosFacturaCheckout v-if="requiereFactura" @listo="(v) => (facturaLista = v)" />
+        </div>
+
+        <div v-else class="mb-4 text-sm">
           <label class="flex items-start gap-2" :class="tieneDatosFiscales ? 'cursor-pointer' : 'opacity-70'">
             <input v-model="requiereFactura" type="checkbox" class="mt-1 size-4 rounded border-line accent-brand" :disabled="!tieneDatosFiscales" />
             <span class="text-ink">Requiero factura</span>
@@ -186,7 +196,7 @@ onMounted(async () => {
             <span class="font-semibold text-ink-muted underline">Ver desglose</span>
             <span class="text-lg font-black text-brand-text"><MoneyText :valor="total" /></span>
           </button>
-          <button type="button" data-testid="pagar" class="btn-cta w-full py-4 text-base" :disabled="procesandoPago" @click="pagar">
+          <button type="button" data-testid="pagar" class="btn-cta w-full py-4 text-base" :disabled="procesandoPago || (esMovil && requiereFactura && !facturaLista)" @click="pagar">
             <Lock class="size-4" aria-hidden="true" />
             {{ procesandoPago ? 'Procesando…' : metodoPago === 'tarjeta' ? 'Pagar con Mercado Pago' : 'Generar ficha de pago OXXO' }}
           </button>

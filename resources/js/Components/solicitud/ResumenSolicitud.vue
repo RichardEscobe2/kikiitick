@@ -32,7 +32,7 @@ const tamanio = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Mat
 
     <div class="card p-6" aria-labelledby="t-resumen-fiscal">
       <h3 id="t-resumen-fiscal" class="text-sm font-bold text-ink">Datos fiscales</h3>
-      <dl v-if="solicitud.rfc" class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+      <dl v-if="solicitud.rfc" class="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 [&>div]:min-w-0 [&_dd]:break-words">
         <div v-for="[k, etiqueta] in CAMPOS" :key="k" class="min-w-0">
           <dt class="text-xs text-ink-muted">{{ etiqueta }}</dt>
           <dd class="break-words text-ink">{{ solicitud[k] || '—' }}</dd>
@@ -71,7 +71,7 @@ const tamanio = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Mat
       <h3 id="t-resumen-docs" class="text-sm font-bold text-ink">Documentos</h3>
       <ul v-if="solicitud.documentos?.length" class="mt-3 divide-y divide-line/50 text-sm">
         <li v-for="d in solicitud.documentos" :key="d.id" data-testid="resumen-documento" class="flex flex-wrap items-center justify-between gap-2 py-2">
-          <span class="min-w-0"><span class="font-semibold text-ink">{{ TIPOS_DOC[d.tipo] ?? d.tipo }}</span><span class="block truncate text-xs text-ink-muted">{{ d.nombre_original }} · {{ tamanio(d.tamano_bytes) }}</span></span>
+          <span class="min-w-0 flex-1 basis-40"><span class="font-semibold text-ink">{{ TIPOS_DOC[d.tipo] ?? d.tipo }}</span><span class="block truncate text-xs text-ink-muted" :title="d.nombre_original">{{ d.nombre_original }} · {{ tamanio(d.tamano_bytes) }}</span></span>
           <span class="text-xs font-semibold" :class="estatusDe(d)[1]">{{ estatusDe(d)[0] }}</span>
         </li>
       </ul>

@@ -4,8 +4,8 @@ import { useRouter } from 'vue-router';
 import DataTable from '../../Components/ui/DataTable.vue';
 import SlaCountdown from '../../Components/ui/SlaCountdown.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
-import Buscador from '../../Components/movil/Buscador.vue';
-import Chips from '../../Components/movil/Chips.vue';
+import BarraFiltros from '../../Components/movil/BarraFiltros.vue';
+import CambiosExpediente from '../../Components/admin/CambiosExpediente.vue';
 import FilaCompacta from '../../Components/movil/FilaCompacta.vue';
 import { useEsMovil } from '../../composables/useDispositivo';
 import { coincide } from '../../utils/busqueda';
@@ -54,9 +54,20 @@ watch(filtro, cargar);
 // Móvil: el estatus lo filtra el servidor; el texto, al instante sobre la bandeja cargada.
 const esMovil = useEsMovil();
 const texto = ref('');
-const chips = ESTATUS.map(([valor, etiqueta]) => ({ valor, etiqueta }));
-const visibles = computed(() => (esMovil.value ? filas.value.filter((f) => coincide(texto.value, f.solicitante, f.razon_social, f.tipo)) : filas.value));
-const limpiarFiltros = () => { texto.value = ''; filtro.value = ''; };
+const orden = ref('');
+const grupos = [
+  { id: 'estatus', etiqueta: 'Estado', opciones: ESTATUS.map(([valor, etiqueta]) => ({ valor, etiqueta })) },
+  { id: 'orden', etiqueta: 'Ordenar por', opciones: [{ valor: '', etiqueta: 'Recientes' }, { valor: 'nombre', etiqueta: 'Razón social A–Z' }, { valor: 'recintos', etiqueta: 'Más recintos' }] },
+];
+const visibles = computed(() => {
+  if (!esMovil.value) return filas.value;
+  const lista = filas.value.filter((f) => coincide(texto.value, f.solicitante, f.razon_social, f.tipo));
+  if (orden.value === 'nombre') return [...lista].sort((a, b) => String(a.razon_social).localeCompare(String(b.razon_social), 'es'));
+
+  return orden.value === 'recintos' ? [...lista].sort((a, b) => b.recintos - a.recintos) : lista;
+});
+const elegirFiltro = (id, v) => { if (id === 'estatus') filtro.value = v; else orden.value = v; };
+const limpiarFiltros = () => { texto.value = ''; filtro.value = ''; orden.value = ''; };
 onMounted(cargar);
 </script>
 
@@ -77,10 +88,8 @@ onMounted(cargar);
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
 
-    <div v-if="esMovil" class="space-y-3">
-      <Buscador v-model="texto" etiqueta="Buscar solicitante o razón social" />
-      <Chips v-model="filtro" :opciones="chips" etiqueta="Estatus" />
-    </div>
+    <BarraFiltros v-if="esMovil" v-model:busqueda="texto" etiqueta="Solicitante o razón social" :grupos="grupos" :valores="{ estatus: filtro, orden }" :total="cargando ? null : visibles.length" :unidad="['solicitud', 'solicitudes']" @cambiar="elegirFiltro" @limpiar="limpiarFiltros" />
+    <CambiosExpediente />
 
     <DataTable titulo="Solicitudes de organizador" :columnas="COLUMNAS" :filas="visibles" :cargando="cargando" fila-clicable
       vacio-titulo="No hay solicitudes con ese estatus" @fila="(f) => router.push({ name: 'AdminSolicitud', params: { id: f.id } })">

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
-import { Calendar, CircleCheck, DoorOpen, MapPin, QrCode } from 'lucide-vue-next';
+import { Calendar, CircleCheck, DoorOpen, Download, FileText, MapPin, QrCode } from 'lucide-vue-next';
+import { useEsMovil } from '../../composables/useDispositivo';
 import MoneyText from '../ui/MoneyText.vue';
 import StatusBadge from '../ui/StatusBadge.vue';
 import { formatFechaHora, horaApertura } from '../../utils/format';
@@ -8,6 +9,7 @@ import { formatFechaHora, horaApertura } from '../../utils/format';
 /** Orden pagada: evento, recinto, hora de puertas y un botón por boleto para abrir su pase con QR. */
 const props = defineProps({ orden: { type: Object, required: true } });
 const emit = defineEmits(['abrir']);
+const esMovil = useEsMovil();
 
 const lugar = computed(() => [props.orden.evento?.teatro?.nombre, props.orden.evento?.teatro?.ciudad].filter(Boolean).join(', ') || 'Recinto');
 const puertas = computed(() => horaApertura(props.orden.evento?.fecha_hora, props.orden.evento?.apertura_puertas_minutos));
@@ -52,6 +54,10 @@ const usadoEl = (b) => (b.escaneado_at ? new Date(b.escaneado_at).toLocaleString
             <span class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-bold"><QrCode class="size-4" aria-hidden="true" /> Ver QR</span>
           </span>
         </button>
+      </li>
+      <li v-if="esMovil" class="flex flex-wrap gap-2 pt-2">
+        <a :href="`/api/ventas/${orden.id}/boletos.pdf`" download data-testid="pdf-boletos" class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-bold"><Download class="size-4" aria-hidden="true" /> Boletos PDF</a>
+        <a v-if="orden.prefactura" :href="`/api/ventas/${orden.id}/prefactura.pdf`" download data-testid="pdf-prefactura" class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-bold"><FileText class="size-4" aria-hidden="true" /> Pre-factura PDF</a>
       </li>
       <li class="mt-auto flex items-center justify-between pt-3 text-xs text-gray-300">
         <span class="font-mono">{{ orden.folio }}</span>

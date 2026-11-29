@@ -9,11 +9,13 @@ use App\Mail\ConfirmacionCompraMail;
 use App\Models\Acceso;
 use App\Models\DetalleVenta;
 use App\Models\Evento;
+use App\Models\Prefactura;
 use App\Models\Venta;
 use App\Services\AuditoriaService;
 use App\Services\CompraService;
 use App\Services\MercadoPagoService;
 use App\Services\PosService;
+use App\Services\PrefacturaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -202,8 +204,11 @@ class CompraController extends Controller
             ->map(fn (Venta $v) => [$v, $v->estatus_pago === 'pendiente' ? $v->pagoExpiraAt() : null])
             ->filter(fn ($par) => $par[0]->estatus_pago === 'pagado' || $par[1]?->isFuture());
 
+        $conPrefactura = Prefactura::whereIn('venta_id', $ventas->map(fn ($par) => $par[0]->id))->whereNotNull('hash')->pluck('venta_id')->flip();
+
         return response()->json($ventas->map(fn ($par) => [
             'id' => $par[0]->id,
+            'prefactura' => $conPrefactura->has($par[0]->id),
             'folio' => $par[0]->folio,
             'estatus_pago' => $par[0]->estatus_pago,
             'metodo_pago' => $par[0]->metodo_pago,
@@ -348,6 +353,7 @@ class CompraController extends Controller
                 $validated['metodo_pago'] ?? 'tarjeta',
                 $requiereFactura
             );
+            app(PrefacturaService::class)->registrarSolicitud($venta);
         } catch (CompraException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {

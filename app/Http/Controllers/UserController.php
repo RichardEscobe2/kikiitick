@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdatePerfilRequest;
 use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
+use App\Services\OtpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -22,7 +23,12 @@ class UserController extends Controller
     public function actualizarPerfil(UpdatePerfilRequest $request)
     {
         $usuario = $request->user();
+        $telefonoAnterior = $usuario->telefono;
         $usuario->update($request->validated());
+        // Un número nuevo no hereda la verificación del anterior.
+        if ($usuario->telefono !== $telefonoAnterior) {
+            $usuario->forceFill(['telefono_verificado_at' => null, 'telegram_chat_id' => null])->save();
+        }
 
         app(AuditoriaService::class)->registrar('AUDITORIA_PERFIL', 'Perfil actualizado', [
             'campos' => array_keys($request->validated()),
@@ -58,6 +64,9 @@ class UserController extends Controller
                 'errors' => ['contrasena_actual' => ['La contraseña actual no es correcta.']],
             ], 422);
         }
+
+        // Segundo factor cuando hay un canal que lo entregue (ver OtpService).
+        app(OtpService::class)->exigir($usuario, 'contrasena', $request->string('codigo')->toString() ?: null);
 
         $usuario->contrasena = Hash::make($datos['contrasena']);
         $usuario->save();

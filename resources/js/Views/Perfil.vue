@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { BadgeCheck, CircleCheck, Lightbulb, LogOut } from 'lucide-vue-next';
 import CambiarContrasena from '../Components/perfil/CambiarContrasena.vue';
 import ResumenCompras from '../Components/perfil/ResumenCompras.vue';
+import VerificarTelefono from '../Components/perfil/VerificarTelefono.vue';
+import ExpedienteOrganizador from '../Components/perfil/ExpedienteOrganizador.vue';
 import FormField from '../Components/ui/FormField.vue';
 import { useApi } from '../composables/useApi';
 import { useAuth } from '../composables/useAuth';
@@ -137,8 +139,8 @@ onMounted(async () => {
       Agrega tu teléfono de 10 dígitos para completar tu perfil.
     </p>
 
-    <div class="grid items-start gap-6 lg:grid-cols-2">
-    <div class="space-y-6">
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+    <div class="min-w-0 space-y-6">
     <!-- Datos personales -->
     <section class="card p-6" aria-labelledby="t-personal">
       <h2 id="t-personal" class="text-lg font-bold text-ink">Datos personales</h2>
@@ -156,7 +158,10 @@ onMounted(async () => {
         <p v-if="okPersonal" role="status" class="flex items-center gap-1.5 text-sm font-semibold text-cta dark:text-emerald-300"><CircleCheck class="size-4" aria-hidden="true" /> {{ okPersonal }}</p>
         <button type="submit" class="btn-primary px-5 py-2.5" :disabled="guardandoPersonal">{{ guardandoPersonal ? 'Guardando…' : 'Guardar datos personales' }}</button>
       </form>
+      <VerificarTelefono v-if="user?.telefono" />
     </section>
+
+    <ExpedienteOrganizador v-if="user?.rol === 'organizador'" />
 
     <!-- Seguridad -->
     <section class="card p-6" aria-labelledby="t-seguridad">

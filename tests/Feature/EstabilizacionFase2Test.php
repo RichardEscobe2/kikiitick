@@ -37,6 +37,8 @@ class EstabilizacionFase2Test extends TestCase
         'api/enviar-codigo', 'api/forgot-password', 'api/registro', 'api/login', 'api/registro-organizador', 'api/verificar-codigo',
         'api/reset-password', 'api/eventos', 'api/eventos/{id}', 'api/eventos/{id}/mapa', 'api/pagos/webhook', 'api/catalogos',
         'api/documentos-solicitud/{documento}/descargar',
+        // Enlace firmado de corta vida y webhook del bot autenticado por cabecera secreta.
+        'api/cambios-expediente/{cambio}/descargar', 'api/telegram/webhook',
     ];
 
     /** Solo `auth:sanctum`: cada una autoriza dentro del controlador por propiedad o rol (revisadas una por una). */
@@ -47,6 +49,10 @@ class EstabilizacionFase2Test extends TestCase
         'api/solicitudes-organizador/{id}/aceptar-cotizacion', 'api/solicitudes-organizador/{id}/declinar-cotizacion',
         'api/solicitudes-organizador/{id}/reportar-pago', 'api/solicitudes-organizador/{id}/documentos',
         'api/solicitudes-organizador/{id}/documentos/{documento}/enlace',
+        // Solo operan sobre la cuenta autenticada (expediente propio); los PDF verifican dueño o admin.
+        'api/perfil/seguridad', 'api/perfil/codigo', 'api/perfil/telegram/vincular', 'api/perfil/telegram/confirmar',
+        'api/perfil/expediente', 'api/perfil/expediente/documento', 'api/perfil/expediente/fiscales',
+        'api/ventas/{id}/boletos.pdf', 'api/ventas/{id}/prefactura.pdf',
     ];
 
     public function test_toda_ruta_de_la_api_es_publica_a_proposito_o_exige_sesion(): void

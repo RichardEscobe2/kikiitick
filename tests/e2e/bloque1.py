@@ -60,8 +60,12 @@ def recorrer(browser, tema, ancho):
     ok(color_cta == "rgb(0, 108, 74)", f"Home [{etiqueta}]: botón de compra en verde #006C4A ({color_cta})")
 
     pills = page.locator('[role="group"][aria-label="Categorías"] button')
-    ok(pills.count() >= 4, f"Home [{etiqueta}]: píldoras de categorías ({pills.count()})")
-    ok(page.locator('[role="group"][aria-label="Categorías"] button svg').count() == pills.count(), f"Home [{etiqueta}]: cada píldora con ícono")
+    if movil:
+        ok(pills.count() == 0, f"Home [{etiqueta}]: en móvil las categorías viven en la hoja de filtros")
+        ok(page.locator('[data-testid="barra-filtros"]').count() == 1, f"Home [{etiqueta}]: una sola barra de búsqueda y filtros")
+    else:
+        ok(pills.count() >= 4, f"Home [{etiqueta}]: píldoras de categorías ({pills.count()})")
+        ok(page.locator('[role="group"][aria-label="Categorías"] button svg').count() == pills.count(), f"Home [{etiqueta}]: cada píldora con ícono")
     ok(page.locator("#titulo-destacados").inner_text() == "Eventos destacados", f"Home [{etiqueta}]: sección «Eventos destacados»")
     ok(page.locator("#titulo-destacados ~ div article, #titulo-destacados + div article").count() >= 0, f"Home [{etiqueta}]: encabezado de destacados")
     tarjetas = page.locator('section[aria-labelledby="titulo-destacados"] ' + ('[data-testid="tarjeta-evento"]' if movil else '.card-hover')).count()
@@ -76,11 +80,15 @@ def recorrer(browser, tema, ancho):
     foto(page, f"b1-home-{tema}-{ancho}")
 
     # Filtrar por una píldora y por ciudad
-    pills.nth(1).click()
-    ok(pills.nth(1).get_attribute("aria-pressed") == "true", f"Home [{etiqueta}]: píldora filtra y queda presionada")
-    pills.nth(0).click()
+    if not movil:
+        pills.nth(1).click()
+        ok(pills.nth(1).get_attribute("aria-pressed") == "true", f"Home [{etiqueta}]: píldora filtra y queda presionada")
+        pills.nth(0).click()
     if movil:
+        page.click('[data-testid="abrir-filtros"]')
         ciudades = page.locator('[role="radiogroup"][aria-label="Ciudad"] button').all_inner_texts()
+        page.keyboard.press("Escape")
+        ciudades = ["Todas las ciudades" if c == "Todas" else c for c in ciudades]
     else:
         ciudades = page.locator('section[aria-labelledby="titulo-home"] select').nth(1).locator("option").all_inner_texts()
     ok(len(ciudades) >= 3 and ciudades[0] == "Todas las ciudades", f"Home [{etiqueta}]: ciudades reales en el buscador {ciudades}")

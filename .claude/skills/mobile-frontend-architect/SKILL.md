@@ -30,8 +30,6 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 
 **Listas sin aspecto de tabla.** Nada de renglones «Etiqueta: valor» repetidos. Cada elemento es una `movil/FilaCompacta.vue`: avatar o icono circular, título en negrita, **subtítulo truncado a una línea**, insignias en línea y, a la derecha, un valor, un «›» o el menú «⋯». Las acciones se abren en `movil/HojaAcciones.vue` (hoja inferior), nunca como fila de botones. Con `ui/DataTable.vue` usa la ranura `fila-movil`. La acción destructiva va al final, en rojo y con confirmación.
 
-**Búsqueda y filtros.** `movil/Buscador.vue` (filtra mientras se escribe; si consulta al servidor, con espera de 300 ms) y `movil/Chips.vue` (píldoras deslizables) para el filtro principal. Sin `<select>` apilados ni botón «Buscar». Los filtros secundarios (fechas, listas largas) van en una hoja «Filtros» con contador. Si solo se puede filtrar lo ya cargado, dilo en el campo («Buscar en esta página»).
-
 **Jerarquía.** La barra superior muestra el **título de la vista activa** (`meta.tituloMovil`), con «←» en subvistas; la marca solo en la portada (`/`). El `h1` repetido se marca `titulo-pagina` (en móvil queda solo para lectores de pantalla). La portada del cliente: búsqueda rápida, chips, tarjetas compactas y toque directo al mapa; sin bloques promocionales largos.
 
 **Sensación y estados.**
@@ -40,7 +38,26 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 - Toque: la regla global aplica `active:scale` a botones y enlaces en móvil; no la dupliques ni animes más de 150 ms. Respeta `prefers-reduced-motion`.
 - Salida a la pasarela: `movil/TransicionPago.vue` a pantalla completa con total, estado y salida de emergencia. Nunca una pantalla en blanco ni un estado de pago inventado: lo confirma el servidor.
 
-## 5. Puente nativo `window.KikiiTickNative`
+## 5. Reglas obligatorias de producto móvil
+
+### 5.1 Cero filas de filtros apiladas (buscador + hoja de filtros)
+- **Prohibido** apilar dos o más filas de píldoras bajo el buscador. Toda pantalla con búsqueda y filtros usa **solo** `movil/BarraFiltros.vue`: buscador `flex-1` instantáneo con «✕», y a su lado el botón «Filtros» (`h-11 px-3.5 rounded-2xl`, icono de sliders y **contador** de filtros activos).
+- «Filtros» abre una hoja inferior con grupos claros (Fecha, Ciudad, Categoría, Rol, Estado, Ordenar por), «Limpiar todo» y el botón principal «Ver N resultados» con el número real. Los filtros se aplican al tocarlos.
+- Ofrece «Ordenar por» solo si puede cumplirse (listas completas en el cliente, o con parámetro del servidor). Nunca ordenes solo la página visible de una lista paginada.
+
+### 5.2 Cero desbordamiento horizontal
+- Ninguna tarjeta, lista de documentos o detalle provoca scroll horizontal a 360 ni 390 px.
+- Nombres de archivo, correos, folios y UUID van en un contenedor `min-w-0 flex-1` con `truncate` o `line-clamp-1` (y `title` con el valor completo), junto a botones de ver y descargar de 44×44.
+
+### 5.3 Pantallas de app, no páginas web
+- Contenido útil en el primer pantallazo: sin bloques decorativos, pies corporativos ni formularios largos con etiquetas repetidas (agrupa en secciones plegables u hojas).
+- Acciones secundarias y menús «⋯» en hoja inferior que se cierra arrastrando hacia abajo, con «✕» o tocando fuera; esqueletos proporcionales al componente real; `active:scale` y 44×44.
+- Formularios: campos de 16 px o más, `type`/`inputmode`/`autocomplete` correctos, error junto al campo y acción principal visible sobre el teclado.
+
+### 5.4 Honestidad de la interfaz
+- No muestres como certificado, enviado o verificado lo que el sistema no puede demostrar. Si un canal (correo, Telegram) no está configurado, dilo.
+
+## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**
 
 | Método Android (`@JavascriptInterface`, solo cadenas y números) | Alternativa web |
@@ -53,8 +70,8 @@ Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene
 - Nunca pases por el puente el token del QR, cookies ni datos personales. Valida que las URL sean `https:`.
 - El contrato nativo vive en la skill `senior-android-webview`: si cambia uno, cambia el otro.
 
-## 6. Verificación antes de terminar
+## 7. Verificación antes de terminar
 1. `npm run test -- --run` (en jsdom no hay `matchMedia`: las pruebas existentes ven escritorio; lo móvil se prueba fijando `window.matchMedia` o el UserAgent).
 2. `npm run build`.
-3. Capturas a 360×800 y 390×844 de las pantallas tocadas y comprobación de `scrollWidth <= innerWidth`; una a 1440 px para confirmar que escritorio sigue igual.
+3. Capturas a 360×800 y 390×844 de las pantallas tocadas; comprueba `scrollWidth <= innerWidth`, cero tablas y cero filas de filtros apiladas; una a 1440 px para confirmar que escritorio sigue igual.
 4. E2E relacionados (`tests/e2e/run.sh <guion>`), que ya revisan 375 px.

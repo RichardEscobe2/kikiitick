@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Notifications\AclaracionRecibidaNotification;
+use App\Notifications\CambioExpedienteNotification;
+use App\Notifications\CambioExpedienteResueltoNotification;
 use App\Notifications\CotizacionAceptadaNotification;
 use App\Notifications\CotizacionListaNotification;
 use App\Notifications\DocumentoRechazadoNotification;
@@ -33,6 +35,8 @@ class NotificacionesEnColaTest extends TestCase
             'documento rechazado' => [DocumentoRechazadoNotification::class, [7, 'acta constitutiva', 'Ilegible']],
             'documento resubido' => [DocumentoResubidoNotification::class, [7, 'Ana', 'acta constitutiva']],
             'aclaración' => [AclaracionRecibidaNotification::class, [7, 'Ana', '¿Incluye IVA?', '/mis-solicitudes/7']],
+            'cambio de expediente' => [CambioExpedienteNotification::class, [7, 'Ana']],
+            'cambio resuelto' => [CambioExpedienteResueltoNotification::class, [7, false, 'Documento ilegible']],
             'solicitud rechazada' => [SolicitudRechazadaNotification::class, [7, 'Documentos ilegibles']],
         ];
     }

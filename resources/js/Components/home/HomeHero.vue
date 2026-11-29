@@ -2,8 +2,7 @@
 import { computed } from 'vue';
 import { Building2, Calendar, MapPin, Search, Ticket } from 'lucide-vue-next';
 import { formatFechaHora, formatMxn } from '../../utils/format';
-import Buscador from '../movil/Buscador.vue';
-import Chips from '../movil/Chips.vue';
+import BarraFiltros from '../movil/BarraFiltros.vue';
 import { useEsMovil } from '../../composables/useDispositivo';
 
 /**
@@ -19,12 +18,21 @@ const props = defineProps({
   destacado: { type: Object, default: null },
   /** Traduce el valor de la categoría a su etiqueta. */
   etiquetaDe: { type: Function, default: (v) => v },
+  /** Solo móvil: categoría, categorías con eventos, orden y total para la hoja de filtros. */
+  categoria: { type: String, default: '' },
+  categorias: { type: Array, default: () => [] },
+  orden: { type: String, default: '' },
+  total: { type: Number, default: null },
 });
-const emit = defineEmits(['update:busqueda', 'update:fecha', 'update:ciudad', 'buscar']);
+const emit = defineEmits(['update:busqueda', 'update:fecha', 'update:ciudad', 'update:categoria', 'update:orden', 'limpiar', 'buscar']);
 
 const esMovil = useEsMovil();
-const chipsFecha = [{ valor: '', etiqueta: 'Cualquier fecha' }, { valor: 'hoy', etiqueta: 'Hoy' }, { valor: 'semana', etiqueta: 'Esta semana' }, { valor: 'mes', etiqueta: 'Este mes' }];
-const chipsCiudad = computed(() => [{ valor: '', etiqueta: 'Todas las ciudades' }, ...props.ciudades.map((c) => ({ valor: c, etiqueta: c }))]);
+const grupos = computed(() => [
+  { id: 'fecha', etiqueta: 'Fecha', opciones: [{ valor: '', etiqueta: 'Cualquiera' }, { valor: 'hoy', etiqueta: 'Hoy' }, { valor: 'semana', etiqueta: 'Esta semana' }, { valor: 'mes', etiqueta: 'Este mes' }] },
+  { id: 'ciudad', etiqueta: 'Ciudad', opciones: [{ valor: '', etiqueta: 'Todas' }, ...props.ciudades.map((c) => ({ valor: c, etiqueta: c }))] },
+  { id: 'categoria', etiqueta: 'Categoría', opciones: [{ valor: '', etiqueta: 'Todas' }, ...props.categorias] },
+  { id: 'orden', etiqueta: 'Ordenar por', opciones: [{ valor: '', etiqueta: 'Destacados' }, { valor: 'fecha', etiqueta: 'Fecha más próxima' }, { valor: 'precio', etiqueta: 'Precio más bajo' }] },
+]);
 
 const lugar = computed(() => [props.destacado?.teatro_nombre, props.destacado?.teatro_ciudad].filter(Boolean).join(', '));
 </script>
@@ -33,10 +41,9 @@ const lugar = computed(() => [props.destacado?.teatro_nombre, props.destacado?.t
   <!-- Móvil: portada limpia con búsqueda inmediata y píldoras; los resultados aparecen justo debajo. -->
   <section v-if="esMovil" class="space-y-3 px-4 pt-4" aria-labelledby="titulo-home" data-testid="portada-movil">
     <h1 id="titulo-home" class="text-2xl font-black leading-tight tracking-tight text-ink">¿Qué quieres vivir hoy?</h1>
-    <Buscador :model-value="busqueda" etiqueta="Buscar artistas, eventos o recintos" @update:model-value="(v) => emit('update:busqueda', v)" />
-    <Chips :model-value="fecha" :opciones="chipsFecha" etiqueta="Fecha" @update:model-value="(v) => emit('update:fecha', v)" />
-    <Chips v-if="ciudades.length > 1" :model-value="ciudad" :opciones="chipsCiudad" etiqueta="Ciudad" @update:model-value="(v) => emit('update:ciudad', v)" />
-    <router-link v-if="destacado && !busqueda" :to="{ name: 'EventoLanding', params: { id: destacado.id } }" data-testid="evento-destacado" class="relative block overflow-hidden rounded-3xl bg-night-1 text-white shadow-lift">
+    <BarraFiltros :busqueda="busqueda" etiqueta="Artistas, eventos o recintos" :grupos="grupos" :valores="{ fecha, ciudad, categoria, orden }" :total="total" :unidad="['evento', 'eventos']"
+      @update:busqueda="(v) => emit('update:busqueda', v)" @cambiar="(id, v) => emit(`update:${id}`, v)" @limpiar="emit('limpiar')" />
+    <router-link v-if="destacado && !busqueda && !fecha && !ciudad && !categoria && !orden" :to="{ name: 'EventoLanding', params: { id: destacado.id } }" data-testid="evento-destacado" class="relative block overflow-hidden rounded-3xl bg-night-1 text-white shadow-lift">
       <img :src="destacado.imagen_url" alt="" class="aspect-[16/10] w-full object-cover" @error="$event.target.style.display = 'none'" />
       <div class="absolute inset-0 bg-gradient-to-t from-night-0 via-night-0/50 to-transparent" aria-hidden="true"></div>
       <div class="absolute inset-x-0 bottom-0 p-4">

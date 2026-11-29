@@ -4,10 +4,21 @@ import jsQR from 'jsqr';
 import { Camera, CameraOff, CircleCheck, CircleX, ScanLine } from 'lucide-vue-next';
 import { useApi } from '../../composables/useApi';
 import { useNativo } from '../../composables/useNativo';
+import { useEsMovil } from '../../composables/useDispositivo';
+import { useSonido } from '../../composables/useSonido';
 import { estadoAcceso } from '../../utils/accesoEstados';
 
 const api = useApi();
 const nativo = useNativo();
+const esMovil = useEsMovil();
+const sonido = useSonido();
+// Lecturas de esta sesión (no se guardan en el dispositivo): las 20 más recientes.
+const historial = ref([]);
+const anotar = () => {
+  const r = resultado.value;
+  sonido.sonar(estadoAcceso(r.resultado).ok);
+  historial.value = [{ clave: `${Date.now()}-${historial.value.length}`, hora: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), resultado: r.resultado, boleto: r.boleto }, ...historial.value].slice(0, 20);
+};
 const escanerNativo = nativo.tieneEscanerNativo();
 
 const eventos = ref([]);
@@ -33,12 +44,14 @@ const validar = async (texto) => {
     const r = await api.post('/api/accesos/validar', { codigo: limpio, evento_id: eventoId.value ? Number(eventoId.value) : undefined }, { silencioso: true });
     resultado.value = r;
     nativo.vibrar(80);
+    anotar();
     codigo.value = '';
   } catch (e) {
     // El servidor responde con el motivo exacto (`resultado`) y los datos del boleto aun cuando rechaza.
     const d = e.original?.response?.data;
     resultado.value = d?.resultado ? d : { resultado: 'error', message: e.message };
     nativo.vibrar([120, 60, 120]);
+    anotar();
   } finally {
     validando.value = false;
   }
@@ -72,6 +85,7 @@ const apagarCamara = () => {
 };
 const encenderCamara = async () => {
   errorCamara.value = '';
+  sonido.preparar();
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
     video.value.srcObject = stream;
@@ -112,10 +126,21 @@ onBeforeUnmount(() => {
 
     <p v-if="errorCamara" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ errorCamara }}</p>
 
-    <div v-show="camaraActiva" class="relative overflow-hidden rounded-2xl bg-night-0">
-      <video ref="video" playsinline muted class="aspect-video w-full object-cover" aria-label="Vista de la cámara" />
+    <div v-show="camaraActiva" data-testid="visor" class="overflow-hidden bg-night-0" :class="esMovil ? 'fixed inset-0 z-[55] flex flex-col' : 'relative rounded-2xl'">
+      <video ref="video" playsinline muted class="w-full object-cover" :class="esMovil ? 'min-h-0 flex-1' : 'aspect-video'" aria-label="Vista de la cámara" />
       <ScanLine class="pointer-events-none absolute inset-0 m-auto size-1/2 text-white/70" aria-hidden="true" />
       <canvas ref="canvas" class="hidden" />
+      <template v-if="esMovil">
+        <button type="button" data-testid="cerrar-camara" class="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] min-h-12 rounded-full bg-black/70 px-5 text-sm font-bold text-white" @click="apagarCamara">Cerrar</button>
+        <div aria-live="assertive" class="shrink-0 px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 text-center" :class="resultado ? estadoAcceso(resultado.resultado).clases : 'bg-night-0 text-white'">
+          <template v-if="resultado">
+            <p class="text-3xl font-black" data-testid="resultado-visor">{{ estadoAcceso(resultado.resultado).etiqueta }}</p>
+            <p v-if="resultado.boleto" class="mt-1 truncate text-sm font-semibold">{{ resultado.boleto.zona }} · Fila {{ resultado.boleto.fila }} · Asiento {{ resultado.boleto.asiento }}</p>
+            <p v-else class="mt-1 text-sm">{{ resultado.message }}</p>
+          </template>
+          <p v-else class="text-sm font-semibold">Apunta al código QR del boleto</p>
+        </div>
+      </template>
     </div>
 
     <form class="flex gap-2" @submit.prevent="validar(codigo)">
@@ -138,6 +163,19 @@ onBeforeUnmount(() => {
         </dl>
       </div>
       <p v-else class="flex h-full min-h-48 items-center justify-center rounded-2xl border border-dashed border-line text-center text-sm text-ink-muted">El resultado de cada boleto aparecerá aquí.</p>
+    </section>
+
+    <section v-if="esMovil && historial.length" class="card divide-y divide-line/50" aria-labelledby="t-hist" data-testid="historial">
+      <h2 id="t-hist" class="px-4 py-3 text-sm font-bold text-ink">Lecturas de esta sesión ({{ historial.length }})</h2>
+      <div v-for="h in historial" :key="h.clave" class="flex min-w-0 items-center gap-3 px-4 py-3 text-sm">
+        <CircleCheck v-if="estadoAcceso(h.resultado).ok" class="size-6 shrink-0 text-cta-accent" aria-hidden="true" />
+        <CircleX v-else class="size-6 shrink-0 text-danger dark:text-rose-300" aria-hidden="true" />
+        <div class="min-w-0 flex-1">
+          <p class="truncate font-bold text-ink">{{ estadoAcceso(h.resultado).etiqueta }}</p>
+          <p v-if="h.boleto" class="truncate text-xs text-ink-muted">{{ h.boleto.zona }} · {{ h.boleto.fila }}{{ h.boleto.asiento }} · {{ h.boleto.numero_control }}</p>
+        </div>
+        <time class="shrink-0 font-mono text-xs text-ink-muted">{{ h.hora }}</time>
+      </div>
     </section>
   </div>
 </template>

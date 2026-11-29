@@ -2,6 +2,11 @@
 
 return [
     /*
+    | Códigos de seguridad para acciones sensibles: auto (solo si hay canal real), obligatorio o desactivado.
+    */
+    'otp' => env('KIKITICK_OTP', 'auto'),
+
+    /*
     | Horas naturales que KikiiTick se compromete a tardar en cotizar una solicitud (SLA que ve el admin).
     */
     'sla_cotizacion_horas' => (int) env('KIKITICK_SLA_COTIZACION_HORAS', 24),

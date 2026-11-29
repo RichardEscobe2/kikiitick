@@ -64,6 +64,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // firma HMAC del header x-signature (WebhookSignatureValidator del SDK).
         $middleware->preventRequestForgery(except: [
             'api/pagos/webhook',
+            'api/telegram/webhook',
         ]);
 
         // 🛡️ Alias para los middlewares de verificación de rol (RN-02)

@@ -3,8 +3,7 @@ import { computed, ref } from 'vue';
 import { Banknote, CreditCard, ReceiptText } from 'lucide-vue-next';
 import MoneyText from '../ui/MoneyText.vue';
 import EmptyState from '../ui/EmptyState.vue';
-import Buscador from '../movil/Buscador.vue';
-import Chips from '../movil/Chips.vue';
+import BarraFiltros from '../movil/BarraFiltros.vue';
 import FilaCompacta from '../movil/FilaCompacta.vue';
 import { useEsMovil } from '../../composables/useDispositivo';
 import { coincide } from '../../utils/busqueda';
@@ -15,7 +14,7 @@ const props = defineProps({ ventas: { type: Array, required: true } });
 const esMovil = useEsMovil();
 const texto = ref('');
 const metodo = ref('');
-const chips = [{ valor: '', etiqueta: 'Todas' }, { valor: 'efectivo', etiqueta: 'Efectivo' }, { valor: 'terminal', etiqueta: 'Terminal' }];
+const grupos = [{ id: 'metodo', etiqueta: 'Método de pago', opciones: [{ valor: '', etiqueta: 'Todos' }, { valor: 'efectivo', etiqueta: 'Efectivo' }, { valor: 'terminal', etiqueta: 'Terminal' }] }];
 const visibles = computed(() => props.ventas.filter((v) => coincide(texto.value, v.evento, v.folio)
   && (!metodo.value || (metodo.value === 'efectivo') === (v.metodo_pago === 'efectivo'))));
 const limpiar = () => { texto.value = ''; metodo.value = ''; };
@@ -23,8 +22,7 @@ const limpiar = () => { texto.value = ''; metodo.value = ''; };
 
 <template>
   <div v-if="esMovil" class="-mx-1 space-y-3" data-testid="ventas-del-dia">
-    <Buscador v-model="texto" etiqueta="Buscar evento o folio" />
-    <Chips v-model="metodo" :opciones="chips" etiqueta="Método de pago" />
+    <BarraFiltros v-model:busqueda="texto" etiqueta="Evento o folio" :grupos="grupos" :valores="{ metodo }" :total="visibles.length" :unidad="['venta', 'ventas']" @cambiar="(_, v) => (metodo = v)" @limpiar="limpiar" />
     <ul v-if="visibles.length" class="-mx-4 divide-y divide-line/50" aria-label="Ventas de hoy">
       <li v-for="v in visibles" :key="v.folio" data-testid="venta-dia">
         <FilaCompacta :titulo="v.evento" :subtitulo="`${v.hora} · ${v.folio} · ${v.boletos} ${v.boletos === 1 ? 'boleto' : 'boletos'}`" :icono="v.metodo_pago === 'efectivo' ? Banknote : CreditCard" :tono="v.metodo_pago === 'efectivo' ? 'ok' : 'brand'">

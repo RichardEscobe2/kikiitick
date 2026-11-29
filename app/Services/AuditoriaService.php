@@ -27,6 +27,7 @@ class AuditoriaService
         'AUDITORIA_USUARIO' => ['gestion_usuario', 'Gestión de usuarios'],
         'AUDITORIA_RESERVA' => ['apartado_boleto', 'Apartado de boletos'],
         'AUDITORIA_VENTA_POS' => ['venta_pos', 'Venta en taquilla'],
+        'AUDITORIA_VENTA_PREFACTURA' => ['compra_boleto', 'Compra de boletos'],
         'AUDITORIA_VENTA_CONFLICTO' => ['conflicto_venta', 'Conflicto de venta'],
         'AUDITORIA_VENTA' => ['compra_boleto', 'Compra de boletos'],
         'AUDITORIA_ACCESO' => ['acceso', 'Control de acceso'],

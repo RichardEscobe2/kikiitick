@@ -10,13 +10,16 @@ use App\Http\Controllers\CompraController;
 use App\Http\Controllers\CorteTaquillaController;
 use App\Http\Controllers\DashboardOrganizadorController;
 use App\Http\Controllers\DatosFiscalesController;
+use App\Http\Controllers\DocumentoVentaController;
 use App\Http\Controllers\EventoComercialController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\EventoPublicoController;
-use App\Http\Controllers\LayoutRecintoController; // <--- Controlador de Eventos
-use App\Http\Controllers\NotificacionController;
+use App\Http\Controllers\ExpedienteController;
+use App\Http\Controllers\LayoutRecintoController;
+use App\Http\Controllers\NotificacionController; // <--- Controlador de Eventos
 use App\Http\Controllers\PersonalAccesoController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\SeguridadCuentaController;
 use App\Http\Controllers\SolicitudComentarioController;
 use App\Http\Controllers\SolicitudDocumentoController;
 use App\Http\Controllers\SolicitudOrganizadorController;
@@ -39,6 +42,13 @@ Route::prefix('api')->group(function () {
     // 📎 Descarga de documentos del expediente: sin sesión, protegida por la firma temporal del enlace.
     Route::get('/documentos-solicitud/{documento}/descargar', [SolicitudDocumentoController::class, 'descargar'])
         ->middleware(['signed', 'throttle:api-estandar'])->name('solicitud-documentos.descargar');
+
+    // Descarga del archivo propuesto en un cambio de expediente (solo con enlace firmado).
+    Route::get('/cambios-expediente/{cambio}/descargar', [ExpedienteController::class, 'descargar'])
+        ->whereNumber('cambio')->middleware(['signed', 'throttle:api-estandar'])->name('cambios-expediente.descargar');
+
+    // Webhook del bot de Telegram (público; autenticado por cabecera secreta).
+    Route::post('/telegram/webhook', [SeguridadCuentaController::class, 'webhook'])->middleware('throttle:webhook-pagos');
 
     // 🗂️ Catálogos estáticos (categorías, fiscales, límites)
     Route::get('/catalogos', [CatalogoController::class, 'index'])->middleware('throttle:api-estandar');
@@ -102,6 +112,9 @@ Route::prefix('api')->group(function () {
         Route::put('/solicitudes-organizador/{id}/aprobar', [AdminSolicitudController::class, 'aprobar']);
         Route::put('/solicitudes-organizador/{id}/rechazar', [AdminSolicitudController::class, 'rechazar']);
 
+        Route::get('/cambios-expediente', [ExpedienteController::class, 'pendientes']);
+        Route::put('/cambios-expediente/{id}', [ExpedienteController::class, 'resolver'])->whereNumber('id');
+
         // Visor de auditoría (solo lectura del canal 'auditoria')
         Route::get('/auditoria', [AdminAuditoriaController::class, 'index']);
         Route::get('/auditoria/export', [AdminAuditoriaController::class, 'exportar']);
@@ -127,6 +140,18 @@ Route::prefix('api')->group(function () {
         Route::put('/user/contrasena', [UserController::class, 'cambiarContrasena'])->middleware('throttle:cambio-contrasena');
         Route::get('/perfil/datos-fiscales', [DatosFiscalesController::class, 'show']);
         Route::put('/perfil/datos-fiscales', [DatosFiscalesController::class, 'update']);
+
+        // 🔐 Códigos de seguridad, teléfono verificado y expediente vigente del organizador
+        Route::get('/perfil/seguridad', [SeguridadCuentaController::class, 'estado']);
+        Route::post('/perfil/codigo', [SeguridadCuentaController::class, 'enviarCodigo'])->middleware('throttle:otp-throttle');
+        Route::post('/perfil/telegram/vincular', [SeguridadCuentaController::class, 'vincular'])->middleware('throttle:otp-throttle');
+        Route::post('/perfil/telegram/confirmar', [SeguridadCuentaController::class, 'confirmar'])->middleware('throttle:otp-throttle');
+        Route::get('/perfil/expediente', [ExpedienteController::class, 'show']);
+        Route::post('/perfil/expediente/documento', [ExpedienteController::class, 'documento'])->middleware('throttle:cambio-contrasena');
+        Route::post('/perfil/expediente/fiscales', [ExpedienteController::class, 'fiscales'])->middleware('throttle:cambio-contrasena');
+
+        Route::get('/ventas/{id}/boletos.pdf', [DocumentoVentaController::class, 'boletos'])->whereNumber('id');
+        Route::get('/ventas/{id}/prefactura.pdf', [DocumentoVentaController::class, 'prefactura'])->whereNumber('id');
 
         // 🆕 Auto-servicio: un 'cliente' ya autenticado pide convertirse en
         // organizador (a diferencia de /registro-organizador, que es para

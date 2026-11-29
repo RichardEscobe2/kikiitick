@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { ArrowRight, Armchair, ChevronUp, ShieldCheck, Zap } from 'lucide-vue-next';
 import EventCard from '../Components/EventCard.vue';
 import BannerOrganizador from '../Components/home/BannerOrganizador.vue';
@@ -8,11 +8,24 @@ import HomeHero from '../Components/home/HomeHero.vue';
 import ProximoItem from '../Components/home/ProximoItem.vue';
 import { useApi } from '../composables/useApi';
 import { useCatalogoEventos } from '../composables/useCatalogoEventos';
+import { useEsMovil } from '../composables/useDispositivo';
 
 const {
   cargando, error, cargar, etiquetaDe, busqueda, categoria, fecha, ciudad, mostrarTodos, hayMas, alternarCartelera,
   categoriasDisponibles, ciudadesDisponibles, filtrados, destacado, destacados, proximos, limpiarFiltros,
 } = useCatalogoEventos(useApi());
+
+// Móvil: con filtros u orden se muestra una sola lista completa de resultados.
+const esMovil = useEsMovil();
+const orden = ref('');
+const buscando = computed(() => esMovil.value && Boolean(busqueda.value || fecha.value || ciudad.value || categoria.value || orden.value));
+const resultados = computed(() => {
+  const lista = [...filtrados.value];
+  if (orden.value === 'precio') return lista.sort((a, b) => Number(a.precio_desde || Infinity) - Number(b.precio_desde || Infinity));
+
+  return lista.sort((a, b) => new Date(a.fecha_hora) - new Date(b.fecha_hora));
+});
+const limpiarTodo = () => { limpiarFiltros(); orden.value = ''; };
 
 const resultadosRef = ref(null);
 const tituloRef = ref(null);
@@ -40,16 +53,30 @@ onMounted(cargar);
       :ciudades="ciudadesDisponibles"
       :destacado="cargando ? null : destacado"
       :etiqueta-de="etiquetaDe"
+      v-model:categoria="categoria"
+      v-model:orden="orden"
+      :categorias="categoriasDisponibles"
+      :total="cargando ? null : filtrados.length"
+      @limpiar="limpiarTodo"
       @buscar="irAResultados"
     />
 
     <div ref="resultadosRef" class="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-12 lg:px-8 escritorio:py-12">
       <p v-if="error" role="alert" class="mb-6 rounded-r-xl border-l-4 border-red-500 bg-danger-soft p-3 text-center text-sm text-danger dark:text-rose-300">{{ error }}</p>
 
-      <CategoriaPills v-if="categoriasDisponibles.length" v-model="categoria" :categorias="categoriasDisponibles" />
+      <CategoriaPills v-if="categoriasDisponibles.length && !esMovil" v-model="categoria" :categorias="categoriasDisponibles" />
+
+      <section v-if="buscando" aria-label="Resultados" data-testid="resultados-movil" class="space-y-3">
+        <p class="text-sm font-semibold text-ink-muted" role="status">{{ resultados.length }} {{ resultados.length === 1 ? 'evento' : 'eventos' }}</p>
+        <EventCard v-for="e in resultados" :key="e.id" :evento="e" />
+        <div v-if="!resultados.length" class="card p-8 text-center">
+          <p class="text-sm font-medium text-ink-muted">No se encontraron eventos con esos filtros.</p>
+          <button type="button" class="btn-primary mt-3 min-h-11 px-5 text-sm" @click="limpiarTodo">Limpiar filtros</button>
+        </div>
+      </section>
 
       <!-- Eventos destacados -->
-      <section class="mt-10" aria-labelledby="titulo-destacados">
+      <section v-if="!buscando" class="mt-2 escritorio:mt-10" aria-labelledby="titulo-destacados">
         <div class="mb-6 flex items-end justify-between gap-3">
           <h2 id="titulo-destacados" ref="tituloRef" class="scroll-mt-20 text-2xl font-extrabold tracking-tight text-ink">Eventos destacados</h2>
           <button
@@ -81,7 +108,7 @@ onMounted(cargar);
       </section>
 
       <!-- Próximos eventos -->
-      <section v-if="proximos.length" class="mt-14" aria-labelledby="titulo-proximos">
+      <section v-if="proximos.length && !buscando" class="mt-8 escritorio:mt-14" aria-labelledby="titulo-proximos">
         <h2 id="titulo-proximos" class="mb-6 text-2xl font-extrabold tracking-tight text-ink">Próximos eventos</h2>
         <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <ProximoItem v-for="e in proximos" :key="e.id" :evento="e" />

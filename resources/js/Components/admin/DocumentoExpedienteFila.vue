@@ -19,9 +19,9 @@ const estatus = computed(() => props.documento.estatus ?? (props.documento.verif
 </script>
 
 <template>
-  <li data-testid="documento" :data-estatus="estatus" class="space-y-2 py-3 text-sm">
+  <li data-testid="documento" :data-estatus="estatus" class="min-w-0 space-y-2 py-3 text-sm">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="min-w-0"><span class="font-semibold text-ink">{{ nombre }}</span> <span class="text-ink-muted">· {{ documento.nombre_original }}</span></span>
+      <span class="flex min-w-0 max-w-full flex-1 basis-48 items-baseline gap-1"><span class="shrink-0 font-semibold text-ink">{{ nombre }}</span> <span class="min-w-0 truncate text-ink-muted" :title="documento.nombre_original">· {{ documento.nombre_original }}</span></span>
       <span class="inline-flex flex-wrap items-center gap-2">
         <span v-if="estatus === 'verificado'" class="badge-ok" data-testid="estatus-documento"><ShieldCheck class="size-3.5" aria-hidden="true" /> Verificado</span>
         <span v-else-if="estatus === 'rechazado'" class="badge-danger" data-testid="estatus-documento"><Ban class="size-3.5" aria-hidden="true" /> Devuelto / Rechazado</span>

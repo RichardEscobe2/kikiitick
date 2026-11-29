@@ -9,13 +9,12 @@ import EmptyState from '../../Components/ui/EmptyState.vue';
 import { useApi } from '../../composables/useApi';
 import { ESTATUS_FILTRO, useFiltroEventos } from '../../composables/useFiltroEventos';
 import { useToast } from '../../composables/useToast';
-import Buscador from '../../Components/movil/Buscador.vue';
-import Chips from '../../Components/movil/Chips.vue';
+import BarraFiltros from '../../Components/movil/BarraFiltros.vue';
 import { useEsMovil } from '../../composables/useDispositivo';
 
 const api = useApi();
 const esMovil = useEsMovil();
-const chips = ESTATUS_FILTRO.map(([valor, etiqueta]) => ({ valor, etiqueta }));
+const gruposFiltro = [{ id: 'estatus', etiqueta: 'Estado', opciones: ESTATUS_FILTRO.map(([valor, etiqueta]) => ({ valor, etiqueta })) }];
 const toast = useToast();
 const route = useRoute();
 const router = useRouter();
@@ -53,9 +52,8 @@ onMounted(cargar);
     <div v-else-if="!eventos.length && !error" class="card"><EmptyState titulo="Aún no tienes eventos" descripcion="Crea tu primer evento sobre uno de tus recintos." /></div>
 
     <template v-else-if="eventos.length">
-      <div v-if="esMovil" class="space-y-3" data-testid="barra-eventos">
-        <Buscador id="ev-q" v-model="q" etiqueta="Buscar por título o recinto" />
-        <Chips v-model="estatus" :opciones="chips" etiqueta="Filtrar por estatus" />
+      <div v-if="esMovil" data-testid="barra-eventos">
+        <BarraFiltros v-model:busqueda="q" etiqueta="Título o recinto" :grupos="gruposFiltro" :valores="{ estatus }" :total="filtrados.length" :unidad="['evento', 'eventos']" @cambiar="(_, v) => (estatus = v)" @limpiar="limpiar" />
       </div>
       <div v-else class="flex flex-wrap items-end gap-3" role="search" data-testid="barra-eventos">
         <div class="relative min-w-0 flex-1 basis-56">

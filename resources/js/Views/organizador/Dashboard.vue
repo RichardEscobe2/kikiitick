@@ -1,15 +1,14 @@
 <script setup>
 import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { Banknote, Building2, DoorOpen, Receipt, SlidersHorizontal, Ticket, TrendingDown, UserRound } from 'lucide-vue-next';
+import { Banknote, Building2, DoorOpen, Receipt, Ticket, TrendingDown, UserRound } from 'lucide-vue-next';
 import BentoGrid from '../../Components/ui/BentoGrid.vue';
 import BentoKpiCard from '../../Components/ui/BentoKpiCard.vue';
 import DataTable from '../../Components/ui/DataTable.vue';
 import EmptyState from '../../Components/ui/EmptyState.vue';
 import MoneyText from '../../Components/ui/MoneyText.vue';
 import { useApi } from '../../composables/useApi';
-import ModalBase from '../../Components/ui/ModalBase.vue';
-import Chips from '../../Components/movil/Chips.vue';
+import BarraFiltros from '../../Components/movil/BarraFiltros.vue';
 import FilaCompacta from '../../Components/movil/FilaCompacta.vue';
 import { useEsMovil } from '../../composables/useDispositivo';
 import { formatMxn } from '../../utils/format';
@@ -57,7 +56,6 @@ watch(f, cargar);
 
 // Móvil: el periodo en píldoras; fechas exactas, recinto y evento en la hoja «Filtros».
 const esMovil = useEsMovil();
-const hoja = ref(false);
 const periodo = ref('');
 const chipsPeriodo = [{ valor: '', etiqueta: 'Todo' }, { valor: '7', etiqueta: 'Últimos 7 días' }, { valor: '30', etiqueta: 'Últimos 30 días' }];
 const diaLocal = (d2) => `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, '0')}-${String(d2.getDate()).padStart(2, '0')}`;
@@ -67,8 +65,15 @@ const elegirPeriodo = (dias) => {
   const hoy = new Date();
   Object.assign(f, { desde: diaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - Number(dias) + 1)), hasta: diaLocal(hoy) });
 };
-const activos = computed(() => Object.values(f).filter((v) => v !== '').length);
-const limpiarFiltros = () => { periodo.value = ''; Object.assign(f, { desde: '', hasta: '', teatro_id: '', evento_id: '' }); hoja.value = false; };
+const grupos = computed(() => [
+  { id: 'periodo', etiqueta: 'Periodo', opciones: chipsPeriodo },
+  { id: 'teatro_id', etiqueta: 'Recinto', opciones: [{ valor: '', etiqueta: 'Todos' }, ...teatros.value.map((x) => ({ valor: x.id, etiqueta: x.nombre }))] },
+  { id: 'evento_id', etiqueta: 'Evento', opciones: [{ valor: '', etiqueta: 'Todos' }, ...eventos.value.map((x) => ({ valor: x.id, etiqueta: x.titulo }))] },
+]);
+const valores = computed(() => ({ periodo: periodo.value || (f.desde || f.hasta ? 'personalizado' : ''), teatro_id: f.teatro_id, evento_id: f.evento_id }));
+const fechasSueltas = computed(() => (!periodo.value && (f.desde || f.hasta) ? 1 : 0));
+const elegirFiltro = (id, v) => { if (id === 'periodo') elegirPeriodo(v); else f[id] = v; };
+const limpiarFiltros = () => { periodo.value = ''; Object.assign(f, { desde: '', hasta: '', teatro_id: '', evento_id: '' }); };
 
 onMounted(async () => {
   const [t, e] = await Promise.allSettled([api.get('/api/organizador/teatros', { silencioso: true }), api.get('/api/organizador/eventos', { silencioso: true })]);
@@ -85,22 +90,21 @@ onMounted(async () => {
       <p class="titulo-pagina text-sm text-ink-muted">Ventas, ocupación y rendimiento de tu operación.</p>
     </header>
 
-    <div v-if="esMovil" class="space-y-3">
-      <Chips :model-value="periodo || (f.desde || f.hasta ? 'personalizado' : '')" :opciones="chipsPeriodo" etiqueta="Periodo" @update:model-value="elegirPeriodo" />
-      <button type="button" data-testid="mas-filtros" class="btn-ghost min-h-11 rounded-full px-4 text-sm" @click="hoja = true"><SlidersHorizontal class="size-4" aria-hidden="true" /> Filtros<span v-if="activos" class="badge-brand">{{ activos }}</span></button>
-    </div>
+    <BarraFiltros v-if="esMovil" :grupos="grupos" :valores="valores" :extra="fechasSueltas" @cambiar="elegirFiltro" @limpiar="limpiarFiltros">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="min-w-0"><label for="m-des" class="mb-1 block text-xs font-bold uppercase text-ink-muted">Desde</label><input id="m-des" v-model="f.desde" type="date" class="field min-w-0" @change="periodo = ''" /></div>
+        <div class="min-w-0"><label for="m-has" class="mb-1 block text-xs font-bold uppercase text-ink-muted">Hasta</label><input id="m-has" v-model="f.hasta" type="date" class="field min-w-0" @change="periodo = ''" /></div>
+      </div>
+    </BarraFiltros>
 
-    <component :is="esMovil ? ModalBase : 'div'" v-bind="esMovil ? { modelValue: hoja, titulo: 'Filtros', 'onUpdate:modelValue': (v) => { hoja = v; } } : {}">
-    <form class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" :class="esMovil ? '' : 'card p-4'" role="search" @submit.prevent>
+    <form v-else class="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" role="search" @submit.prevent>
       <div class="min-w-0"><label for="d-des" class="mb-1 block text-xs font-semibold text-ink">Desde</label><input id="d-des" v-model="f.desde" type="date" class="field min-w-0" /></div>
       <div class="min-w-0"><label for="d-has" class="mb-1 block text-xs font-semibold text-ink">Hasta</label><input id="d-has" v-model="f.hasta" type="date" class="field min-w-0" /></div>
       <div class="min-w-0"><label for="d-rec" class="mb-1 block text-xs font-semibold text-ink">Recinto</label>
         <select id="d-rec" v-model="f.teatro_id" class="field min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="t in teatros" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></div>
       <div class="min-w-0"><label for="d-eve" class="mb-1 block text-xs font-semibold text-ink">Evento</label>
         <select id="d-eve" v-model="f.evento_id" class="field min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="e in eventos" :key="e.id" :value="e.id">{{ e.titulo }}</option></select></div>
-      <div v-if="esMovil" class="flex gap-2"><button type="button" class="btn-ghost min-h-12 flex-1 text-sm" @click="limpiarFiltros">Limpiar</button><button type="button" class="btn-primary min-h-12 flex-1 text-sm" @click="hoja = false">Ver resultados</button></div>
     </form>
-    </component>
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
     <Esqueleto v-if="cargando" tipo="detalle" texto="Calculando indicadores…" class="py-10 text-center text-sm text-ink-muted" />

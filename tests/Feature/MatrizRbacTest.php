@@ -65,6 +65,8 @@ class MatrizRbacTest extends TestCase
             'admin: aprobar' => ['PUT', '/api/admin/solicitudes-organizador/999999/aprobar', ['admin'], []],
             'admin: rechazar' => ['PUT', '/api/admin/solicitudes-organizador/999999/rechazar', ['admin'], []],
             'admin: verificar documento' => ['PUT', '/api/admin/solicitud-documentos/999999/verificar', ['admin'], []],
+            'admin: cambios de expediente' => ['GET', '/api/admin/cambios-expediente', ['admin'], []],
+            'admin: resolver cambio de expediente' => ['PUT', '/api/admin/cambios-expediente/999999', ['admin'], []],
             'admin: auditoría' => ['GET', '/api/admin/auditoria', ['admin'], []],
             'admin: auditoría CSV' => ['GET', '/api/admin/auditoria/export', ['admin'], []],
 

@@ -44,6 +44,7 @@ class User extends Authenticatable
         'codigo_verificacion',
         'codigo_expira_en',
         'remember_token',
+        'telegram_chat_id',
     ];
 
     /**
@@ -75,6 +76,8 @@ class User extends Authenticatable
             'contrasena' => 'hashed',
             // PII cifrada en reposo (APP_KEY): el teléfono nunca se busca por índice.
             'telefono' => 'encrypted',
+            'telegram_chat_id' => 'encrypted',
+            'telefono_verificado_at' => 'datetime',
         ];
     }
 

@@ -1,6 +1,6 @@
 <script setup>
 import Esqueleto from '../Components/ui/Esqueleto.vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Armchair, CircleCheck, Share2, Ticket, TriangleAlert } from 'lucide-vue-next';
 import OrdenCard from '../Components/boletos/OrdenCard.vue';
 import OrdenPendienteCard from '../Components/boletos/OrdenPendienteCard.vue';
@@ -59,6 +59,15 @@ const compartirPase = async () => {
   });
   if (r === 'copiado') toast.info('Datos del evento copiados.');
 };
+
+// Con el pase abierto se pide mantener la pantalla encendida (si el navegador lo permite).
+let bloqueoPantalla = null;
+const soltarPantalla = () => { bloqueoPantalla?.release?.().catch(() => {}); bloqueoPantalla = null; };
+watch(modalAbierto, async (abierto) => {
+  if (!abierto) { soltarPantalla(); return; }
+  try { bloqueoPantalla = await navigator.wakeLock?.request('screen'); } catch { /* sin permiso: no es un error */ }
+});
+onUnmounted(soltarPantalla);
 
 async function cargar() {
   try {
