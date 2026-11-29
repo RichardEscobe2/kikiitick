@@ -101,6 +101,8 @@ Vale para **escritorio y móvil/app** (excepción a «la vista de escritorio no 
 - Contenedor `max-w-5xl`: **panel lateral `w-80`** (`perfil/MenuLateral.vue`: identidad con fondo de marca, menú vertical con fondo tintado y barra en la sección activa, accesos del rol y «Cerrar sesión» separado) + **panel de contenido `flex-1`**.
 - La sección activa se pinta a la derecha (por defecto, datos personales) con encabezado descriptivo, insignias de estado reales y campos en `lg:grid-cols-2`.
 
+- **Cliente:** «Solicitar ser organizador» y «Mis solicitudes» son pestañas del panel (`/perfil/solicitar-organizador[/recintos]`, `/perfil/mis-solicitudes[/:id]`), no accesos externos. Reutilizan las pantallas de `Views/solicitud/` (navegan con `useRutasSolicitud()` y omiten su encabezado dentro del panel). En móvil/app esas rutas redirigen a `/solicitud/nueva` y `/mis-solicitudes`, que siguen vigentes.
+
 **Siempre:** las acciones que cambian credenciales usan un flujo por pasos (contraseña: pedir código OTP → confirmar) y el código nunca llega en la respuesta del API.
 
 ## 6. Puente nativo `window.KikiiTickNative`

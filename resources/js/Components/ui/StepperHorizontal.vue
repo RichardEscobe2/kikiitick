@@ -7,6 +7,8 @@ const props = defineProps({
   pasos: { type: Array, required: true },
   /** clave del paso actual */
   actual: { type: String, required: true },
+  /** En un panel angosto: por debajo de 1024 px solo se rotula el paso actual. */
+  compacto: { type: Boolean, default: false },
 });
 
 const indiceActual = computed(() => props.pasos.findIndex((p) => p.clave === props.actual));
@@ -26,7 +28,7 @@ const estadoDe = (i) => {
       :key="paso.clave"
       :data-estado="estadoDe(i)"
       :aria-current="estadoDe(i) === 'actual' ? 'step' : undefined"
-      :class="estadoDe(i) === 'actual' ? 'flex-1' : 'max-sm:flex-none sm:flex-1'"
+      :class="estadoDe(i) === 'actual' ? 'flex-1' : compacto ? 'max-lg:flex-none lg:flex-1' : 'max-sm:flex-none sm:flex-1'"
       class="flex min-w-0 items-center gap-2"
     >
       <span
@@ -42,7 +44,7 @@ const estadoDe = (i) => {
       </span>
       <span
         class="min-w-0 truncate text-sm"
-        :class="[estadoDe(i) === 'pendiente' ? 'text-ink-muted' : 'font-semibold text-ink', estadoDe(i) === 'actual' ? '' : 'max-sm:sr-only']"
+        :class="[estadoDe(i) === 'pendiente' ? 'text-ink-muted' : 'font-semibold text-ink', estadoDe(i) === 'actual' ? '' : compacto ? 'max-lg:sr-only' : 'max-sm:sr-only']"
       >
         {{ paso.label }}
       </span>

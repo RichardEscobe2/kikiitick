@@ -9,7 +9,9 @@ import { useApi } from '../../composables/useApi';
 import { useAuth } from '../../composables/useAuth';
 import { onKeydownNombre, onKeydownRfc, onKeydownTelefono, sanearNombre, sanearRfc, sanearTelefono } from '../../composables/useSaneoFormulario';
 import { useSolicitudWizard, validarDatos } from '../../composables/useSolicitudWizard';
+import { useRutasSolicitud } from '../../composables/useRutasSolicitud';
 
+const { enPerfil, rutas } = useRutasSolicitud();
 const router = useRouter();
 const route = useRoute();
 const api = useApi();
@@ -34,7 +36,7 @@ const continuar = () => {
   if (Object.keys(errores).length) return;
   estado.datosListos = true;
   guardar();
-  router.push({ name: 'SolicitudRecintos' });
+  router.push({ name: rutas.recintos });
 };
 
 onMounted(async () => {
@@ -51,7 +53,7 @@ onMounted(async () => {
 
 <template>
   <form class="mx-auto w-full max-w-3xl space-y-6" novalidate @submit.prevent="continuar">
-    <header>
+    <header v-if="!enPerfil">
       <h1 class="titulo-pagina text-2xl font-black text-ink">Datos fiscales de tu empresa</h1>
       <p class="titulo-pagina mt-1 text-sm text-ink-muted">Con estos datos un administrador prepara tu cotización y tu contrato.</p>
     </header>

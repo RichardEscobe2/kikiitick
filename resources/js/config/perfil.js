@@ -1,4 +1,5 @@
-import { FolderOpen, KeyRound, Receipt, ShoppingBag, UserRound } from 'lucide-vue-next';
+import { Building2, FileText, FolderOpen, KeyRound, Receipt, ShoppingBag, UserRound } from 'lucide-vue-next';
+import { sinSolicitudAbierta } from '../router/guards';
 
 /**
  * Secciones de «Mi perfil»: una sola definición para las rutas, el panel lateral (escritorio) y las filas (móvil).
@@ -12,11 +13,30 @@ export const SECCIONES_PERFIL = [
     { slug: 'compras', nombre: 'PerfilCompras', grupo: 'documentos', icono: ShoppingBag, tono: 'cielo', roles: ['cliente'], titulo: 'Mis compras', menu: 'Resumen de compras', descripcion: 'Boletos activos, órdenes pagadas y total.' },
 ];
 
+/**
+ * Solo escritorio y solo cliente: el alta de organizador y sus solicitudes dentro del panel derecho. En móvil y en la app
+ * siguen siendo las pantallas propias (`/solicitud/nueva`, `/mis-solicitudes`), que además conservan sus enlaces.
+ */
+export const SECCIONES_SOLICITUD = [
+    { slug: 'solicitar-organizador', icono: Building2, menu: 'Solicitar ser organizador', descripcion: 'Vende boletos en tus propios recintos.' },
+    { slug: 'mis-solicitudes', icono: FileText, menu: 'Mis solicitudes', descripcion: 'Estado de tus solicitudes y cotizaciones.' },
+];
+
+/** Pantallas de esas secciones: [ruta, nombre, sección, paso del asistente, pantalla equivalente fuera del perfil]. */
+const PANTALLAS_SOLICITUD = [
+    ['solicitar-organizador', 'PerfilSolicitar', 'solicitar-organizador', 'datos', '/solicitud/nueva'],
+    ['solicitar-organizador/recintos', 'PerfilSolicitarRecintos', 'solicitar-organizador', 'recintos', '/solicitud/nueva/recintos'],
+    ['mis-solicitudes', 'PerfilSolicitudes', 'mis-solicitudes', null, '/mis-solicitudes'],
+    ['mis-solicitudes/:id', 'PerfilSolicitud', 'mis-solicitudes', 'cotizacion', '/mis-solicitudes/:id'],
+];
+
 /** Un rol desconocido se trata como cliente. */
-export function seccionesPerfil(rol) {
+export function seccionesPerfil(rol, { escritorio = false } = {}) {
     const conocido = ['cliente', 'organizador', 'vendedor', 'acceso', 'admin'].includes(rol) ? rol : 'cliente';
 
-    return SECCIONES_PERFIL.filter((s) => !s.roles || s.roles.includes(conocido));
+    const propias = SECCIONES_PERFIL.filter((s) => !s.roles || s.roles.includes(conocido));
+
+    return escritorio && conocido === 'cliente' ? [...propias, ...SECCIONES_SOLICITUD] : propias;
 }
 
 /** «/perfil» y una ruta por sección: en móvil son sub-pantallas a pantalla completa; en escritorio, el panel derecho. */
@@ -26,6 +46,11 @@ export function rutasPerfil(component) {
         ...SECCIONES_PERFIL.map((s) => ({
             path: `/perfil/${s.slug}`, name: s.nombre, component,
             meta: { tituloMovil: s.titulo, requiresAuth: true, sinBarra: true, seccion: s.slug, ...(s.roles ? { roles: s.roles } : {}) },
+        })),
+        ...PANTALLAS_SOLICITUD.map(([ruta, name, seccion, paso, independiente]) => ({
+            path: `/perfil/${ruta}`, name, component,
+            meta: { tituloMovil: 'Mi perfil', requiresAuth: true, roles: ['cliente'], seccion, enPerfil: true, independiente, ...(paso ? { pasoSolicitud: paso } : {}) },
+            ...(seccion === 'solicitar-organizador' ? { beforeEnter: sinSolicitudAbierta } : {}),
         })),
     ];
 }

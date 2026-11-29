@@ -17,7 +17,9 @@ import SlaCountdown from '../../Components/ui/SlaCountdown.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { useApi } from '../../composables/useApi';
 import { useSolicitudWizard } from '../../composables/useSolicitudWizard';
+import { useRutasSolicitud } from '../../composables/useRutasSolicitud';
 
+const { enPerfil, rutas } = useRutasSolicitud();
 const route = useRoute();
 const router = useRouter();
 const wizard = useSolicitudWizard();
@@ -81,7 +83,7 @@ const alAceptar = (r) => {
 // «Volver a aplicar»: el borrador arranca con los datos de la solicitud cerrada para corregir lo observado.
 const volverAAplicar = () => {
   wizard.precargarDesde(s.value);
-  router.push({ name: 'SolicitudNueva' });
+  router.push({ name: rutas.nueva });
 };
 const declinar = (motivo) => {
   declinando.value = false;
@@ -120,14 +122,17 @@ onMounted(cargar);
     </div>
 
     <template v-else>
-      <nav class="flex flex-wrap items-center gap-3" aria-label="Navegación de la solicitud">
+      <nav v-if="enPerfil" aria-label="Navegación de la solicitud">
+        <router-link :to="{ name: rutas.lista }" data-testid="volver-lista" class="btn-secondary px-4 py-2 text-sm"><ArrowLeft class="size-4" aria-hidden="true" /> Volver a mis solicitudes</router-link>
+      </nav>
+      <nav v-else class="flex flex-wrap items-center gap-3" aria-label="Navegación de la solicitud">
         <router-link to="/" data-testid="volver-inicio" class="btn-secondary px-4 py-2 text-sm"><ArrowLeft class="size-4" aria-hidden="true" /> Volver al inicio</router-link>
-        <router-link :to="{ name: 'MisSolicitudes' }" class="text-sm font-semibold text-brand-text hover:underline">Mis solicitudes</router-link>
+        <router-link :to="{ name: rutas.lista }" class="text-sm font-semibold text-brand-text hover:underline">Mis solicitudes</router-link>
       </nav>
 
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-black text-ink">Mi solicitud de organizador</h1>
+          <h1 v-if="!enPerfil" class="text-2xl font-black text-ink">Mi solicitud de organizador</h1>
           <p class="text-sm text-ink-muted">Enviada el {{ fecha(s.created_at) }} · {{ s.recintos?.length ?? 0 }} recinto(s)</p>
         </div>
         <span data-testid="estatus"><StatusBadge dominio="solicitud" :valor="s.estatus" /></span>

@@ -8,7 +8,7 @@ const decision = (path, rol) => resolverAcceso(ruta(path), { autenticado: rol !=
 describe('guardia de solicitud abierta (RN-25)', () => {
     it('solo el alta B2B (datos fiscales y recintos) lleva la guardia sinSolicitudAbierta', () => {
         const conGuardia = router.getRoutes().filter((r) => r.beforeEnter).map((r) => r.name).sort();
-        expect(conGuardia).toEqual(['SolicitudNueva', 'SolicitudRecintos']);
+        expect(conGuardia).toEqual(['PerfilSolicitar', 'PerfilSolicitarRecintos', 'SolicitudNueva', 'SolicitudRecintos']);
     });
 });
 

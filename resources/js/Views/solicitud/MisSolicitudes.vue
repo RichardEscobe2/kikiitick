@@ -6,7 +6,9 @@ import EmptyState from '../../Components/ui/EmptyState.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { useApi } from '../../composables/useApi';
 import { useAuth } from '../../composables/useAuth';
+import { useRutasSolicitud } from '../../composables/useRutasSolicitud';
 
+const { enPerfil, rutas } = useRutasSolicitud();
 const api = useApi();
 const { user } = useAuth();
 const ABIERTAS = ['pendiente_cotizacion', 'cotizada', 'en_espera_pago'];
@@ -30,14 +32,14 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto w-full max-w-3xl space-y-5">
-    <header class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="titulo-pagina text-2xl font-black text-ink">Mis solicitudes</h1>
-      <router-link v-if="!cargando && !abierta" :to="{ name: 'SolicitudNueva' }" data-testid="nueva-solicitud" class="btn-primary px-4 py-2 text-sm">{{ etiquetaNueva }}</router-link>
+    <header v-if="!enPerfil || (!cargando && !abierta)" class="flex flex-wrap items-center gap-3" :class="enPerfil ? 'justify-end' : 'justify-between'">
+      <h1 v-if="!enPerfil" class="titulo-pagina text-2xl font-black text-ink">Mis solicitudes</h1>
+      <router-link v-if="!cargando && !abierta" :to="{ name: rutas.nueva }" data-testid="nueva-solicitud" class="btn-primary px-4 py-2 text-sm">{{ etiquetaNueva }}</router-link>
     </header>
 
     <p v-if="abierta" data-testid="solicitud-en-proceso" role="status" class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100">
       Ya tienes una solicitud en proceso.
-      <router-link :to="{ name: 'MiSolicitud', params: { id: abierta.id } }" class="font-bold underline">Ver la solicitud #{{ abierta.id }}</router-link>
+      <router-link :to="{ name: rutas.detalle, params: { id: abierta.id } }" class="font-bold underline">Ver la solicitud #{{ abierta.id }}</router-link>
       Podrás enviar otra cuando se resuelva.
     </p>
 
@@ -48,12 +50,12 @@ onMounted(async () => {
     </div>
     <div v-else-if="!lista.length" class="card">
       <EmptyState titulo="Aún no has enviado solicitudes" descripcion="Solicita acceso como organizador para publicar tus recintos y eventos." :icono="FileText">
-        <template #acciones><router-link :to="{ name: 'SolicitudNueva' }" class="btn-primary px-4 py-2 text-sm">Solicitar acceso</router-link></template>
+        <template #acciones><router-link :to="{ name: rutas.nueva }" class="btn-primary px-4 py-2 text-sm">Solicitar acceso</router-link></template>
       </EmptyState>
     </div>
     <ul v-else class="space-y-3">
       <li v-for="s in lista" :key="s.id">
-        <router-link :to="{ name: 'MiSolicitud', params: { id: s.id } }" data-testid="solicitud" class="card flex flex-wrap items-center justify-between gap-3 p-5 transition-colors hover:bg-surface-low">
+        <router-link :to="{ name: rutas.detalle, params: { id: s.id } }" data-testid="solicitud" class="card flex flex-wrap items-center justify-between gap-3 p-5 transition-colors hover:bg-surface-low">
           <span>
             <span class="block font-bold text-ink">{{ s.tipo_solicitud === 'ampliacion_recintos' ? 'Ampliación de recintos' : 'Alta de organizador' }} #{{ s.id }}</span>
             <span class="text-xs text-ink-muted">Enviada el {{ fecha(s.created_at) }} · {{ s.recintos?.length ?? 0 }} recinto(s)</span>

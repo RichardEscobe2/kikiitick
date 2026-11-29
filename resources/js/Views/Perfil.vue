@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { FileText, FolderOpen, Inbox, LogOut, Phone, QrCode, Receipt, ShoppingBag, Store, Ticket } from 'lucide-vue-next';
 import OpcionPerfil from '../Components/perfil/OpcionPerfil.vue';
 import HeroCuenta from '../Components/perfil/HeroCuenta.vue';
@@ -10,12 +10,18 @@ import DatosFiscales from '../Components/perfil/DatosFiscales.vue';
 import CambiarContrasena from '../Components/perfil/CambiarContrasena.vue';
 import ExpedienteOrganizador from '../Components/perfil/ExpedienteOrganizador.vue';
 import ResumenCompras from '../Components/perfil/ResumenCompras.vue';
+import StepperHorizontal from '../Components/ui/StepperHorizontal.vue';
+import PasoDatosFiscales from './solicitud/PasoDatosFiscales.vue';
+import PasoRecintos from './solicitud/PasoRecintos.vue';
+import MisSolicitudes from './solicitud/MisSolicitudes.vue';
+import MiSolicitud from './solicitud/MiSolicitud.vue';
 import { useApi } from '../composables/useApi';
 import { useAuth } from '../composables/useAuth';
 import { useEsMovil } from '../composables/useDispositivo';
 import { ROLES_ETIQUETA, accesosPerfilPara } from '../config/navConfig';
 import { pestanasPara } from '../config/navMovil';
 import { seccionesPerfil } from '../config/perfil';
+import { PASOS_SOLICITUD } from '../config/pasosSolicitud';
 import { clasificarOrdenes, resumenBoletos } from '../utils/boletos';
 
 /**
@@ -24,14 +30,20 @@ import { clasificarOrdenes, resumenBoletos } from '../utils/boletos';
  */
 const api = useApi();
 const route = useRoute();
+const router = useRouter();
 const { user, logout } = useAuth();
 const esMovil = useEsMovil();
 
 const rol = computed(() => user.value?.rol ?? 'cliente');
 const etiquetaRol = computed(() => ROLES_ETIQUETA[rol.value] ?? 'Cliente');
 const iniciales = computed(() => (user.value?.nombre || 'U').trim().split(/\s+/).slice(0, 2).map((p) => p.charAt(0)).join('').toUpperCase());
-const secciones = computed(() => seccionesPerfil(rol.value));
-const accesos = computed(() => accesosPerfilPara(rol.value, pestanasPara(true, rol.value).map((p) => p.to), user.value?.taquilla?.nombre));
+const secciones = computed(() => seccionesPerfil(rol.value, { escritorio: !esMovil.value }));
+// En escritorio, lo que ya es una sección del panel no se repite en «Accesos rápidos».
+const accesos = computed(() => {
+  const enPanel = secciones.value.some((s) => s.slug === 'mis-solicitudes') ? ['/solicitud/nueva', '/mis-solicitudes'] : [];
+
+  return accesosPerfilPara(rol.value, [...pestanasPara(true, rol.value).map((p) => p.to), ...enPanel], user.value?.taquilla?.nombre);
+});
 const tiene = (slug) => secciones.value.some((s) => s.slug === slug);
 
 // En móvil, «/perfil» es el menú; en escritorio siempre hay una sección abierta.
@@ -42,6 +54,14 @@ const activa = computed(() => {
   return esMovil.value ? null : 'datos';
 });
 const seccion = computed(() => secciones.value.find((s) => s.slug === activa.value) ?? null);
+const enSolicitud = computed(() => Boolean(!esMovil.value && route.meta.enPerfil));
+const PANTALLAS = { PerfilSolicitar: PasoDatosFiscales, PerfilSolicitarRecintos: PasoRecintos, PerfilSolicitudes: MisSolicitudes, PerfilSolicitud: MiSolicitud };
+const pantalla = computed(() => PANTALLAS[route.name] ?? null);
+
+// Las solicitudes dentro del perfil son de escritorio: en móvil y en la app (o al estrechar la ventana) van a su pantalla.
+watch([esMovil, () => route.meta.independiente], ([movil, destino]) => {
+  if (movil && destino) router.replace({ path: destino.replace(':id', route.params.id ?? ''), query: route.query });
+}, { immediate: true });
 
 // ───────── Estado real de cada sección (undefined: cargando; false: no se pudo consultar) ─────────
 const fiscales = ref(undefined);
@@ -147,7 +167,19 @@ onMounted(() => {
       <h1 v-if="!esMovil" class="sr-only">Mi perfil</h1>
       <MenuLateral v-if="!esMovil" :usuario="user" :iniciales="iniciales" :rol="etiquetaRol" :secciones="secciones" :activa="activa" :accesos="accesos" @salir="logout" />
 
-      <section v-if="seccion" :key="seccion.slug" :data-testid="esMovil ? 'sub-pantalla' : 'panel-seccion'" :data-seccion="seccion.slug" aria-labelledby="t-seccion"
+      <!-- Alta de organizador y solicitudes: cabecera propia y las pantallas de siempre, sin tarjeta anidada. -->
+      <section v-if="seccion && enSolicitud" data-testid="panel-seccion" :data-seccion="seccion.slug" aria-labelledby="t-seccion" class="min-w-0 flex-1 space-y-4">
+        <header class="card p-6">
+          <h2 id="t-seccion" class="text-xl font-extrabold text-ink">{{ route.name === 'PerfilSolicitud' ? `Solicitud #${route.params.id}` : seccion.menu }}</h2>
+          <p class="mt-1 text-sm text-ink-muted">{{ seccion.descripcion }}</p>
+          <div v-if="route.meta.pasoSolicitud" class="mt-4 border-t border-line/60 pt-4" data-testid="avance-solicitud">
+            <StepperHorizontal :pasos="PASOS_SOLICITUD" :actual="route.meta.pasoSolicitud" compacto />
+          </div>
+        </header>
+        <component :is="pantalla" v-if="pantalla" :key="route.path" />
+      </section>
+
+      <section v-else-if="seccion" :key="seccion.slug" :data-testid="esMovil ? 'sub-pantalla' : 'panel-seccion'" :data-seccion="seccion.slug" aria-labelledby="t-seccion"
         :class="esMovil ? 'entrada-lateral mx-auto w-full max-w-2xl px-4 pt-4 [&_input]:scroll-mb-28 [&_select]:scroll-mb-28' : 'card min-w-0 flex-1 p-6'">
         <header :class="esMovil ? 'mb-4' : 'mb-5 border-b border-line/60 pb-4'">
           <h2 id="t-seccion" :class="esMovil ? 'sr-only' : 'text-xl font-extrabold text-ink'">{{ seccion.menu }}</h2>

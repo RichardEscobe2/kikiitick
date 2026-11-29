@@ -4,13 +4,15 @@ import { h, ref } from 'vue';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
 
 const api = { get: vi.fn(), put: vi.fn(), patch: vi.fn(), post: vi.fn() };
+const axios = vi.hoisted(() => ({ get: vi.fn() }));
 const logout = vi.fn();
 const user = ref({ id: 1, nombre: 'Rodrigo Sánchez', correo: 'r@e.com', telefono: '' });
 const fetchUser = vi.fn().mockResolvedValue();
 vi.mock('../../composables/useApi', () => ({ useApi: () => api }));
-vi.mock('../../composables/useAuth', () => ({ useAuth: () => ({ user, logout, fetchUser }) }));
+vi.mock('../../composables/useAuth', () => ({ axios, useAuth: () => ({ user, logout, fetchUser }) }));
 
 import Perfil from '../Perfil.vue';
+import { useSolicitudWizard } from '../../composables/useSolicitudWizard';
 import { rutasPerfil, seccionesPerfil } from '../../config/perfil';
 
 const CATALOGO = { regimenes_fiscales: [{ clave: '605', descripcion: 'Sueldos y Salarios' }, { clave: '626', descripcion: 'RESICO' }], usos_cfdi: [{ clave: 'G03', descripcion: 'Gastos en general' }] };
@@ -69,7 +71,7 @@ const ROLES = [
     ['acceso', 'Personal de puerta', ['datos', 'seguridad'], ['Control de acceso'], ['escaner', 'telefono']],
     ['admin', 'Administrador', ['datos', 'seguridad'], ['Explorar cartelera'], ['solicitudes', 'telefono']],
 ];
-const SLUGS = ['datos', 'seguridad', 'fiscales', 'expediente', 'compras'];
+const SLUGS = ['datos', 'seguridad', 'fiscales', 'expediente', 'compras', 'solicitar-organizador', 'mis-solicitudes'];
 const presentes = (w) => SLUGS.filter((s) => w.find(`[data-testid="opcion-${s}"]`).exists());
 
 describe('Perfil en móvil: cuenta y sub-pantallas', () => {
@@ -144,8 +146,9 @@ describe('Perfil en escritorio: maestro-detalle', () => {
         user.value = { ...user.value, rol };
         const w = await montar();
         expect(w.find('[data-testid="rol"]').text()).toBe(etiqueta);
-        expect(presentes(w)).toEqual(secciones);
-        expect(opciones(w, '[data-testid="mas-opciones"]')).toEqual(accesos);
+        // El cliente tiene el alta y sus solicitudes como pestañas del panel, no como accesos.
+        expect(presentes(w)).toEqual(rol === 'cliente' ? [...secciones, 'solicitar-organizador', 'mis-solicitudes'] : secciones);
+        expect(opciones(w, '[data-testid="mas-opciones"]')).toEqual(rol === 'cliente' ? [] : accesos);
         expect(w.find('[data-testid="panel-seccion"]').attributes('data-seccion')).toBe('datos');
         expect(w.findAll('[data-testid="panel-seccion"] form')).toHaveLength(1);
         expect(w.find('[data-testid="opcion-datos"]').attributes('aria-current')).toBe('page');
@@ -291,15 +294,140 @@ describe('Rutas de «Mi perfil»', () => {
 
     it('las sub-pantallas ocultan la barra inferior y titulan la barra superior; la raíz no', () => {
         expect(rutas[0].meta.sinBarra).toBeUndefined();
-        expect(rutas.slice(1).every((r) => r.meta.sinBarra && r.meta.requiresAuth && r.meta.tituloMovil)).toBe(true);
+        expect(rutas.slice(1).filter((r) => !r.meta.enPerfil).every((r) => r.meta.sinBarra && r.meta.requiresAuth && r.meta.tituloMovil)).toBe(true);
     });
 
     it('las secciones restringidas declaran sus roles para la guardia', () => {
-        const roles = Object.fromEntries(rutas.slice(1).map((r) => [r.meta.seccion, r.meta.roles]));
+        const roles = Object.fromEntries(rutas.slice(1).filter((r) => !r.meta.enPerfil).map((r) => [r.meta.seccion, r.meta.roles]));
         expect(roles).toEqual({ datos: undefined, seguridad: undefined, fiscales: ['cliente', 'organizador'], expediente: ['organizador'], compras: ['cliente'] });
+    });
+
+    it('las pantallas de solicitudes dentro del perfil son solo del cliente y conocen su pantalla independiente', () => {
+        const dentro = rutas.filter((r) => r.meta.enPerfil);
+        expect(dentro.map((r) => [r.path, r.meta.independiente])).toEqual([
+            ['/perfil/solicitar-organizador', '/solicitud/nueva'], ['/perfil/solicitar-organizador/recintos', '/solicitud/nueva/recintos'],
+            ['/perfil/mis-solicitudes', '/mis-solicitudes'], ['/perfil/mis-solicitudes/:id', '/mis-solicitudes/:id'],
+        ]);
+        expect(dentro.every((r) => r.meta.requiresAuth && r.meta.roles.join() === 'cliente')).toBe(true);
+        expect(seccionesPerfil('cliente').some((s) => s.slug === 'mis-solicitudes')).toBe(false);
+        expect(seccionesPerfil('organizador', { escritorio: true }).some((s) => s.slug === 'mis-solicitudes')).toBe(false);
     });
 
     it('un rol desconocido ve las secciones del cliente', () => {
         expect(seccionesPerfil('otro').map((s) => s.slug)).toEqual(seccionesPerfil('cliente').map((s) => s.slug));
+    });
+});
+
+const SOLICITUD = { id: 7, estatus: 'pendiente_cotizacion', tipo_solicitud: 'alta_organizador', created_at: '2030-01-01T10:00:00Z', recintos: [{ id: 1, nombre: 'Arena Norte' }], documentos: [], sla: { horas_limite: 48, vence_en: '2099-01-03T10:00:00Z', vencido: false } };
+
+describe('Perfil en escritorio: alta de organizador y solicitudes en el panel derecho', () => {
+    let lista = [];
+    let abierta = null;
+    beforeEach(() => {
+        preparar(false);
+        lista = []; abierta = null;
+        axios.get.mockImplementation(async () => ({ data: { data: abierta } }));
+        useSolicitudWizard().reiniciar();
+        api.get.mockImplementation((url) => {
+            if (url === '/api/solicitudes-organizador') return Promise.resolve(lista);
+            if (url === '/api/solicitudes-organizador/7') return Promise.resolve(SOLICITUD);
+            if (url.startsWith('/api/solicitudes-organizador/7/')) return Promise.resolve([]);
+
+            return respuestas()(url);
+        });
+    });
+    afterEach(limpiar);
+
+    const conservaElPanel = (w, activa) => {
+        expect(w.find('[data-testid="menu-lateral"]').exists()).toBe(true);
+        expect(w.find(`[data-testid="opcion-${activa}"]`).attributes('aria-current')).toBe('page');
+        expect(w.findAll('[data-testid="indicador-activo"]')).toHaveLength(1);
+        expect(w.findAll('[data-testid="panel-seccion"]')).toHaveLength(1);
+    };
+    const paso = (w) => w.find('[data-testid="avance-solicitud"] [aria-current="step"]').text();
+    const montarAqui = (ruta = '/perfil') => montar(null, ruta);
+
+    it('«Solicitar ser organizador» abre el asistente en el panel con sus 3 pasos y un solo encabezado', async () => {
+        const w = await montarAqui();
+        await abrir(w, 'solicitar-organizador');
+        expect(router.currentRoute.value.path).toBe('/perfil/solicitar-organizador');
+        conservaElPanel(w, 'solicitar-organizador');
+        expect(w.findAll('[data-testid="avance-solicitud"] li')).toHaveLength(3);
+        expect(paso(w)).toContain('Datos fiscales');
+        expect(w.find('[data-testid="panel-seccion"] form').text()).toContain('Continuar a recintos');
+        expect(w.findAll('h1')).toHaveLength(1);
+        expect(w.find('[data-testid="panel-seccion"]').text()).not.toContain('Datos fiscales de tu empresa');
+    });
+
+    it('avanza a recintos sin salir del panel y puede volver', async () => {
+        const w = await montarAqui('/perfil/solicitar-organizador');
+        Object.assign(useSolicitudWizard().estado.datos, { razon_social: 'Eventos SA', rfc: 'EVE010101AB1', regimen_fiscal: '605', domicilio_fiscal: 'Calle 1', codigo_postal_fiscal: '06000', representante_legal: 'Ana Lopez', telefono_contacto: '5512345678', correo_facturacion: 'f@e.com' });
+        await w.find('[data-testid="panel-seccion"] form').trigger('submit');
+        await flushPromises();
+        expect(router.currentRoute.value.path).toBe('/perfil/solicitar-organizador/recintos');
+        conservaElPanel(w, 'solicitar-organizador');
+        expect(paso(w)).toContain('Recintos y planos');
+        await w.find('a[href="/perfil/solicitar-organizador"].btn-secondary').trigger('click');
+        await flushPromises();
+        expect(router.currentRoute.value.path).toBe('/perfil/solicitar-organizador');
+    });
+
+    it('«Mis solicitudes» lista en el panel y «Nueva solicitud» cambia al asistente ahí mismo', async () => {
+        const w = await montarAqui();
+        await abrir(w, 'mis-solicitudes');
+        conservaElPanel(w, 'mis-solicitudes');
+        expect(w.find('[data-testid="avance-solicitud"]').exists()).toBe(false);
+        expect(w.text()).toContain('Aún no has enviado solicitudes');
+        await w.find('[data-testid="nueva-solicitud"]').trigger('click');
+        await flushPromises();
+        expect(router.currentRoute.value.path).toBe('/perfil/solicitar-organizador');
+        conservaElPanel(w, 'solicitar-organizador');
+    });
+
+    it('abre el detalle dentro del panel y regresa a la lista', async () => {
+        lista = [SOLICITUD];
+        const w = await montarAqui('/perfil/mis-solicitudes');
+        await w.find('[data-testid="solicitud"]').trigger('click');
+        await flushPromises();
+        expect(router.currentRoute.value.path).toBe('/perfil/mis-solicitudes/7');
+        conservaElPanel(w, 'mis-solicitudes');
+        expect(w.find('#t-seccion').text()).toBe('Solicitud #7');
+        expect(paso(w)).toContain('Cotización y contrato');
+        expect(w.find('[data-testid="panel-pendiente"]').exists()).toBe(true);
+        expect(w.find('[data-testid="volver-inicio"]').exists()).toBe(false);
+        await w.find('[data-testid="volver-lista"]').trigger('click');
+        await flushPromises();
+        expect(router.currentRoute.value.path).toBe('/perfil/mis-solicitudes');
+        expect(w.find('[data-testid="solicitud"]').exists()).toBe(true);
+    });
+
+    it('con una solicitud abierta, el alta muestra esa solicitud en la pestaña «Mis solicitudes»', async () => {
+        abierta = { id: 7, estatus: 'pendiente_cotizacion' };
+        const w = await montarAqui();
+        await abrir(w, 'solicitar-organizador');
+        expect(router.currentRoute.value.fullPath).toBe('/perfil/mis-solicitudes/7?aviso=en-proceso');
+        conservaElPanel(w, 'mis-solicitudes');
+        expect(w.find('[data-testid="aviso-en-proceso"]').exists()).toBe(true);
+    });
+});
+
+describe('Perfil en móvil: las solicitudes siguen en sus pantallas', () => {
+    beforeEach(() => { preparar(true); axios.get.mockResolvedValue({ data: { data: null } }); });
+    afterEach(limpiar);
+
+    it.each([
+        ['/perfil/solicitar-organizador', '/solicitud/nueva'],
+        ['/perfil/mis-solicitudes', '/mis-solicitudes'],
+        ['/perfil/mis-solicitudes/7?aviso=en-proceso', '/mis-solicitudes/7?aviso=en-proceso'],
+    ])('%s lleva a %s', async (ruta, destino) => {
+        await montar({}, ruta);
+        await flushPromises();
+        expect(router.currentRoute.value.fullPath).toBe(destino);
+    });
+
+    it('las filas de la cuenta apuntan a las rutas de siempre', async () => {
+        const w = await montar();
+        expect(w.findAll('[data-testid="mas-opciones"] a').map((a) => a.attributes('href'))).toEqual(['/solicitud/nueva', '/mis-solicitudes']);
+        expect(presentes(w)).toEqual(['datos', 'seguridad', 'fiscales', 'compras']);
     });
 });

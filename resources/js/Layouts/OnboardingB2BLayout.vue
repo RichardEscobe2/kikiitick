@@ -5,12 +5,7 @@ import BottomTabBar from '../Components/BottomTabBar.vue';
 import Footer from '../Components/Footer.vue';
 import BannerReservaActiva from '../Components/reserva/BannerReservaActiva.vue';
 import StepperHorizontal from '../Components/ui/StepperHorizontal.vue';
-
-const PASOS_SOLICITUD = [
-  { clave: 'datos', label: 'Datos fiscales' },
-  { clave: 'recintos', label: 'Recintos y planos' },
-  { clave: 'cotizacion', label: 'Cotización y contrato' },
-];
+import { PASOS_SOLICITUD } from '../config/pasosSolicitud';
 
 const route = useRoute();
 </script>

@@ -184,6 +184,74 @@ def perfil_telefonos(browser):
         ctx.close()
 
 
+def solicitudes_en_perfil(browser):
+    """Escritorio: el alta de organizador y «Mis solicitudes» viven en el panel derecho; en móvil, en sus pantallas."""
+    ctx, page = contexto(browser, 1440, 900)
+    entrar(page, CORREO, CLAVE)
+
+    def panel(activa, et):
+        page.wait_for_selector(f'[data-testid="panel-seccion"][data-seccion="{activa}"]')
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(250)
+        ok(page.locator('[data-testid="menu-lateral"]').count() == 1 and page.locator(f'[data-testid="opcion-{activa}"][aria-current="page"]').count() == 1, f"Perfil solicitudes [{et}]: barra lateral visible y «{activa}» activa")
+        ok(page.locator("main h1:visible:not(.sr-only)").count() <= 1 and page.locator('[data-layout="onboarding"]').count() == 0, f"Perfil solicitudes [{et}]: sin encabezado duplicado")
+        for ancho in (768, 1440):
+            page.set_viewport_size({"width": ancho, "height": 900})
+            page.wait_for_timeout(200)
+            sin_desborde(page, f"Perfil solicitudes [{et}/{ancho}]")
+            if page.locator('[data-testid="avance-solicitud"]').count():
+                ok(page.eval_on_selector('[data-testid="avance-solicitud"] [aria-current="step"] span:nth-child(2)', "s => s.scrollWidth <= s.clientWidth + 1"), f"Perfil solicitudes [{et}/{ancho}]: paso actual sin recortar")
+            foto(page, f"b2-perfil-sol-{et}-{ancho}")
+
+    page.goto(f"{BASE}/perfil", wait_until="networkidle")
+    page.click('[data-testid="opcion-mis-solicitudes"]')
+    panel("mis-solicitudes", "lista-vacia")
+    page.click('[data-testid="nueva-solicitud"]')
+    page.wait_for_url("**/perfil/solicitar-organizador")
+    panel("solicitar-organizador", "datos")
+    page.get_by_label(re.compile("Razón social")).fill("Eventos del Panel SA")
+    page.get_by_label(re.compile("^RFC")).fill("EPA010101AB1")
+    page.get_by_label(re.compile("Régimen fiscal")).select_option(index=1)
+    page.get_by_label(re.compile("Domicilio fiscal")).fill("Av. Reforma 100")
+    page.get_by_label(re.compile("Código postal fiscal")).fill("06600")
+    page.get_by_label(re.compile("Representante legal")).fill("Ana Lopez")
+    page.get_by_label(re.compile("Teléfono")).fill("5512345678")
+    page.get_by_label(re.compile("Correo de facturación")).fill("facturas@panel.mx")
+    page.get_by_role("button", name="Continuar a recintos").click()
+    page.wait_for_url("**/perfil/solicitar-organizador/recintos")
+    page.get_by_label(re.compile("Nombre del recinto")).fill("Arena del Panel")
+    page.get_by_label(re.compile("^Ubicación")).fill("Ciudad de México")
+    page.get_by_label(re.compile("Aforo máximo")).fill("500")
+    page.get_by_label(re.compile("Aforo máximo")).blur()
+    page.wait_for_selector('[role="grid"]')
+    panel("solicitar-organizador", "recintos")
+    page.get_by_role("button", name="Enviar solicitud").click()
+    page.locator('[data-testid="confirmar-envio-si"]').click()
+    page.wait_for_url(re.compile(r"/perfil/mis-solicitudes/\d+"), timeout=10000)
+    sid = re.search(r"/mis-solicitudes/(\d+)", page.url).group(1)
+    page.wait_for_selector('[data-testid="panel-pendiente"]')
+    panel("mis-solicitudes", "detalle")
+    page.click('[data-testid="volver-lista"]')
+    page.wait_for_url("**/perfil/mis-solicitudes")
+    panel("mis-solicitudes", "lista")
+    page.click('[data-testid="solicitud"]')
+    page.wait_for_url(f"**/perfil/mis-solicitudes/{sid}")
+    page.click('[data-testid="opcion-solicitar-organizador"]')
+    page.wait_for_url(re.compile(rf"/perfil/mis-solicitudes/{sid}\?aviso=en-proceso"))
+    ok(True, "Perfil solicitudes: con una abierta, el alta muestra esa solicitud en el panel")
+    consola_limpia(page, "Perfil solicitudes")
+    # Al estrechar a teléfono se pasa a la pantalla de siempre
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.wait_for_url(re.compile(rf"(?<!perfil)/mis-solicitudes/{sid}"))
+    ok("/perfil/" not in page.url, "Perfil solicitudes: en móvil usa /mis-solicitudes")
+    # Y los enlaces directos de siempre siguen funcionando en escritorio
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(f"{BASE}/mis-solicitudes/{sid}", wait_until="networkidle")
+    page.wait_for_selector('[data-testid="panel-pendiente"]')
+    ok(page.locator('[data-layout="onboarding"]').count() == 1, "Perfil solicitudes: la ruta directa sigue disponible")
+    ctx.close()
+
+
 def checkout(browser, ids):
     ctx, page = contexto(browser)
     entrar(page, CORREO, CLAVE)
@@ -253,6 +321,7 @@ def principal(browser):
         for ancho in (375, 1440):
             recorrer(browser, ids, t, ancho)
     perfil_telefonos(browser)
+    solicitudes_en_perfil(browser)
     contrasena(browser)
 
 

@@ -6,7 +6,9 @@ import ConfirmarEnvioSolicitud from '../../Components/solicitud/ConfirmarEnvioSo
 import RecintoCard from '../../Components/solicitud/RecintoCard.vue';
 import { useApi } from '../../composables/useApi';
 import { MAX_RECINTOS, TIPOS_DOCUMENTO, armarPayload, useSolicitudWizard, validarDatos, validarRecinto } from '../../composables/useSolicitudWizard';
+import { useRutasSolicitud } from '../../composables/useRutasSolicitud';
 
+const { enPerfil, rutas } = useRutasSolicitud();
 const router = useRouter();
 const api = useApi();
 const w = useSolicitudWizard();
@@ -24,7 +26,7 @@ const ignorarEnter = (e) => { if (e.target.tagName !== 'BUTTON' && e.target.tagN
 const pedirConfirmacion = () => {
   errorGeneral.value = '';
   if (!estado.hereda && Object.keys(validarDatos(estado.datos)).length) {
-    router.replace({ name: 'SolicitudNueva' });
+    router.replace({ name: rutas.nueva });
     return;
   }
   if (!estado.recintos.length) {
@@ -56,12 +58,12 @@ const enviar = async () => {
       try { await api.post(`/api/solicitudes-organizador/${solicitud.id}/documentos`, fd, { silencioso: true }); } catch { fallaron++; }
     }
     w.reiniciar();
-    router.push({ name: 'MiSolicitud', params: { id: solicitud.id }, query: fallaron ? { docs: String(fallaron) } : {} });
+    router.push({ name: rutas.detalle, params: { id: solicitud.id }, query: fallaron ? { docs: String(fallaron) } : {} });
   } catch (e) {
     confirmando.value = false;
     errorGeneral.value = e.message;
     // Un 422 por datos fiscales faltantes (ampliación sin datos previos) se corrige en el paso 1.
-    if (['razon_social', 'rfc', 'telefono_contacto'].some((c) => e.errores?.[c])) { router.replace({ name: 'SolicitudNueva', query: { faltan: Object.keys(e.errores).join(',') } }); return; }
+    if (['razon_social', 'rfc', 'telefono_contacto'].some((c) => e.errores?.[c])) { router.replace({ name: rutas.nueva, query: { faltan: Object.keys(e.errores).join(',') } }); return; }
     for (const [campo, msgs] of Object.entries(e.errores ?? {})) {
       const m = campo.match(/^recintos\.(\d+)\./);
       const r = m && estado.recintos[Number(m[1])];
@@ -74,15 +76,15 @@ const enviar = async () => {
 
 onMounted(() => {
   // Sin datos del paso 1 no se puede llegar aquí (salvo organizador que amplía).
-  if (!estado.datosListos && !estado.hereda) router.replace({ name: 'SolicitudNueva' });
+  if (!estado.datosListos && !estado.hereda) router.replace({ name: rutas.nueva });
   else if (!estado.recintos.length) w.agregarRecinto();
 });
 </script>
 
 <template>
   <form class="mx-auto w-full max-w-4xl space-y-6" novalidate @keydown.enter="ignorarEnter" @submit.prevent="pedirConfirmacion">
-    <header class="flex flex-wrap items-end justify-between gap-3">
-      <div>
+    <header class="flex flex-wrap items-end gap-3" :class="enPerfil ? 'justify-end' : 'justify-between'">
+      <div v-if="!enPerfil">
         <h1 class="titulo-pagina text-2xl font-black text-ink">Recintos y planos</h1>
         <p class="mt-1 text-sm text-ink-muted">Hasta {{ MAX_RECINTOS }} recintos. El administrador revisa cada plano antes de cotizar.</p>
       </div>
@@ -95,8 +97,8 @@ onMounted(() => {
 
     <button v-if="estado.recintos.length < MAX_RECINTOS" type="button" class="btn-ghost px-4 py-2 text-sm" @click="w.agregarRecinto()"><Plus class="size-4" aria-hidden="true" /> Agregar otro recinto</button>
 
-    <div class="flex items-center justify-between">
-      <router-link :to="{ name: 'SolicitudNueva' }" class="btn-secondary px-5 py-3 text-sm"><ArrowLeft class="size-4" aria-hidden="true" /> Volver a datos fiscales</router-link>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <router-link :to="{ name: rutas.nueva }" class="btn-secondary px-5 py-3 text-sm"><ArrowLeft class="size-4" aria-hidden="true" /> Volver a datos fiscales</router-link>
       <button type="submit" class="btn-cta px-6 py-3 text-sm" :disabled="enviando">{{ enviando ? 'Enviando…' : 'Enviar solicitud' }}</button>
     </div>
 
