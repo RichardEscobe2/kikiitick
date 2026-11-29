@@ -2,12 +2,12 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft } from 'lucide-vue-next';
-import BrandLogo from '../ui/BrandLogo.vue';
+import SelectorUbicacion from './SelectorUbicacion.vue';
 import { homeParaRol } from '../../config/navConfig';
 import { pestanasPara } from '../../config/navMovil';
 import { useAuth } from '../../composables/useAuth';
 
-/** Parte izquierda de la barra superior en móvil: marca solo en la portada; título de la vista y, en subvistas, «Regresar». */
+/** Parte izquierda de la barra superior en móvil: ubicación en la portada; en el resto, título de la vista y, en subvistas, «Regresar». */
 const route = useRoute();
 const router = useRouter();
 const { isAuthenticated, userRole } = useAuth();
@@ -22,7 +22,7 @@ const regresar = () => {
 </script>
 
 <template>
-  <router-link v-if="route.path === '/'" to="/" class="flex min-h-11 shrink-0 items-center" aria-label="KikiiTick, inicio"><BrandLogo /></router-link>
+  <SelectorUbicacion v-if="route.path === '/'" />
   <div v-else class="flex min-w-0 flex-1 items-center gap-1">
     <button v-if="esSubvista" type="button" data-testid="regresar" aria-label="Regresar" class="-ml-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink active:bg-surface-low" @click="regresar">
       <ArrowLeft class="size-5" aria-hidden="true" />

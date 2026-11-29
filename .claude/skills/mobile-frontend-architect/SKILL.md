@@ -16,7 +16,7 @@ Complementa `vue-best-practices`. El proyecto usa **JavaScript** con `<script se
 ## 2. Navegación por rol
 - **Barra inferior** (`Components/BottomTabBar.vue`, datos en `config/navMovil.js`): `fixed bottom-0 inset-x-0`, `pb-[env(safe-area-inset-bottom)]`, `backdrop-blur-md`, **máximo 5** pestañas, icono + texto, `aria-current="page"` en la activa. Un juego por rol: invitado, cliente, organizador, vendedor (cajero), acceso (puerta) y admin. El menú ofrece; el permiso lo sigue decidiendo el servidor.
 - Se oculta en pantallas inmersivas con barra de acción propia (`meta.sinBarra: true`: evento, pago y venta en taquilla). El layout reserva su altura con la clase `con-barra-inferior`.
-- **Barra superior** `h-14 sticky top-0`: en subvistas muestra botón «Regresar» (←) de 44×44 y el título (`meta.tituloMovil`); en las raíces de cada pestaña, la marca.
+- **Barra superior** `h-14 sticky top-0`: en subvistas muestra botón «Regresar» (←) de 44×44 y el título (`meta.tituloMovil`); en las raíces de cada pestaña, el título de la vista. La portada (`/`) muestra el selector de ubicación (ver 5.6).
 
 ## 3. Patrones obligatorios
 - **Prohibidas las tablas en móvil.** `ui/DataTable.vue` ya pinta tarjetas; una tabla hecha a mano necesita su lista de tarjetas con `v-if="esMovil"`.
@@ -30,7 +30,7 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 
 **Listas sin aspecto de tabla.** Nada de renglones «Etiqueta: valor» repetidos. Cada elemento es una `movil/FilaCompacta.vue`: avatar o icono circular, título en negrita, **subtítulo truncado a una línea**, insignias en línea y, a la derecha, un valor, un «›» o el menú «⋯». Las acciones se abren en `movil/HojaAcciones.vue` (hoja inferior), nunca como fila de botones. Con `ui/DataTable.vue` usa la ranura `fila-movil`. La acción destructiva va al final, en rojo y con confirmación.
 
-**Jerarquía.** La barra superior muestra el **título de la vista activa** (`meta.tituloMovil`), con «←» en subvistas; la marca solo en la portada (`/`). El `h1` repetido se marca `titulo-pagina` (en móvil queda solo para lectores de pantalla). La portada del cliente: búsqueda rápida, chips, tarjetas compactas y toque directo al mapa; sin bloques promocionales largos.
+**Jerarquía.** La barra superior muestra el **título de la vista activa** (`meta.tituloMovil`), con «←» en subvistas; en la portada (`/`), la ubicación. El `h1` repetido se marca `titulo-pagina` (en móvil queda solo para lectores de pantalla). La portada del cliente: búsqueda rápida, chips, tarjetas compactas y toque directo al mapa; sin bloques promocionales largos.
 
 **Sensación y estados.**
 - Carga: `ui/Esqueleto.vue` (`tipo`: lista, tarjetas, detalle, mapa) con el texto accesible; en escritorio conserva el texto.
@@ -56,6 +56,18 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 
 ### 5.4 Honestidad de la interfaz
 - No muestres como certificado, enviado o verificado lo que el sistema no puede demostrar. Si un canal (correo, Telegram) no está configurado, dilo.
+
+### 5.5 Navegación sin duplicados (fuente única)
+- **Prohibido** repetir una acción de navegación o autenticación en la barra superior (`movil/BarraSuperior.vue`) y en la inferior (`BottomTabBar.vue`).
+- Sin sesión, «Ingresar» y «Registrarme» viven **solo** en la barra inferior: la superior no pinta otro botón de ingreso. En las pantallas sin barra (`meta.sinBarra`) el ingreso se pide en el momento de la acción (modal de acceso).
+- Con sesión, en móvil no hay menú de cuenta arriba: «Perfil» es su único lugar. Los destinos del rol que no caben en la barra inferior y «Cerrar sesión» se ofrecen dentro de `Perfil`. Antes de quitar un acceso, comprueba que siga alcanzable.
+- A la derecha de la barra superior solo van utilidades compactas de 44×44: tema claro/oscuro y, con sesión, la campana con su contador.
+
+### 5.6 Contexto geográfico nativo (ubicación en la cabecera)
+- En una app de descubrimiento la ciudad es un **filtro primario de contexto**: vive en la cabecera de la portada (`movil/SelectorUbicacion.vue`: pin, ciudad truncada, chevron) y abre su propia hoja inferior.
+- La hoja ofrece «Usar mi ubicación actual» y la lista (filas de 48 px o más) encabezada por «Todas las ciudades», con las ciudades de los eventos activos, su conteo y una marca en la elegida.
+- Una sola fuente de verdad (`composables/useUbicacion.js`, clave `kikiitick_selected_city`): cabecera, hoja de filtros y cartelera reflejan siempre la misma ciudad. Escritorio no lee esa preferencia.
+- La posición se compara **en el dispositivo** (`utils/ciudades.js`); no se envía ni se guarda. Un permiso negado, un WebView sin soporte o no tener eventos cerca producen un aviso claro y la lista sigue disponible. Requiere `Permissions-Policy: geolocation=(self)`.
 
 ## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**

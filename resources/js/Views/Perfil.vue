@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { BadgeCheck, CircleCheck, Lightbulb, LogOut } from 'lucide-vue-next';
+import { BadgeCheck, ChevronRight, CircleCheck, Lightbulb, LogOut } from 'lucide-vue-next';
 import CambiarContrasena from '../Components/perfil/CambiarContrasena.vue';
 import ResumenCompras from '../Components/perfil/ResumenCompras.vue';
 import VerificarTelefono from '../Components/perfil/VerificarTelefono.vue';
@@ -8,11 +8,21 @@ import ExpedienteOrganizador from '../Components/perfil/ExpedienteOrganizador.vu
 import FormField from '../Components/ui/FormField.vue';
 import { useApi } from '../composables/useApi';
 import { useAuth } from '../composables/useAuth';
+import { useEsMovil } from '../composables/useDispositivo';
+import { menuCuentaPara } from '../config/navConfig';
+import { pestanasPara } from '../config/navMovil';
 import { MENSAJE_CORREO, PATRON_CORREO, PATRON_NOMBRE, PATRON_TELEFONO, onKeydownNombre, onKeydownTelefono, sanearNombre, sanearTelefono } from '../composables/useSaneoFormulario';
 
 const api = useApi();
 const { user, logout, fetchUser } = useAuth();
 
+const esMovil = useEsMovil();
+const accesos = computed(() => {
+  const enBarra = pestanasPara(true, user.value?.rol).map((p) => p.to);
+
+  return menuCuentaPara(user.value?.rol).flat().filter((a) => !enBarra.includes(a.to));
+});
+const caja = computed(() => (user.value?.rol === 'vendedor' ? (user.value?.taquilla?.nombre || 'Sin asignar') : ''));
 const inicial = computed(() => (user.value?.nombre || 'U').trim().charAt(0).toUpperCase());
 const correoVerificado = computed(() => !!user.value?.correo_verificado_at);
 const ordenes = ref([]);
@@ -220,6 +230,17 @@ onMounted(async () => {
       </form>
     </section>
     </div>
+
+    <!-- Móvil: destinos del rol que no tienen pestaña (la barra superior ya no ofrece menú de cuenta). -->
+    <nav v-if="esMovil && accesos.length" aria-label="Más opciones" data-testid="mas-opciones" class="card divide-y divide-line/50 overflow-hidden">
+      <p v-if="caja" class="px-4 py-3 text-sm text-ink-muted">Caja: <strong class="text-ink">{{ caja }}</strong></p>
+      <router-link v-for="a in accesos" :key="a.to" :to="a.to" class="flex min-h-12 items-center gap-3 px-4 py-2 text-sm font-semibold text-ink active:bg-surface-low">
+        <component :is="a.icon" class="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
+        <span class="min-w-0 flex-1 truncate">{{ a.label }}</span>
+        <ChevronRight class="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+      </router-link>
+    </nav>
+    <p v-else-if="esMovil && caja" class="card px-4 py-3 text-sm text-ink-muted">Caja: <strong class="text-ink">{{ caja }}</strong></p>
 
     <button type="button" class="btn-ghost px-5 py-2.5 text-sm text-danger dark:text-rose-300" @click="logout">
       <LogOut class="size-4" aria-hidden="true" /> Cerrar sesión

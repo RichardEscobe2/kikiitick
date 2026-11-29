@@ -9,7 +9,7 @@ import ThemeToggle from './ui/ThemeToggle.vue';
 
 /**
  * Navbar corporativo único (todos los layouts): marca a la izquierda; a la derecha el interruptor de tema y,
- * según haya sesión, «Iniciar sesión / Crear cuenta» o el menú de cuenta con las opciones del rol.
+ * según haya sesión, «Iniciar sesión / Crear cuenta» o el menú de cuenta con las opciones del rol (solo escritorio).
  * Sin buscador (el de la cartelera vive en el Hero de Home) y sin fila de enlaces: la navegación del rol está
  * en el menú de cuenta (la barra de herramientas solo existe en Operación en sitio).
  */
@@ -23,15 +23,17 @@ const esMovil = useEsMovil();
       <BarraSuperior v-if="esMovil" />
       <router-link v-else to="/" class="shrink-0" aria-label="KikiiTick, inicio"><BrandLogo /></router-link>
 
-      <div class="ml-auto flex items-center gap-1 sm:gap-2">
+      <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <ThemeToggle />
         <NotificacionesMenu v-if="isAuthenticated" />
 
-        <MenuCuenta v-if="isAuthenticated" />
-        <template v-else>
-          <router-link to="/login" class="btn-ghost hidden rounded-full px-4 py-2 text-sm sm:inline-flex">Iniciar sesión</router-link>
-          <router-link to="/registro" class="btn-primary hidden rounded-full px-4 py-2 text-sm sm:inline-flex">Crear cuenta</router-link>
-          <router-link to="/login" class="btn-primary rounded-full px-4 py-2 text-sm sm:hidden">Ingresar</router-link>
+        <!-- En móvil la cuenta y el ingreso viven solo en la barra inferior. -->
+        <template v-if="!esMovil">
+          <MenuCuenta v-if="isAuthenticated" />
+          <template v-else>
+            <router-link to="/login" class="btn-ghost rounded-full px-4 py-2 text-sm">Iniciar sesión</router-link>
+            <router-link to="/registro" class="btn-primary rounded-full px-4 py-2 text-sm">Crear cuenta</router-link>
+          </template>
         </template>
       </div>
     </div>

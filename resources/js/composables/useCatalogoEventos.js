@@ -8,8 +8,9 @@ const LIMITES_FECHA = { hoy: 1, semana: 7, mes: 30 };
  * no inventa disponibilidad ni precios.
  *
  * @param {{ get: Function }} api   cliente de `useApi`
+ * @param {{ ciudad?: import('vue').Ref<string> }} [opciones]   ref externa para compartir la ciudad elegida
  */
-export function useCatalogoEventos(api) {
+export function useCatalogoEventos(api, opciones = {}) {
   const eventos = ref([]);
   const categorias = ref([]); // catálogo oficial: GET /api/catalogos
   const cargando = ref(true);
@@ -18,7 +19,7 @@ export function useCatalogoEventos(api) {
   const busqueda = ref('');
   const categoria = ref('');
   const fecha = ref('');
-  const ciudad = ref('');
+  const ciudad = opciones.ciudad ?? ref('');
   const mostrarTodos = ref(false);
   // Cambiar cualquier filtro devuelve la cartelera al resumen: «Ver menos» no tiene sentido sobre otra lista.
   watch([busqueda, categoria, fecha, ciudad], () => { mostrarTodos.value = false; });

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { ArrowRight, Armchair, ChevronUp, ShieldCheck, Zap } from 'lucide-vue-next';
 import EventCard from '../Components/EventCard.vue';
 import BannerOrganizador from '../Components/home/BannerOrganizador.vue';
@@ -9,16 +9,27 @@ import ProximoItem from '../Components/home/ProximoItem.vue';
 import { useApi } from '../composables/useApi';
 import { useCatalogoEventos } from '../composables/useCatalogoEventos';
 import { useEsMovil } from '../composables/useDispositivo';
+import { useUbicacion } from '../composables/useUbicacion';
+
+// Móvil: la ciudad es la de la cabecera (recordada); escritorio conserva su filtro propio.
+const esMovil = useEsMovil();
+const ubicacion = useUbicacion();
+const ciudadEscritorio = ref('');
+const ciudadElegida = computed({
+  get: () => (esMovil.value ? ubicacion.ciudad.value : ciudadEscritorio.value),
+  set: (v) => { if (esMovil.value) ubicacion.elegir(v); else ciudadEscritorio.value = v; },
+});
 
 const {
-  cargando, error, cargar, etiquetaDe, busqueda, categoria, fecha, ciudad, mostrarTodos, hayMas, alternarCartelera,
+  eventos, cargando, error, cargar, etiquetaDe, busqueda, categoria, fecha, ciudad, mostrarTodos, hayMas, alternarCartelera,
   categoriasDisponibles, ciudadesDisponibles, filtrados, destacado, destacados, proximos, limpiarFiltros,
-} = useCatalogoEventos(useApi());
+} = useCatalogoEventos(useApi(), { ciudad: ciudadElegida });
 
-// Móvil: con filtros u orden se muestra una sola lista completa de resultados.
-const esMovil = useEsMovil();
+watch(eventos, (lista) => ubicacion.publicarEventos(lista), { immediate: true });
+
+// Móvil: con filtros u orden se muestra una sola lista completa de resultados. La ciudad es contexto: filtra la portada sin cambiarla.
 const orden = ref('');
-const buscando = computed(() => esMovil.value && Boolean(busqueda.value || fecha.value || ciudad.value || categoria.value || orden.value));
+const buscando = computed(() => esMovil.value && Boolean(busqueda.value || fecha.value || categoria.value || orden.value));
 const resultados = computed(() => {
   const lista = [...filtrados.value];
   if (orden.value === 'precio') return lista.sort((a, b) => Number(a.precio_desde || Infinity) - Number(b.precio_desde || Infinity));

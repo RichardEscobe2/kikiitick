@@ -43,7 +43,7 @@ const lugar = computed(() => [props.destacado?.teatro_nombre, props.destacado?.t
     <h1 id="titulo-home" class="text-2xl font-black leading-tight tracking-tight text-ink">¿Qué quieres vivir hoy?</h1>
     <BarraFiltros :busqueda="busqueda" etiqueta="Artistas, eventos o recintos" :grupos="grupos" :valores="{ fecha, ciudad, categoria, orden }" :total="total" :unidad="['evento', 'eventos']"
       @update:busqueda="(v) => emit('update:busqueda', v)" @cambiar="(id, v) => emit(`update:${id}`, v)" @limpiar="emit('limpiar')" />
-    <router-link v-if="destacado && !busqueda && !fecha && !ciudad && !categoria && !orden" :to="{ name: 'EventoLanding', params: { id: destacado.id } }" data-testid="evento-destacado" class="relative block overflow-hidden rounded-3xl bg-night-1 text-white shadow-lift">
+    <router-link v-if="destacado && !busqueda && !fecha && !categoria && !orden" :to="{ name: 'EventoLanding', params: { id: destacado.id } }" data-testid="evento-destacado" class="relative block overflow-hidden rounded-3xl bg-night-1 text-white shadow-lift">
       <img :src="destacado.imagen_url" alt="" class="aspect-[16/10] w-full object-cover" @error="$event.target.style.display = 'none'" />
       <div class="absolute inset-0 bg-gradient-to-t from-night-0 via-night-0/50 to-transparent" aria-hidden="true"></div>
       <div class="absolute inset-x-0 bottom-0 p-4">

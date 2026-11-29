@@ -32,7 +32,7 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame('DENY', $r->headers->get('X-Frame-Options'), "{$donde}: X-Frame-Options");
         $this->assertSame('nosniff', $r->headers->get('X-Content-Type-Options'), "{$donde}: nosniff");
         $this->assertSame('strict-origin-when-cross-origin', $r->headers->get('Referrer-Policy'), "{$donde}: Referrer-Policy");
-        $this->assertStringContainsString('geolocation=()', (string) $r->headers->get('Permissions-Policy'), "{$donde}: Permissions-Policy");
+        $this->assertStringContainsString('geolocation=(self)', (string) $r->headers->get('Permissions-Policy'), "{$donde}: Permissions-Policy");
         $this->assertNotEmpty($r->headers->get('Content-Security-Policy'), "{$donde}: CSP");
     }
 

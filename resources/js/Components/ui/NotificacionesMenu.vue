@@ -19,7 +19,7 @@ const recientes = () => items.value.slice(0, 10);
 
 <template>
   <div class="relative">
-  <Dropdown :etiqueta="hayNoLeidas ? `Notificaciones, ${noLeidas} sin leer` : 'Notificaciones'" clase-panel="w-80 max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-16 max-sm:w-auto max-sm:max-w-none" clase-disparador="relative flex size-10 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-low hover:text-ink">
+  <Dropdown :etiqueta="hayNoLeidas ? `Notificaciones, ${noLeidas} sin leer` : 'Notificaciones'" clase-panel="w-80 max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-16 max-sm:w-auto max-sm:max-w-none" clase-disparador="relative flex size-11 escritorio:size-10 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-low hover:text-ink">
     <template #disparador>
       <Bell class="size-5" aria-hidden="true" />
       <span v-if="hayNoLeidas" data-testid="contador-notificaciones" class="absolute -right-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold leading-5 text-white" aria-hidden="true">{{ noLeidas > 9 ? '9+' : noLeidas }}</span>

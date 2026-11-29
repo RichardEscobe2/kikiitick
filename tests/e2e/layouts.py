@@ -177,16 +177,15 @@ with sync_playwright() as p:
     page.wait_for_load_state("networkidle")
     ok(esperar_layout(page, "backoffice"), "móvil: el backoffice monta")
     ok(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "móvil: sin scroll horizontal en el backoffice")
-    # El menú del rol vive en el menú de cuenta del Navbar (ya no hay cajón lateral).
+    # Sin cajón lateral ni menú de cuenta arriba: se navega con la barra inferior y «Perfil» reúne lo demás.
     ok(page.locator("aside").count() == 0, "móvil: el backoffice ya no tiene barra lateral")
-    page.click('button[aria-label="Menú de perfil"]')
-    page.wait_for_timeout(300)
-    ok(page.locator('[role="menu"] [role="menuitem"]').count() >= 4, "móvil: el menú de cuenta abre con las opciones del rol")
-    ok(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "móvil: el menú abierto no genera scroll horizontal")
-    page.screenshot(path=f"{OUT}/backoffice_movil_menu.png")
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(300)
-    ok(page.locator('[role="menu"]').count() == 0, "móvil: Esc cierra el menú de cuenta")
+    ok(page.locator('button[aria-label="Menú de perfil"]').count() == 0, "móvil: sin menú de cuenta duplicado en la barra superior")
+    ok(page.locator('[data-testid="barra-inferior"] a').count() >= 4, "móvil: la barra inferior ofrece las opciones del rol")
+    page.click('[data-testid="barra-inferior"] a[href="/perfil"]')
+    page.wait_for_selector('[data-testid="mas-opciones"]')
+    ok(page.get_by_role("button", name="Cerrar sesión").count() == 1, "móvil: «Cerrar sesión» está en Perfil")
+    ok(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "móvil: Perfil sin scroll horizontal")
+    page.screenshot(path=f"{OUT}/backoffice_movil_perfil.png")
     ctx.close()
 
     # Modo oscuro del backoffice

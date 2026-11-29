@@ -28,8 +28,8 @@ class SecureHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        // La cámara se permite SOLO al propio origen: el escáner de puerta (`/puerta`) la necesita; el resto, bloqueado.
-        $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), payment=(), camera=(self)');
+        // Solo el propio origen: la cámara para el escáner de puerta y la ubicación para elegir ciudad en la portada móvil; el resto, bloqueado.
+        $response->headers->set('Permissions-Policy', 'geolocation=(self), microphone=(), payment=(), camera=(self)');
         $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin');
         $response->headers->set('Content-Security-Policy', $this->csp());
 

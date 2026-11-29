@@ -127,7 +127,8 @@ def recorrer(browser, tema, ancho):
     marca = 'header [data-testid="brand-logo"]' if ancho >= 768 else 'header [data-testid="regresar"]'
     ok(page.locator(marca).count() >= 1, f"Alta B2B [{etiqueta}]: marca (escritorio) o botón de regreso (móvil) en la barra")
     ok(page.locator('header [data-testid="tema"]').count() == 1, f"Alta B2B [{etiqueta}]: interruptor de tema en la barra")
-    ok(page.locator('button[aria-label="Menú de perfil"]').count() == 1, f"Alta B2B [{etiqueta}]: menú de cuenta")
+    # En móvil la cuenta vive solo en «Perfil» (barra inferior): sin menú duplicado arriba.
+    ok(page.locator('button[aria-label="Menú de perfil"]').count() == (1 if ancho >= 768 else 0), f"Alta B2B [{etiqueta}]: menú de cuenta solo en escritorio")
     ok(page.locator('header [role="search"]').count() == 0, f"Alta B2B [{etiqueta}]: sin buscador duplicado en la barra")
     cab = page.locator("header").first.bounding_box()
     paso = page.locator('[data-testid="avance-solicitud"]').bounding_box()

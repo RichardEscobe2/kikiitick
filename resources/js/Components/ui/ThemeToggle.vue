@@ -10,7 +10,7 @@ const { esOscuro, alternar } = useTheme();
   <button
     type="button"
     data-testid="tema"
-    class="inline-flex size-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-low hover:text-ink"
+    class="inline-flex size-11 escritorio:size-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-low hover:text-ink"
     :aria-pressed="esOscuro ? 'true' : 'false'"
     :aria-label="esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
     @click="alternar"
