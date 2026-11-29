@@ -146,6 +146,12 @@ Solo móvil y app; escritorio no cambia.
 - Junto al buscador, selector de vista con iconos (mismo patrón que Eventos). Lista por defecto, agrupada por recinto; cuadrícula de 2 columnas en móvil (`grid-cols-2 gap-2.5`) y 3 en escritorio, con portada o color de categoría, fecha corta, disponibilidad, precio y «Vender».
 - La vista se recuerda solo si no se rechazaron las cookies de preferencias.
 
+### 5.18 Verificación del teléfono con Telegram
+- Excepción a 5.11: la verificación se abre en hoja (móvil) o modal (escritorio) desde el campo teléfono de «Datos personales».
+- Junto al campo, una sola insignia: «Verificado por Telegram» o «Pendiente de verificar»; el botón «Verificar por Telegram» aparece si no está verificado o si se escribió otro número.
+- La hoja tiene el botón al bot (`<a target="_blank">`; en la app se entrega al puente para abrir Telegram), dos pasos, el código `/verificar` plegado y un indicador que consulta el estado cada 3 s y al volver a la página. El éxito solo lo declara el servidor.
+- Sin bot configurado se dice; no se simula.
+
 ## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**
 

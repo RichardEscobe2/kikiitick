@@ -44,10 +44,10 @@ class PerfilYAuditoriaTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJsonPath('user.nombre', 'Nombre Nuevo')
-            ->assertJsonPath('user.telefono', '5512345678');
+            ->assertJsonPath('user.telefono', '+525512345678');
 
         $this->assertDatabaseHas('usuarios', ['id' => $usuario->id, 'nombre' => 'Nombre Nuevo']);
-        $this->assertSame('5512345678', $usuario->fresh()->telefono, 'el modelo lo descifra');
+        $this->assertSame('+525512345678', $usuario->fresh()->telefono, 'el modelo lo descifra');
         $this->assertStringNotContainsString('5512345678', (string) DB::table('usuarios')->where('id', $usuario->id)->value('telefono'), 'en la base el teléfono está cifrado');
     }
 

@@ -210,7 +210,7 @@ class SecurityHardeningTest extends TestCase
         $fresca = SolicitudOrganizador::find($s->id);
         $this->assertSame('012180001234567899', $fresca->datos_bancarios['clabe']);
         $this->assertSame('5598765432', $fresca->telefono_contacto);
-        $this->assertSame('5512345678', $dueno->fresh()->telefono);
+        $this->assertSame('+525512345678', $dueno->fresh()->telefono);
         // Las vistas siguen funcionando: el solicitante ve su cuenta descifrada en su propia solicitud.
         $this->actingAs($dueno)->getJson("/api/solicitudes-organizador/{$s->id}")->assertOk()->assertJsonPath('datos_bancarios.clabe', '012180001234567899');
     }

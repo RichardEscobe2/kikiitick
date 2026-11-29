@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Rol;
+use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -47,6 +48,7 @@ class User extends Authenticatable
         'codigo_intentos',
         'remember_token',
         'telegram_chat_id',
+        'telefono_hash',
     ];
 
     /**
@@ -76,11 +78,22 @@ class User extends Authenticatable
         return [
             'correo_verificado_at' => 'datetime',
             'contrasena' => 'hashed',
-            // PII cifrada en reposo (APP_KEY): el teléfono nunca se busca por índice.
+            // PII cifrada en reposo (APP_KEY). Para buscar un número se usa `telefono_hash`.
             'telefono' => 'encrypted',
-            'telegram_chat_id' => 'encrypted',
             'telefono_verificado_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // El teléfono se guarda siempre en E.164 y con su huella, venga de donde venga.
+        static::saving(function (User $u): void {
+            if ($u->isDirty('telefono')) {
+                $numero = $u->telefono === null ? null : (Telefono::normalizar($u->telefono) ?? $u->telefono);
+                $u->telefono = $numero;
+                $u->telefono_hash = $numero === null ? null : Telefono::huella($numero);
+            }
+        });
     }
 
     /**

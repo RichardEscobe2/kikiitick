@@ -51,6 +51,17 @@ function abrirEnlaceExterno(url) {
     return false;
 }
 
+/**
+ * Enlace que debe abrir otra aplicación (p. ej. Telegram). En la app lo entrega a Android y devuelve true; en el navegador
+ * devuelve false para que el propio enlace (en pestaña nueva) lo abra sin abandonar la página.
+ */
+function abrirEnOtraApp(url) {
+    if (!tiene('abrirEnlaceExterno') || !/^https:\/\//i.test(url)) return false;
+    puente().abrirEnlaceExterno(url);
+
+    return true;
+}
+
 export function useNativo() {
     return {
         /** undefined: este contenedor no gestiona el consentimiento; '' : todavía sin decidir. */
@@ -61,5 +72,6 @@ export function useNativo() {
         vibrar,
         compartir,
         abrirEnlaceExterno,
+        abrirEnOtraApp,
     };
 }

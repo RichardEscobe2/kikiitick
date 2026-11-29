@@ -61,6 +61,9 @@ class AppServiceProvider extends ServiceProvider
         // Webhook de Mercado Pago: por IP (la autenticidad la da la firma HMAC; esto solo acota el ruido).
         RateLimiter::for('webhook-pagos', fn (Request $request) => Limit::perMinute(120)->by('webhook:'.$request->ip()));
 
+        // Bot de Telegram: todos los mensajes llegan desde sus servidores; la autenticidad la da la cabecera secreta.
+        RateLimiter::for('webhook-telegram', fn (Request $request) => Limit::perMinute(240)->by('telegram:'.$request->ip()));
+
         // Límite estándar de la API: contador PROPIO por usuario (o por IP sin sesión). Un `throttle:60,1` sin nombre
         // compartiría contador con todo el tráfico sin nombre de la misma IP.
         RateLimiter::for('api-estandar', fn (Request $request) => Limit::perMinute((int) config('kikitick.api_throttle_por_minuto', 60))

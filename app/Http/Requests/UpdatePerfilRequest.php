@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Telefono;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -30,7 +31,8 @@ class UpdatePerfilRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'telefono' => $this->filled('telefono') ? $this->input('telefono') : null,
+            // Se compara y se guarda normalizado (E.164); si no se entiende, la regla lo rechaza tal cual.
+            'telefono' => $this->filled('telefono') ? (Telefono::normalizar((string) $this->input('telefono')) ?? $this->input('telefono')) : null,
         ]);
     }
 
@@ -38,7 +40,7 @@ class UpdatePerfilRequest extends FormRequest
     {
         return [
             'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-Z\s\x{00C1}\x{00C9}\x{00CD}\x{00D3}\x{00DA}\x{00E1}\x{00E9}\x{00ED}\x{00F3}\x{00FA}\x{00D1}\x{00F1}]+$/u'],
-            'telefono' => ['nullable', 'string', 'digits:10'],
+            'telefono' => ['nullable', 'string', 'max:16', 'regex:/^\+[1-9]\d{7,14}$/'],
         ];
     }
 
@@ -46,7 +48,7 @@ class UpdatePerfilRequest extends FormRequest
     {
         return [
             'nombre.regex' => 'El nombre solo puede contener letras y espacios (sin números ni símbolos).',
-            'telefono.digits' => 'El teléfono debe tener exactamente 10 dígitos.',
+            'telefono.regex' => Telefono::MENSAJE,
         ];
     }
 }

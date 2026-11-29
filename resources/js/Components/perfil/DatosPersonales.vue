@@ -6,7 +6,8 @@ import AccionesFormulario from './AccionesFormulario.vue';
 import VerificarTelefono from './VerificarTelefono.vue';
 import { useApi } from '../../composables/useApi';
 import { useAuth } from '../../composables/useAuth';
-import { PATRON_NOMBRE, PATRON_TELEFONO, onKeydownNombre, onKeydownTelefono, sanearNombre, sanearTelefono } from '../../composables/useSaneoFormulario';
+import { PATRON_NOMBRE, onKeydownNombre, sanearNombre } from '../../composables/useSaneoFormulario';
+import { MENSAJE_TELEFONO, PATRON_TELEFONO_PERFIL, mostrarTelefono, sanearTelefonoPerfil } from '../../utils/telefono';
 
 /** Nombre y teléfono del propio usuario, con la verificación por Telegram. */
 const api = useApi();
@@ -18,17 +19,15 @@ const guardandoPersonal = ref(false);
 const okPersonal = ref('');
 const falloPersonal = ref('');
 
-watch(() => user.value, (u) => {
-  if (!u) return;
-  personal.nombre = u.nombre || '';
-  personal.telefono = u.telefono || '';
-}, { immediate: true });
+// Cada campo sigue solo a su dato: verificar el teléfono no borra un nombre que se esté editando.
+watch(() => user.value?.nombre, (v) => { personal.nombre = v || ''; }, { immediate: true });
+watch(() => user.value?.telefono, (v) => { personal.telefono = mostrarTelefono(v); }, { immediate: true });
 
 const validarPersonal = () => {
   Object.keys(errPersonal).forEach((k) => delete errPersonal[k]);
   if (!personal.nombre.trim()) errPersonal.nombre = 'El nombre es obligatorio.';
   else if (!PATRON_NOMBRE.test(personal.nombre)) errPersonal.nombre = 'Solo letras y espacios (sin números ni símbolos).';
-  if (personal.telefono && !PATRON_TELEFONO.test(personal.telefono)) errPersonal.telefono = 'El teléfono debe tener exactamente 10 dígitos.';
+  if (personal.telefono && !PATRON_TELEFONO_PERFIL.test(personal.telefono)) errPersonal.telefono = MENSAJE_TELEFONO;
 
   return Object.keys(errPersonal).length === 0;
 };
@@ -63,11 +62,13 @@ watch(personal, () => { okPersonal.value = ''; });
           <input :id="id" :value="personal.nombre" type="text" autocomplete="name" class="field" :aria-invalid="invalid" :aria-describedby="describedby"
             @keydown="onKeydownNombre" @input="personal.nombre = sanearNombre($event.target.value)" />
         </FormField>
-        <FormField v-slot="{ id, describedby, invalid }" label="Teléfono (10 dígitos)" :error="errPersonal.telefono">
-          <input :id="id" :value="personal.telefono" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" class="field" :aria-invalid="invalid" :aria-describedby="describedby"
-            @keydown="onKeydownTelefono" @input="personal.telefono = sanearTelefono($event.target.value)" />
-        </FormField>
-
+        <div class="min-w-0">
+          <FormField v-slot="{ id, describedby, invalid }" label="Teléfono (10 dígitos o +prefijo)" :error="errPersonal.telefono">
+            <input :id="id" :value="personal.telefono" type="tel" inputmode="tel" maxlength="16" autocomplete="tel" class="field tabular" :aria-invalid="invalid" :aria-describedby="describedby"
+              @input="personal.telefono = $event.target.value = sanearTelefonoPerfil($event.target.value)" />
+          </FormField>
+          <VerificarTelefono :telefono="personal.telefono" />
+        </div>
       </div>
       <AccionesFormulario>
         <p v-if="falloPersonal" role="alert" class="escritorio:mr-auto text-sm font-semibold text-danger dark:text-rose-300">{{ falloPersonal }}</p>
@@ -75,6 +76,5 @@ watch(personal, () => { okPersonal.value = ''; });
         <button type="submit" class="btn-primary min-h-12 w-full text-sm escritorio:w-auto escritorio:px-6" :disabled="guardandoPersonal">{{ guardandoPersonal ? 'Guardando…' : 'Guardar datos personales' }}</button>
       </AccionesFormulario>
     </form>
-    <VerificarTelefono v-if="user?.telefono" class="escritorio:max-w-md" />
   </div>
 </template>

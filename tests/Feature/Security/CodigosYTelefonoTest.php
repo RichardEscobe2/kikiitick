@@ -6,7 +6,6 @@ use App\Exceptions\CodigoSeguridadException;
 use App\Mail\CodigoVerificacionMail;
 use App\Models\User;
 use App\Services\OtpService;
-use App\Services\TelegramService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -16,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Segundo factor para cambiar la contraseña y verificación del teléfono con el bot de Telegram. */
+/** Segundo factor para cambiar la contraseña. La verificación del teléfono se prueba en `TelefonoTelegramTest`. */
 class CodigosYTelefonoTest extends TestCase
 {
     use RefreshDatabase;
@@ -197,46 +196,20 @@ class CodigosYTelefonoTest extends TestCase
         Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
     }
 
-    private function bot(array $mensaje, string $secreto = 'secreto')
-    {
-        return $this->postJson('/api/telegram/webhook', ['message' => $mensaje + ['chat' => ['id' => 999, 'type' => 'private'], 'from' => ['id' => 42]]], ['X-Telegram-Bot-Api-Secret-Token' => $secreto]);
-    }
-
-    public function test_el_telefono_se_verifica_solo_con_el_contacto_propio_que_coincide(): void
-    {
-        $this->conBot();
-        $enlace = $this->actingAs($this->u)->postJson('/api/perfil/telegram/vincular')->assertOk()->json('enlace');
-        $token = substr($enlace, strpos($enlace, '=') + 1);
-        $this->bot(['text' => "/start {$token}"], 'otro')->assertStatus(401);
-        $this->bot(['text' => "/start {$token}"])->assertOk();
-
-        $codigoEnviado = fn () => collect(Http::recorded())->map(fn ($p) => $p[0]['text'])->map(fn ($t) => preg_match('/código de KikiiTick es (\d{6})/u', $t, $m) ? $m[1] : null)->filter()->last();
-        $this->bot(['contact' => ['user_id' => 7, 'phone_number' => '+525512345678']])->assertOk();    // contacto de otra persona
-        $this->bot(['contact' => ['user_id' => 42, 'phone_number' => '+525500000000']])->assertOk();   // otro número
-        $this->assertNull($codigoEnviado());
-
-        $this->bot(['contact' => ['user_id' => 42, 'phone_number' => '+525512345678']])->assertOk();
-        $this->actingAs($this->u)->postJson('/api/perfil/telegram/confirmar', ['codigo' => $codigoEnviado()])->assertOk();
-        $this->assertNotNull($this->u->fresh()->telefono_verificado_at);
-        $this->assertSame('999', $this->u->fresh()->telegram_chat_id);
-        $this->actingAs($this->u->fresh())->getJson('/api/perfil/seguridad')->assertJsonPath('canal', 'telegram');
-    }
-
     public function test_cambiar_el_telefono_quita_la_verificacion(): void
     {
-        $this->u->forceFill(['telefono_verificado_at' => now(), 'telegram_chat_id' => '999'])->save();
+        $this->u->forceFill(['telefono_verificado_at' => now(), 'telegram_chat_id' => '999', 'telegram_username' => 'ana'])->save();
+
+        // El mismo número escrito de otra forma no cuenta como cambio.
+        $this->actingAs($this->u)->patchJson('/api/user/perfil', ['nombre' => 'Ana Ruiz', 'telefono' => '+52 55 1234 5678'])->assertOk();
+        $this->assertNotNull($this->u->fresh()->telefono_verificado_at);
 
         $this->actingAs($this->u)->patchJson('/api/user/perfil', ['nombre' => 'Ana Ruiz', 'telefono' => '5599999999'])->assertOk();
 
-        $this->assertNull($this->u->fresh()->telefono_verificado_at);
-        $this->assertNull($this->u->fresh()->telegram_chat_id);
-    }
-
-    public function test_sin_bot_en_produccion_no_hay_modo_simulado(): void
-    {
-        config(['services.telegram.bot_token' => '', 'services.telegram.bot_username' => '']);
-        $this->app['env'] = 'production';
-
-        $this->assertFalse(app(TelegramService::class)->simulado(), 'en producción el código nunca se escribe en el log');
+        $u = $this->u->fresh();
+        $this->assertSame('+525599999999', $u->telefono);
+        $this->assertNull($u->telefono_verificado_at);
+        $this->assertNull($u->telegram_chat_id);
+        $this->assertNull($u->telegram_username);
     }
 }

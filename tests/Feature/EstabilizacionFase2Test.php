@@ -50,7 +50,7 @@ class EstabilizacionFase2Test extends TestCase
         'api/solicitudes-organizador/{id}/reportar-pago', 'api/solicitudes-organizador/{id}/documentos',
         'api/solicitudes-organizador/{id}/documentos/{documento}/enlace',
         // Solo operan sobre la cuenta autenticada (expediente propio); los PDF verifican dueño o admin.
-        'api/perfil/seguridad', 'api/perfil/codigo', 'api/perfil/telegram/vincular', 'api/perfil/telegram/confirmar',
+        'api/perfil/seguridad', 'api/perfil/codigo', 'api/perfil/telefono/iniciar-verificacion', 'api/perfil/telefono/estado', 'api/perfil/telefono',
         'api/perfil/expediente', 'api/perfil/expediente/documento', 'api/perfil/expediente/fiscales',
         'api/ventas/{id}/boletos.pdf', 'api/ventas/{id}/prefactura.pdf',
     ];

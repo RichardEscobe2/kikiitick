@@ -30,7 +30,7 @@ class OtpService
 
     private const SIEMPRE = ['contrasena'];
 
-    public function __construct(private readonly TelegramService $telegram) {}
+    public function __construct(private readonly TelegramBotService $telegram) {}
 
     public function canal(User $u): ?string
     {

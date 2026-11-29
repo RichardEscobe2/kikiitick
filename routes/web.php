@@ -26,6 +26,7 @@ use App\Http\Controllers\SolicitudOrganizadorController;
 use App\Http\Controllers\SuscripcionController;
 use App\Http\Controllers\TaquillaController;
 use App\Http\Controllers\TeatroController;
+use App\Http\Controllers\TelefonoController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -47,8 +48,8 @@ Route::prefix('api')->group(function () {
     Route::get('/cambios-expediente/{cambio}/descargar', [ExpedienteController::class, 'descargar'])
         ->whereNumber('cambio')->middleware(['signed', 'throttle:api-estandar'])->name('cambios-expediente.descargar');
 
-    // Webhook del bot de Telegram (público; autenticado por cabecera secreta).
-    Route::post('/telegram/webhook', [SeguridadCuentaController::class, 'webhook'])->middleware('throttle:webhook-pagos');
+    // Webhook del bot de Telegram (público y sin CSRF; autenticado por la cabecera secreta).
+    Route::post('/telegram/webhook', [TelefonoController::class, 'webhook'])->middleware('throttle:webhook-telegram');
 
     // 🗂️ Catálogos estáticos (categorías, fiscales, límites)
     Route::get('/catalogos', [CatalogoController::class, 'index'])->middleware('throttle:api-estandar');
@@ -144,8 +145,9 @@ Route::prefix('api')->group(function () {
         // 🔐 Códigos de seguridad, teléfono verificado y expediente vigente del organizador
         Route::get('/perfil/seguridad', [SeguridadCuentaController::class, 'estado']);
         Route::post('/perfil/codigo', [SeguridadCuentaController::class, 'enviarCodigo'])->middleware('throttle:otp-throttle');
-        Route::post('/perfil/telegram/vincular', [SeguridadCuentaController::class, 'vincular'])->middleware('throttle:otp-throttle');
-        Route::post('/perfil/telegram/confirmar', [SeguridadCuentaController::class, 'confirmar'])->middleware('throttle:otp-throttle');
+        Route::post('/perfil/telefono/iniciar-verificacion', [TelefonoController::class, 'iniciar'])->middleware('throttle:otp-throttle');
+        Route::get('/perfil/telefono/estado', [TelefonoController::class, 'estado'])->middleware('throttle:api-estandar');
+        Route::delete('/perfil/telefono', [TelefonoController::class, 'desvincular'])->middleware('throttle:otp-throttle');
         Route::get('/perfil/expediente', [ExpedienteController::class, 'show']);
         Route::post('/perfil/expediente/documento', [ExpedienteController::class, 'documento'])->middleware('throttle:cambio-contrasena');
         Route::post('/perfil/expediente/fiscales', [ExpedienteController::class, 'fiscales'])->middleware('throttle:cambio-contrasena');

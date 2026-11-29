@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdatePerfilRequest;
+use App\Models\TelefonoVerificacion;
 use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
 use App\Services\OtpService;
@@ -27,7 +28,8 @@ class UserController extends Controller
         $usuario->update($request->validated());
         // Un número nuevo no hereda la verificación del anterior.
         if ($usuario->telefono !== $telefonoAnterior) {
-            $usuario->forceFill(['telefono_verificado_at' => null, 'telegram_chat_id' => null])->save();
+            $usuario->forceFill(['telefono_verificado_at' => null, 'telegram_chat_id' => null, 'telegram_username' => null])->save();
+            TelefonoVerificacion::where('usuario_id', $usuario->id)->delete();
         }
 
         app(AuditoriaService::class)->registrar('AUDITORIA_PERFIL', 'Perfil actualizado', [
