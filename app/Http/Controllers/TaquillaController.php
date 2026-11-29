@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Taquilla;
 use App\Models\Teatro;
 use App\Models\User;
+use App\Rules\CorreoConDominio;
 use App\Services\AuditoriaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -164,7 +165,7 @@ class TaquillaController extends Controller
 
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_PERSONA],
-            'correo' => 'required|email|unique:usuarios,correo',
+            'correo' => ['bail', 'required', 'string', 'max:255', new CorreoConDominio, 'unique:usuarios,correo'],
             'taquilla_id' => 'nullable|exists:taquillas,id',
         ], [
             'nombre.regex' => self::MSG_NOMBRE_PERSONA,
@@ -241,7 +242,7 @@ class TaquillaController extends Controller
 
         $validated = $request->validate([
             'nombre' => ['sometimes', 'required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_PERSONA],
-            'correo' => 'sometimes|required|email|unique:usuarios,correo,'.$cajero->id,
+            'correo' => ['bail', 'sometimes', 'required', 'string', 'max:255', new CorreoConDominio, 'unique:usuarios,correo,'.$cajero->id],
             'taquilla_id' => 'nullable|exists:taquillas,id',
         ], [
             'nombre.regex' => self::MSG_NOMBRE_PERSONA,

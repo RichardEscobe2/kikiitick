@@ -7,6 +7,7 @@ use App\Http\Requests\RegistroRequest;
 use App\Http\Requests\SolicitudOrganizadorRequest;
 use App\Mail\CodigoVerificacionMail;
 use App\Models\User;
+use App\Rules\CorreoConDominio;
 use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
 use App\Services\CodigoCuentaService;
@@ -169,7 +170,7 @@ class AuthController extends Controller
     /** Reenvía el código de activación. Responde igual exista o no la cuenta; solo se envía si sigue pendiente. */
     public function enviarCodigo(Request $request)
     {
-        $correo = $request->validate(['correo' => 'required|string|email|max:255'])['correo'];
+        $correo = $request->validate(['correo' => ['bail', 'required', 'string', 'max:255', new CorreoConDominio]])['correo'];
 
         if ($espera = $this->codigos->reservarEnvio($correo, CodigoCuentaService::ACTIVACION)) {
             return response()->json($espera, 429);
@@ -244,7 +245,7 @@ class AuthController extends Controller
     public function forgotPassword(Request $request)
     {
         $request->validate([
-            'correo' => 'required|email|exists:usuarios,correo',
+            'correo' => ['bail', 'required', 'string', 'max:255', new CorreoConDominio, 'exists:usuarios,correo'],
         ], [
             'correo.exists' => 'No encontramos ninguna cuenta registrada con este correo electrónico.',
         ]);

@@ -7,8 +7,8 @@ import re
 
 from comun import BASE, api, consola_limpia, contexto, ejecutar, foto, login, ok, tinker
 
-ORG = "organizador@kikiitick.com"
-ADMIN = "admin@kikiitick.com"
+ORG = "ricardoescobedopereda+organizador@gmail.com"
+ADMIN = "ricardoescobedopereda+admin@gmail.com"
 SCAN = re.search(r'SCAN = r"""(.*?)"""', open(__file__.replace("fase23.py", "visual.py"), encoding="utf-8").read(), re.S).group(1)
 
 

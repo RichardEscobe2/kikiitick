@@ -4,14 +4,18 @@ namespace Database\Seeders;
 
 use App\Models\DatosFiscales;
 use App\Models\Evento;
+use App\Models\SolicitudDocumento;
+use App\Models\SolicitudOrganizador;
 use App\Models\Suscripcion;
 use App\Models\Taquilla;
 use App\Models\Teatro;
 use App\Models\User;
 use App\Services\EventoComercialService;
 use App\Services\LayoutRecintoService;
+use Dompdf\Dompdf;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class DatabaseSeeder extends Seeder
 {
@@ -20,11 +24,11 @@ class DatabaseSeeder extends Seeder
 
     /** @var list<array{0: string, 1: string, 2: string}> [correo, nombre, rol] — orden: admin, organizador, vendedor, cliente, acceso */
     public const USUARIOS_BASE = [
-        ['admin@kikiitick.com', 'Administrador KikiiTick', 'admin'],
-        ['organizador@kikiitick.com', 'Organizador Principal', 'organizador'],
-        ['vendedor@kikiitick.com', 'Cajero Taquilla', 'vendedor'],
-        ['cliente@kikiitick.com', 'Cliente Demo', 'cliente'],
-        ['acceso@kikiitick.com', 'Personal de Acceso', 'acceso'],
+        ['ricardoescobedopereda+admin@gmail.com', 'Administrador KikiiTick', 'admin'],
+        ['ricardoescobedopereda+organizador@gmail.com', 'Organizador Principal', 'organizador'],
+        ['ricardoescobedopereda+taquilla@gmail.com', 'Cajero Taquilla', 'vendedor'],
+        ['ricardoescobedopereda+cliente@gmail.com', 'Cliente Demo', 'cliente'],
+        ['ricardoescobedopereda+acceso@gmail.com', 'Personal de Acceso', 'acceso'],
     ];
 
     public function run(): void
@@ -113,6 +117,8 @@ class DatabaseSeeder extends Seeder
         ]);
         Teatro::where('usuario_id', $organizador->id)->update(['suscripcion_id' => $suscripcion->id]);
 
+        $this->crearExpediente($organizador, $admin, $suscripcion);
+
         // El organizador sembrado tiene datos fiscales en su perfil: una ampliación los hereda sin recapturar (RN-26).
         DatosFiscales::create([
             'usuario_id' => $organizador->id,
@@ -121,7 +127,7 @@ class DatabaseSeeder extends Seeder
             'regimen_fiscal' => '601',
             'codigo_postal' => '06000',
             'uso_cfdi' => 'G03',
-            'correo_facturacion' => 'facturacion@kikiitick.com',
+            'correo_facturacion' => $organizador->correo,
         ]);
 
         DatosFiscales::create([
@@ -290,6 +296,84 @@ class DatabaseSeeder extends Seeder
             $crear(3),
             $crear(4),
         ];
+    }
+
+    /**
+     * Expediente del organizador: su solicitud de alta ya aprobada (con los tres recintos y la suscripción) y documentos
+     * de demostración, claramente marcados como tales, en el disco privado.
+     */
+    private function crearExpediente(User $organizador, User $admin, Suscripcion $suscripcion): void
+    {
+        $recintos = Teatro::where('usuario_id', $organizador->id)->orderBy('id')->get();
+
+        $solicitud = SolicitudOrganizador::create([
+            'usuario_id' => $organizador->id,
+            'tipo_solicitud' => 'alta_organizador',
+            'estatus' => SolicitudOrganizador::APROBADA,
+            'razon_social' => 'Producciones Metropólitan SA de CV',
+            'rfc' => 'PMO010101AB1',
+            'regimen_fiscal' => '601',
+            'domicilio_fiscal' => 'Av. Independencia 90, Centro, CDMX',
+            'codigo_postal_fiscal' => '06000',
+            'representante_legal' => 'Representante de Demostración',
+            'telefono_contacto' => '5555123456',
+            'correo_facturacion' => $organizador->correo,
+            'monto_anual_cotizado' => $suscripcion->monto_anual,
+            'comision_porcentaje' => $suscripcion->comision_porcentaje,
+            'meses_contrato' => $suscripcion->meses_contrato,
+            'cotizada_at' => now(),
+            'cotizacion_vigente_hasta' => now()->addDays(15),
+            'aceptada_cliente_at' => now(),
+            'pago_reportado_at' => now(),
+            'pago_confirmado_at' => now(),
+            'pago_confirmado_por' => $admin->id,
+            'resuelta_at' => now(),
+        ]);
+        $suscripcion->update(['solicitud_id' => $solicitud->id]);
+
+        $renta = round((float) $suscripcion->monto_anual / max(1, $recintos->count()), 2);
+        foreach ($recintos as $teatro) {
+            $layout = $teatro->layoutActivo;
+            $solicitud->recintos()->create([
+                'nombre' => $teatro->nombre,
+                'ubicacion' => $teatro->ubicacion,
+                'ciudad' => $teatro->ciudad,
+                'capacidad_declarada' => $teatro->capacidad_total,
+                'filas' => $layout->filas,
+                'columnas' => $layout->columnas,
+                'tipo_escenario' => $layout->tipo_escenario,
+                'layout_json' => $layout->asientos()->orderBy('fila_idx')->orderBy('col_idx')->get()
+                    ->map(fn ($a) => ['fila' => $a->fila_idx, 'columna' => $a->col_idx, 'tipo' => $a->tipo])->all(),
+                'renta_anual_cotizada' => $renta,
+                'estatus_revision' => 'aprobado',
+                'teatro_generado_id' => $teatro->id,
+            ]);
+        }
+
+        foreach (['constancia_fiscal', 'identificacion_oficial', 'acta_constitutiva', 'contrato', 'comprobante_pago'] as $tipo) {
+            $nombre = "demostracion_{$tipo}.pdf";
+            $ruta = "solicitudes/{$solicitud->id}/{$nombre}";
+            $pdf = new Dompdf;
+            $pdf->loadHtml('<h1>Documento de demostración · sin validez</h1><p>KikiiTick · '.str_replace('_', ' ', $tipo).'</p>');
+            $pdf->render();
+            $contenido = (string) $pdf->output();
+            Storage::disk('local')->put($ruta, $contenido);
+
+            SolicitudDocumento::create([
+                'solicitud_id' => $solicitud->id,
+                'tipo' => $tipo,
+                'disco' => 'local',
+                'ruta' => $ruta,
+                'nombre_original' => $nombre,
+                'mime' => 'application/pdf',
+                'tamano_bytes' => strlen($contenido),
+                'subido_por' => in_array($tipo, ['contrato'], true) ? $admin->id : $organizador->id,
+                'estatus' => 'verificado',
+                'verificado_at' => now(),
+                'revisado_por' => $admin->id,
+                'revisado_at' => now(),
+            ]);
+        }
     }
 
     /** Zonas comerciales por recinto (nombre → rango de filas). Se aplican a cada evento del recinto. */

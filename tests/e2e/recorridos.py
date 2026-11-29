@@ -29,7 +29,7 @@ BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8000")
 OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-recorridos")
 os.makedirs(OUT, exist_ok=True)
 PASSWORD = "KikiiTick#2026"
-CLIENTE = "cliente@kikiitick.com"
+CLIENTE = "ricardoescobedopereda+cliente@gmail.com"
 ruido = ("401", "Unauthorized", "Failed to load resource", "net::ERR", "404 (Not Found)")
 
 _src = open(os.path.join(os.path.dirname(__file__), "visual.py"), encoding="utf-8").read()

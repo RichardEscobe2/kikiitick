@@ -8,6 +8,11 @@ return [
     'otp' => env('KIKITICK_OTP', 'auto'),
 
     /*
+    | Exigir que el dominio de cada correo capturado tenga registro MX (consulta DNS). En `testing` no se usa la red.
+    */
+    'verificar_mx' => filter_var(env('KIKITICK_VERIFICAR_MX', env('APP_ENV') !== 'testing'), FILTER_VALIDATE_BOOL),
+
+    /*
     | Horas naturales que KikiiTick se compromete a tardar en cotizar una solicitud (SLA que ve el admin).
     */
     'sla_cotizacion_horas' => (int) env('KIKITICK_SLA_COTIZACION_HORAS', 24),

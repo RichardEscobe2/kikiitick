@@ -7,10 +7,10 @@ import re
 
 from comun import BASE, PASSWORD, api, consola_limpia, contexto, ejecutar, foto, login, ok, tinker
 
-CAJERO = "vendedor@kikiitick.com"
-ORG = "organizador@kikiitick.com"
-ADMIN = "admin@kikiitick.com"
-CLIENTE = "cliente@kikiitick.com"
+CAJERO = "ricardoescobedopereda+taquilla@gmail.com"
+ORG = "ricardoescobedopereda+organizador@gmail.com"
+ADMIN = "ricardoescobedopereda+admin@gmail.com"
+CLIENTE = "ricardoescobedopereda+cliente@gmail.com"
 SCAN = re.search(r'SCAN = r"""(.*?)"""', open(__file__.replace("fase24.py", "visual.py"), encoding="utf-8").read(), re.S).group(1)
 
 

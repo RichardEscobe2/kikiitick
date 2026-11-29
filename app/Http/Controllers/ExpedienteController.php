@@ -7,6 +7,7 @@ use App\Exceptions\SolicitudOrganizadorException;
 use App\Models\CambioExpediente;
 use App\Models\SolicitudOrganizador;
 use App\Rules\ArchivoDocumentoReal;
+use App\Rules\CorreoConDominio;
 use App\Services\ExpedienteService;
 use App\Services\OtpService;
 use App\Services\SolicitudDocumentoService;
@@ -62,7 +63,7 @@ class ExpedienteController extends Controller
             'domicilio_fiscal' => ['nullable', 'string', 'max:500'],
             'codigo_postal_fiscal' => ['nullable', 'digits:5'],
             'representante_legal' => ['nullable', 'string', 'max:255'],
-            'correo_facturacion' => ['nullable', 'email', 'max:255'],
+            'correo_facturacion' => ['nullable', 'string', 'max:255', new CorreoConDominio],
             'codigo' => ['nullable', 'string', 'size:6'],
         ]);
 

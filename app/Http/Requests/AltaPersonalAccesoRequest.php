@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\CorreoConDominio;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,7 +26,7 @@ class AltaPersonalAccesoRequest extends FormRequest
     {
         return [
             'nombre' => ['required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE],
-            'correo' => ['required', 'email', 'max:255', 'unique:usuarios,correo'],
+            'correo' => ['bail', 'required', 'string', 'max:255', new CorreoConDominio, 'unique:usuarios,correo'],
             // Un admin da de alta a nombre de un organizador; el organizador lo hace a su propio nombre.
             'organizador_id' => [Rule::requiredIf(fn () => $this->user()?->esAdmin()), 'nullable', Rule::exists('usuarios', 'id')->where('rol', 'organizador')],
         ];

@@ -11,7 +11,7 @@ import tempfile
 
 from comun import BASE, api, consola_limpia, contexto, ejecutar, foto, login, ok, tinker
 
-ORGANIZADOR = "organizador@kikiitick.com"
+ORGANIZADOR = "ricardoescobedopereda+organizador@gmail.com"
 
 
 def flujo(browser):

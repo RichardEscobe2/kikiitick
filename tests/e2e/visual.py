@@ -22,8 +22,8 @@ BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8000")
 OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-visual")
 os.makedirs(OUT, exist_ok=True)
 PASSWORD = "KikiiTick#2026"
-USUARIOS = {"admin": "admin@kikiitick.com", "organizador": "organizador@kikiitick.com", "vendedor": "vendedor@kikiitick.com",
-            "acceso": "acceso@kikiitick.com", "cliente": "cliente@kikiitick.com"}
+USUARIOS = {"admin": "ricardoescobedopereda+admin@gmail.com", "organizador": "ricardoescobedopereda+organizador@gmail.com", "vendedor": "ricardoescobedopereda+taquilla@gmail.com",
+            "acceso": "ricardoescobedopereda+acceso@gmail.com", "cliente": "ricardoescobedopereda+cliente@gmail.com"}
 
 # (rol, ruta, layout, ¿pantalla nueva (auditable completa en oscuro)?)
 RUTAS = [

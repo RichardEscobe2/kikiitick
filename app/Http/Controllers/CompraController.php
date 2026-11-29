@@ -11,6 +11,7 @@ use App\Models\DetalleVenta;
 use App\Models\Evento;
 use App\Models\Prefactura;
 use App\Models\Venta;
+use App\Rules\CorreoConDominio;
 use App\Services\AuditoriaService;
 use App\Services\CompraService;
 use App\Services\MercadoPagoService;
@@ -518,7 +519,7 @@ class CompraController extends Controller
             // de confirmación es su ÚNICA forma de recibir el folio/detalle de sus
             // boletos fuera del recibo físico impreso en el momento, así que ya no es
             // opcional.
-            'cliente_email' => 'required|email',
+            'cliente_email' => ['bail', 'required', 'string', 'max:255', new CorreoConDominio],
         ]);
 
         // 🛡️ Alcance (R-02): el cajero vende desde su taquilla activa y solo eventos de su organizador. Va ANTES del

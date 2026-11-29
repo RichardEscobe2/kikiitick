@@ -22,7 +22,7 @@ BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8000")
 OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-consolas")
 os.makedirs(OUT, exist_ok=True)
 PASSWORD = "KikiiTick#2026"
-USUARIOS = {"admin": "admin@kikiitick.com", "organizador": "organizador@kikiitick.com", "vendedor": "vendedor@kikiitick.com", "acceso": "acceso@kikiitick.com"}
+USUARIOS = {"admin": "ricardoescobedopereda+admin@gmail.com", "organizador": "ricardoescobedopereda+organizador@gmail.com", "vendedor": "ricardoescobedopereda+taquilla@gmail.com", "acceso": "ricardoescobedopereda+acceso@gmail.com"}
 ruido = ("401", "Unauthorized", "Failed to load resource", "net::ERR", "404 (Not Found)", "403 (Forbidden)")
 SCAN = re.search(r'SCAN = r"""(.*?)"""', open(os.path.join(os.path.dirname(__file__), "visual.py"), encoding="utf-8").read(), re.S).group(1)
 

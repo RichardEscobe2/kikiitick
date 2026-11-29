@@ -125,7 +125,7 @@ def recorrer(browser, tema, ancho):
     # ── Alta B2B con el Navbar completo ──────────────────
     ctx, page = contexto(browser, ancho, 900 if ancho > 600 else 800)
     preparar(page, tema)
-    login(page, "cliente@kikiitick.com")
+    login(page, "ricardoescobedopereda+cliente@gmail.com")
     page.goto(f"{BASE}/solicitud/nueva", wait_until="networkidle")
     ok(page.locator('[data-layout="onboarding"]').count() == 1, f"Alta B2B [{etiqueta}]: layout onboarding")
     # En móvil las subvistas muestran «Regresar» y el título en lugar de la marca.

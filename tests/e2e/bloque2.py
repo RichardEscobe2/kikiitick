@@ -259,7 +259,7 @@ def compra_en_telefono(browser):
 def recintos_en_telefono(browser):
     for ancho in (360, 390, 1440):
         ctx, page = contexto(browser, ancho, 800 if ancho < 768 else 900)
-        entrar(page, "organizador@kikiitick.com", PASSWORD)
+        entrar(page, "ricardoescobedopereda+organizador@gmail.com", PASSWORD)
         page.goto(f"{BASE}/organizador/recintos", wait_until="networkidle")
         page.wait_for_selector('[data-testid="recinto"]')
         n = page.locator('[data-testid="recinto"]').count()

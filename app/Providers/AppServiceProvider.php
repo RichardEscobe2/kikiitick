@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Listeners\RegistrarEnvioSmtp;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -35,6 +38,9 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->isProduction()) {
             config(['app.debug' => false]);
         }
+
+        // Constancia de que el servidor SMTP aceptó cada correo.
+        Event::listen(MessageSent::class, RegistrarEnvioSmtp::class);
 
         // Login y registro: límite por IP Y por IP+correo (un atacante no puede probar muchas contraseñas de UNA cuenta
         // repartiéndolas, ni agotar el contador de otras cuentas de la misma IP).

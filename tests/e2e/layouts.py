@@ -28,11 +28,11 @@ os.makedirs(OUT, exist_ok=True)
 PASSWORD = "KikiiTick#2026"
 
 USUARIOS = {
-    "admin": "admin@kikiitick.com",
-    "organizador": "organizador@kikiitick.com",
-    "vendedor": "vendedor@kikiitick.com",
-    "acceso": "acceso@kikiitick.com",
-    "cliente": "cliente@kikiitick.com",
+    "admin": "ricardoescobedopereda+admin@gmail.com",
+    "organizador": "ricardoescobedopereda+organizador@gmail.com",
+    "vendedor": "ricardoescobedopereda+taquilla@gmail.com",
+    "acceso": "ricardoescobedopereda+acceso@gmail.com",
+    "cliente": "ricardoescobedopereda+cliente@gmail.com",
 }
 HOME = {"admin": "/admin/solicitudes", "organizador": "/organizador/dashboard", "vendedor": "/pos", "acceso": "/puerta", "cliente": "/"}
 
@@ -156,7 +156,7 @@ with sync_playwright() as p:
             # Consolas de administración (Fase 4): usuarios paginados y bandeja de solicitudes.
             page.goto(f"{BASE}/admin/usuarios", wait_until="networkidle")
             page.wait_for_timeout(500)
-            ok("admin@kikiitick.com" in page.inner_text("main"), "admin: /admin/usuarios debe listar usuarios con la API paginada")
+            ok("ricardoescobedopereda+admin@gmail.com" in page.inner_text("main"), "admin: /admin/usuarios debe listar usuarios con la API paginada")
             ok(page.locator("main h1", has_text="Usuarios").count() > 0, "admin: /admin/usuarios debe mostrar su título")
             page.goto(f"{BASE}/admin/solicitudes", wait_until="networkidle")
             ok(page.locator("main h1", has_text="Solicitudes de organizador").count() > 0, "admin: /admin/solicitudes debe mostrar la bandeja")

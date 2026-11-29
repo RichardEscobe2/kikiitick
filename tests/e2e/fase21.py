@@ -12,7 +12,7 @@ import time
 from comun import BASE, PASSWORD, RAIZ, api, consola_limpia, contexto, ejecutar, foto, login, ok, tinker, codigo_correo
 
 SCAN = re.search(r'SCAN = r"""(.*?)"""', open(__file__.replace("fase21.py", "visual.py"), encoding="utf-8").read(), re.S).group(1)
-CLIENTE = "cliente@kikiitick.com"
+CLIENTE = "ricardoescobedopereda+cliente@gmail.com"
 FISCALES = {"razon_social": "Eventos SA", "rfc": "EVE010101AB1", "regimen_fiscal": "601 General de Ley Personas Morales", "domicilio_fiscal": "Calle 1, CDMX",
             "codigo_postal_fiscal": "06000", "representante_legal": "Ana Lopez", "telefono_contacto": "5512345678", "correo_facturacion": "f@eventos.mx", "descripcion": "Conciertos de rock"}
 

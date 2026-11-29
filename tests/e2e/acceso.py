@@ -30,7 +30,7 @@ def comprar(page, evento, n):
 def flujo(browser):
     # Comprador con boletos de dos eventos
     c_ctx, cli = contexto(browser)
-    login(cli, "cliente@kikiitick.com")
+    login(cli, "ricardoescobedopereda+cliente@gmail.com")
     comprar(cli, 1, 3)
     comprar(cli, 2, 1)
     boletos = [(b, o["evento"]["id"]) for o in api(cli, "GET", "/api/mis-boletos")[1] for b in o["boletos"]]
@@ -42,7 +42,7 @@ def flujo(browser):
 
     # Personal de puerta
     p_ctx, pta = contexto(browser)
-    login(pta, "acceso@kikiitick.com")
+    login(pta, "ricardoescobedopereda+acceso@gmail.com")
     pta.goto(f"{BASE}/puerta", wait_until="networkidle")
     ok(pta.locator('[data-layout="sitio"]').count() == 1, "la puerta usa OperacionSitioLayout")
     pta.wait_for_function("() => document.querySelector('#ev').options.length > 1", timeout=10000)

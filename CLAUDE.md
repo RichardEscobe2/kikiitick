@@ -10,7 +10,7 @@ Local (no Docker; `.env` from `.env.example` uses SQLite):
 
 ```bash
 composer setup                      # install, .env, key, migrate, npm install, build
-php artisan migrate --seed          # exactly 5 users, one per role, all with password `KikiiTick#2026`: admin@ / organizador@ / vendedor@ (box-office cashier, tied to the organizer's taquilla) / acceso@ (gate staff) / cliente@kikiitick.com (+ 3 venues, one an arena 360°, and 4 published events)
+php artisan migrate --seed          # exactly 5 verified users, one per role, all with password `KikiiTick#2026`: Gmail aliases `…+admin`, `…+organizador`, `…+taquilla` (box-office cashier, tied to the organizer's taquilla), `…+acceso`, `…+cliente` (see `DatabaseSeeder::USUARIOS_BASE`) (+ 3 venues, one an arena 360°, 7 published events, and the organizer's approved file with demo documents). The seeder deletes every other user
 php artisan serve                   # API + SPA shell on :8000
 npm run dev                         # Vite HMR (needed when editing resources/js)
 npm run build                       # required after JS/Vue changes if not running `npm run dev`
@@ -29,7 +29,7 @@ CI (`.github/workflows/ci.yml`, on `main` and `kikitiick_9no`) runs PHPStan and 
 
 Docker (`docker compose --env-file .env.docker up -d --build`, plantilla `.env.docker.example`) runs **3 containers**: `db` (MariaDB 12.3, volume `mariadb_data`, 3306 only on `127.0.0.1:3307`), `backend` (PHP-FPM + `queue:work` + `schedule:work` under supervisord; `entrypoint.sh` waits for the DB, runs `migrate --force` and caches config in production) and `frontend` (Nginx with the compiled Vue assets, `/storage/*` and FastCGI proxy to `backend:9000`, security rules in `docker/nginx/default.conf`). One `Dockerfile` with two targets (`backend`, `frontend`); code is **baked into the image**, so changes need `docker compose --env-file .env.docker up -d --build`. App on http://localhost:8080. Seed: `docker compose --env-file .env.docker exec backend php artisan migrate:fresh --seed --force`. The `app` image is a `--no-dev` build, so it has no PHPUnit.
 
-Mail: the Docker stack has no mail container (`MAIL_MAILER=log` in `.env.docker.example`); set `MAIL_MAILER=smtp` with your provider for real delivery. Local dev uses the `log` mailer by default (`.env.example`). Changing one's own password **always** requires a one-time code (`OtpService`: 6 digits, hashed in cache, 10 min, 5 attempts, 60 s between resends), sent by mail (and Telegram if linked) via `POST /api/perfil/codigo`; in production a `log` mailer does not count as delivery (503 `otp_sin_canal`), so real or sandbox SMTP is required.
+Mail: the Docker stack has no mail container (`MAIL_MAILER=log` in `.env.docker.example`); production sends through Gmail SMTP (`MAIL_SCHEME=smtp`, port 587, app password only in `.env.docker`) and logs the server's `250 2.0.0` acceptance (`RegistrarEnvioSmtp`). Local dev uses the `log` mailer by default (`.env.example`). Every captured e-mail must belong to a domain with an MX record (`CorreoConDominio` + `VerificadorDominioCorreo`, `KIKITICK_VERIFICAR_MX`, off in tests). Changing one's own password **always** requires a one-time code (`OtpService`: 6 digits, hashed in cache, 10 min, 5 attempts, 60 s between resends), sent by mail (and Telegram if linked) via `POST /api/perfil/codigo`; in production a `log` mailer does not count as delivery (503 `otp_sin_canal`), so real or sandbox SMTP is required.
 
 ## Architecture
 

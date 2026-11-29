@@ -32,6 +32,8 @@
         <env name="DB_URL" value=""/>
         <!-- Las pruebas nunca usan el token real de Mercado Pago que pueda haber en .env. -->
         <env name="MERCADOPAGO_ACCESS_TOKEN" value="" force="true"/>
+        <!-- Sin red: no se consulta el DNS ni se usa el SMTP del .env. -->
+        <env name="KIKITICK_VERIFICAR_MX" value="false" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

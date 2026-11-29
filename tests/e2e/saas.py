@@ -8,8 +8,8 @@ import re
 
 from comun import BASE, OUT, consola_limpia, contexto, ejecutar, foto, login, ok, tinker
 
-CLIENTE = "cliente@kikiitick.com"
-ADMIN = "admin@kikiitick.com"
+CLIENTE = "ricardoescobedopereda+cliente@gmail.com"
+ADMIN = "ricardoescobedopereda+admin@gmail.com"
 RENTA_UNO, RENTA_DOS, COMISION = 1000, 500, 12   # COMISION: porcentaje del precio (RN-21, tope 12 %)
 
 

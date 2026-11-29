@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Rules;
 
+use App\Services\VerificadorDominioCorreo;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Validator;
@@ -30,6 +31,13 @@ class CorreoConDominio implements ValidationRule
 
         if (! $formatoValido) {
             $fail(self::MENSAJE);
+
+            return;
+        }
+
+        // Antes de cualquier envío: el dominio debe tener servidor de correo.
+        if (config('kikitick.verificar_mx') && ! app(VerificadorDominioCorreo::class)->recibeCorreo($correo)) {
+            $fail('El dominio «'.substr((string) strrchr($correo, '@'), 1).'» no existe o no recibe correo. Revisa la dirección.');
         }
     }
 }
