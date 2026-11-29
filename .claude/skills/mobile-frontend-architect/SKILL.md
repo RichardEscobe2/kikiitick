@@ -15,6 +15,7 @@ Complementa `vue-best-practices`. El proyecto usa **JavaScript** con `<script se
 
 ## 2. Navegación por rol
 - **Barra inferior** (`Components/BottomTabBar.vue`, datos en `config/navMovil.js`): `fixed bottom-0 inset-x-0`, `pb-[env(safe-area-inset-bottom)]`, `backdrop-blur-md`, **máximo 5** pestañas, icono + texto, `aria-current="page"` en la activa. Un juego por rol: invitado, cliente, organizador, vendedor (cajero), acceso (puerta) y admin. El menú ofrece; el permiso lo sigue decidiendo el servidor.
+- **Cliente: exactamente 3 pestañas, `Explorar`, `Boletos` y `Perfil`.** «Solicitar ser organizador» y «Mis solicitudes» se ofrecen en una tarjeta de filas con «›» dentro de `Perfil`; sus pantallas mantienen activa la pestaña `Perfil` y muestran «←», que sin historial regresa a `Perfil`.
 - Se oculta en pantallas inmersivas con barra de acción propia (`meta.sinBarra: true`: evento, pago y venta en taquilla). El layout reserva su altura con la clase `con-barra-inferior`.
 - **Barra superior** `h-14 sticky top-0`: en subvistas muestra botón «Regresar» (←) de 44×44 y el título (`meta.tituloMovil`); en las raíces de cada pestaña, el título de la vista. La portada (`/`) muestra el selector de ubicación (ver 5.6).
 

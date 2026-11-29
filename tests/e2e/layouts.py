@@ -188,6 +188,39 @@ with sync_playwright() as p:
     page.screenshot(path=f"{OUT}/backoffice_movil_perfil.png")
     ctx.close()
 
+    # Cliente en móvil: 3 pestañas; las solicitudes se abren desde Perfil y mantienen esa pestaña activa.
+    ctx = browser.new_context(viewport={"width": 375, "height": 800})
+    page = ctx.new_page()
+    page.goto(f"{BASE}/login", wait_until="networkidle")
+    page.fill('input[type="email"]', USUARIOS["cliente"])
+    page.fill('input[type="password"]', PASSWORD)
+    page.click('button[type="submit"]')
+    page.wait_for_url(lambda u: urlparse(u).path != "/login", timeout=10000)
+    page.wait_for_load_state("networkidle")
+    barra = page.locator('[data-testid="barra-inferior"] a')
+    etiquetas = [t.strip() for t in barra.all_inner_texts()]
+    ok(etiquetas == ["Explorar", "Boletos", "Perfil"], f"móvil cliente: 3 pestañas {etiquetas}")
+    page.click('[data-testid="barra-inferior"] a[href="/perfil"]')
+    page.wait_for_selector('[data-testid="mas-opciones"]')
+    filas = [t.strip() for t in page.locator('[data-testid="mas-opciones"] a').all_inner_texts()]
+    ok(filas == ["Solicitar ser organizador", "Mis solicitudes"], f"móvil cliente: accesos en Perfil {filas}")
+    page.click('[data-testid="mas-opciones"] a[href="/mis-solicitudes"]')
+    page.wait_for_url("**/mis-solicitudes")
+    page.wait_for_load_state("networkidle")
+    activa = page.locator('[data-testid="barra-inferior"] a[aria-current="page"]').inner_text().strip()
+    ok(activa == "Perfil", f"móvil cliente: en Mis solicitudes sigue activa Perfil ({activa})")
+    ok(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "móvil cliente: sin scroll horizontal en Mis solicitudes")
+    page.screenshot(path=f"{OUT}/cliente_movil_solicitudes.png")
+    page.click('[data-testid="regresar"]')
+    page.wait_for_url("**/perfil")
+    ok(ruta(page) == "/perfil", "móvil cliente: «←» regresa a Perfil")
+    otra = ctx.new_page()  # pestaña nueva: enlace directo, sin historial
+    otra.goto(f"{BASE}/mis-solicitudes", wait_until="networkidle")
+    otra.click('[data-testid="regresar"]')
+    otra.wait_for_url("**/perfil")
+    ok(ruta(otra) == "/perfil", "móvil cliente: «←» desde un enlace directo lleva a Perfil")
+    ctx.close()
+
     # Modo oscuro del backoffice
     ctx, page = login(browser, "admin")
     page.goto(f"{BASE}/admin/solicitudes", wait_until="networkidle")

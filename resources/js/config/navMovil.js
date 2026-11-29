@@ -1,4 +1,4 @@
-import { Building2, Compass, DoorOpen, Inbox, LayoutDashboard, LogIn, Receipt, ScrollText, Store, Ticket, UserPlus, UserRound, Users, FileText } from 'lucide-vue-next';
+import { Building2, Compass, DoorOpen, Inbox, LayoutDashboard, LogIn, Receipt, ScrollText, Store, Ticket, UserPlus, UserRound, Users } from 'lucide-vue-next';
 
 /**
  * Pestañas de la barra inferior móvil por rol (máximo 5). Solo ofrece destinos: el permiso lo decide el servidor.
@@ -15,8 +15,8 @@ export const PESTANAS_MOVIL = {
     cliente: [
         { label: 'Explorar', to: '/', icon: Compass },
         { label: 'Boletos', to: '/mis-boletos', icon: Ticket },
-        { label: 'Solicitudes', to: '/mis-solicitudes', icon: FileText, tambien: ['/solicitud'] },
-        PERFIL,
+        // «Mis solicitudes» y el alta como organizador se abren desde Perfil.
+        { ...PERFIL, tambien: ['/mis-solicitudes', '/solicitud'] },
     ],
     organizador: [
         { label: 'Inicio', to: '/organizador/dashboard', icon: LayoutDashboard },

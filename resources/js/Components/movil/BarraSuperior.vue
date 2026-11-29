@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft } from 'lucide-vue-next';
 import SelectorUbicacion from './SelectorUbicacion.vue';
 import { homeParaRol } from '../../config/navConfig';
-import { pestanasPara } from '../../config/navMovil';
+import { pestanaActiva, pestanasPara } from '../../config/navMovil';
 import { useAuth } from '../../composables/useAuth';
 
 /** Parte izquierda de la barra superior en móvil: ubicación en la portada; en el resto, título de la vista y, en subvistas, «Regresar». */
@@ -15,9 +15,10 @@ const { isAuthenticated, userRole } = useAuth();
 const esSubvista = computed(() => route.path !== '/' && !pestanasPara(isAuthenticated.value, userRole.value).some((p) => p.to === route.path));
 const titulo = computed(() => route.meta.tituloMovil ?? route.meta.titulo ?? route.meta.migas?.at(-1)?.label ?? 'KikiiTick');
 
+// Sin historial (enlace directo) se vuelve a la pestaña que contiene la pantalla.
 const regresar = () => {
   if (window.history.state?.back) router.back();
-  else router.push(homeParaRol(userRole.value));
+  else router.push(pestanaActiva(pestanasPara(isAuthenticated.value, userRole.value), route.path) ?? homeParaRol(userRole.value));
 };
 </script>
 
