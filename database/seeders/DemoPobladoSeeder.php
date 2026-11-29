@@ -78,7 +78,7 @@ class DemoPobladoSeeder extends DatabaseSeeder
         $organizador = $this->cuenta(self::ORGANIZADOR, 'Espectáculos del Valle', 'organizador', ['estatus_organizador' => 'aprobado', 'telefono' => '5555987654']);
 
         $foro = $this->crearRecinto($organizador, [
-            'nombre' => 'Foro Valle de Texcoco', 'ubicacion' => 'Calle Nezahualcóyotl 215, Centro, Texcoco', 'ciudad' => 'Texcoco', 'telefono' => '595 100 2000',
+            'nombre' => 'La Teatrería', 'ubicacion' => 'Tabasco 152, Roma Norte, Cuauhtémoc, CDMX', 'ciudad' => 'Ciudad de México', 'telefono' => '595 100 2000',
             'filas_totales' => 12, 'asientos_por_fila' => 18, 'pasillos_slots' => [5, 12], 'posicion_escenario' => 'arriba',
         ], [
             ['nombre_zona' => 'Diamante', 'nivel_proximidad' => '1x', 'fila_inicio' => 'A', 'fila_fin' => 'C'],
@@ -86,7 +86,7 @@ class DemoPobladoSeeder extends DatabaseSeeder
             ['nombre_zona' => 'General', 'nivel_proximidad' => '3x', 'fila_inicio' => 'I', 'fila_fin' => 'L'],
         ]);
         $arena = $this->crearRecinto($organizador, [
-            'nombre' => 'Arena Chimalhuacán', 'ubicacion' => 'Av. del Peñón 40, Chimalhuacán', 'ciudad' => 'Chimalhuacán', 'telefono' => '55 5800 3000',
+            'nombre' => 'Arena López Mateos', 'ubicacion' => 'C. Emilio Cárdenas 28, Tlalnepantla Centro, Méx.', 'ciudad' => 'Tlalnepantla', 'telefono' => '55 5800 3000',
             'filas_totales' => 14, 'asientos_por_fila' => 16, 'pasillos_slots' => [], 'posicion_escenario' => 'centro',
         ], [
             ['nombre_zona' => 'Ringside', 'nivel_proximidad' => '1x', 'fila_inicio' => 'A', 'fila_fin' => 'D'],
@@ -122,7 +122,7 @@ class DemoPobladoSeeder extends DatabaseSeeder
         $plan = [
             [$foro, 'Noche de Boleros', 'Concierto', -21, 72, '1511671782779-c97d3d27a1d4', $foroP],
             [$arena, 'Función Estelar de Box', 'Deportes', -12, 66, '1549719386-74dfcbf7dbed', $arenaP],
-            [$foro, 'Comedia en el Foro', 'StandUp', -4, 58, '1585699324551-f6c309eedeca', $foroP],
+            [$foro, 'Comedia en La Teatrería', 'StandUp', -4, 58, '1585699324551-f6c309eedeca', $foroP],
             [$foro, 'Festival de Jazz del Valle', 'Festival', 6, 41, '1415201364774-f6f0bb35f28f', $foroP],
             [$arena, 'Lucha Libre: Revancha', 'Deportes', 11, 34, '1517649763962-0c623066013b', $arenaP],
             [$foro, 'Teatro Infantil: El Principito', 'Infantil', 19, 22, '1503095396549-807759245b35', $foroP],

@@ -39,7 +39,7 @@ class DatabaseSeeder extends Seeder
             $organizador,
             [
                 'nombre' => 'Teatro Metropólitan',
-                'ubicacion' => 'Av. Independencia 90, Centro, CDMX',
+                'ubicacion' => 'Av. Independencia 90, Colonia Centro, Cuauhtémoc, CDMX',
                 'ciudad' => 'Ciudad de México',
                 'telefono' => '55 5512 3456',
                 'filas_totales' => 15,
@@ -58,7 +58,7 @@ class DatabaseSeeder extends Seeder
             $organizador,
             [
                 'nombre' => 'Arena Neza',
-                'ubicacion' => 'Av. Chimalhuácatl s/n, Nezahualcóyotl',
+                'ubicacion' => 'Av. Carmelo Pérez 368, Villada, Nezahualcóyotl, Méx.',
                 'ciudad' => 'Nezahualcóyotl',
                 'telefono' => '55 5790 1100',
                 'filas_totales' => 18,
@@ -73,12 +73,12 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $auditorioAmtzcalli = $this->crearRecinto(
+        $foroShakespeare = $this->crearRecinto(
             $organizador,
             [
-                'nombre' => 'Auditorio Amtzcalli',
-                'ubicacion' => 'Av. Juárez s/n, Centro, Texcoco',
-                'ciudad' => 'Texcoco',
+                'nombre' => 'Foro Shakespeare',
+                'ubicacion' => 'Zamora 7, Colonia Condesa, Cuauhtémoc, CDMX',
+                'ciudad' => 'Ciudad de México',
                 'telefono' => '595 954 1100',
                 'filas_totales' => 12,
                 'asientos_por_fila' => 16,
@@ -197,7 +197,7 @@ class DatabaseSeeder extends Seeder
         );
 
         $this->crearEvento(
-            $auditorioAmtzcalli,
+            $foroShakespeare,
             [
                 'titulo' => 'Conferencia Magna: Inteligencia Artificial 2026',
                 'subtitulo' => 'Tendencias de IA aplicada a la industria',
@@ -215,7 +215,7 @@ class DatabaseSeeder extends Seeder
         );
 
         $this->crearEvento(
-            $auditorioAmtzcalli,
+            $foroShakespeare,
             [
                 'titulo' => 'Noche de Stand Up: Alex Fernández y amigos',
                 'subtitulo' => 'Una noche de risas con cinco comediantes',

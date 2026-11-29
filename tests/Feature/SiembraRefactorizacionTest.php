@@ -42,6 +42,10 @@ class SiembraRefactorizacionTest extends TestCase
         $this->assertSame('25.00', $susc->comision_por_boleto, 'coincide con la comisión que ya usan los eventos sembrados');
         $this->assertSame(3, Teatro::where('usuario_id', $org->id)->count());
         $this->assertSame(3, Teatro::where('suscripcion_id', $susc->id)->count());
+        $this->assertSame(
+            ['Arena Neza', 'Foro Shakespeare', 'Teatro Metropólitan'],
+            Teatro::where('usuario_id', $org->id)->orderBy('nombre')->pluck('nombre')->all(),
+        );
     }
 
     public function test_siembra_incluye_personal_de_acceso_del_organizador_y_datos_fiscales_del_cliente(): void

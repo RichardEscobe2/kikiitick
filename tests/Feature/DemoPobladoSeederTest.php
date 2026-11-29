@@ -54,6 +54,10 @@ class DemoPobladoSeederTest extends TestCase
         $eventos = Evento::whereIn('teatro_id', $recintos)->get();
 
         $this->assertCount(2, $recintos);
+        $this->assertSame(
+            ['Arena López Mateos' => 'Tlalnepantla', 'La Teatrería' => 'Ciudad de México'],
+            Teatro::whereIn('id', $recintos)->orderBy('nombre')->pluck('ciudad', 'nombre')->all(),
+        );
         $this->assertSame(['activo' => 5, 'finalizado' => 3], $eventos->countBy('estatus')->sortKeys()->all());
         $ventas = Venta::whereIn('evento_id', $eventos->pluck('id'));
         $this->assertGreaterThan(30, (clone $ventas)->where('estatus_pago', 'pagado')->whereNotNull('vendido_por_usuario_id')->count());
