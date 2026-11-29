@@ -178,6 +178,10 @@
     @variant escritorio { padding-bottom: 0; }
 }
 
+/* Entrada de una sub-pantalla (drill-down) en móvil */
+@keyframes entrada-lateral { from { opacity: 0; transform: translateX(1rem); } }
+@utility entrada-lateral { animation: entrada-lateral 150ms ease-out; }
+
 /* Física nativa: sin rebote ni recarga por arrastre, y sin destello al tocar */
 @layer base {
     html, body { overscroll-behavior-y: none; }

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { CircleCheck, Mail } from 'lucide-vue-next';
+import AccionesFormulario from './AccionesFormulario.vue';
 import InputContrasena from '../ui/InputContrasena.vue';
 import FormField from '../ui/FormField.vue';
 import RequisitosContrasena from '../ui/RequisitosContrasena.vue';
@@ -96,7 +97,7 @@ async function guardar() {
   <div data-testid="form-contrasena">
     <p class="mb-3 text-xs font-bold uppercase tracking-wide text-ink-muted" data-testid="paso-otp">Paso {{ paso }} de 2</p>
 
-    <div v-if="paso === 1" class="space-y-4">
+    <div v-if="paso === 1" class="space-y-4 escritorio:max-w-md">
       <p v-if="ok" role="status" class="flex items-start gap-2 rounded-xl bg-brand-soft p-3 text-sm font-semibold text-brand-text"><CircleCheck class="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {{ ok }}</p>
       <p class="text-sm text-ink-muted">Para proteger tu cuenta te enviaremos un código de 6 dígitos a tu correo registrado<template v-if="user?.telefono_verificado_at"> y, si vinculaste Telegram, también ahí</template>.</p>
       <p class="flex min-w-0 items-center gap-2 rounded-xl bg-surface-low p-3 text-sm font-bold text-ink">
@@ -111,6 +112,7 @@ async function guardar() {
 
     <form v-else class="space-y-4" novalidate @submit.prevent="guardar">
       <p v-if="aviso" role="status" class="rounded-xl bg-surface-low p-3 text-sm text-ink">{{ aviso }} Vence en 10 minutos.</p>
+      <div class="grid items-start gap-4 lg:grid-cols-2">
       <FormField v-slot="{ id, describedby, invalid }" label="Contraseña actual" requerido :error="errores.contrasena_actual">
         <InputContrasena :id="id" v-model="f.contrasena_actual" autocomplete="current-password" :aria-invalid="invalid" :aria-describedby="describedby" />
       </FormField>
@@ -124,10 +126,13 @@ async function guardar() {
       <FormField v-slot="{ id, describedby, invalid }" label="Confirmar nueva contraseña" requerido :error="errores.contrasena_confirmation">
         <InputContrasena :id="id" v-model="f.contrasena_confirmation" autocomplete="new-password" :aria-invalid="invalid" :aria-describedby="describedby" />
       </FormField>
+      </div>
 
-      <p v-if="fallo" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ fallo }}</p>
-      <button type="submit" class="btn-primary min-h-12 w-full text-sm" :disabled="enviando">{{ enviando ? 'Guardando…' : 'Actualizar contraseña' }}</button>
-      <button type="button" data-testid="reenviar-otp" class="min-h-11 w-full text-sm font-semibold text-brand-text hover:underline disabled:cursor-default disabled:text-ink-muted disabled:no-underline" :disabled="pidiendo || restan > 0" @click="pedirCodigo">{{ textoReenviar }}</button>
+      <button type="button" data-testid="reenviar-otp" class="min-h-11 w-full text-sm font-semibold text-brand-text hover:underline disabled:cursor-default disabled:text-ink-muted disabled:no-underline escritorio:w-auto" :disabled="pidiendo || restan > 0" @click="pedirCodigo">{{ textoReenviar }}</button>
+      <AccionesFormulario>
+        <p v-if="fallo" role="alert" class="escritorio:mr-auto text-sm font-semibold text-danger dark:text-rose-300">{{ fallo }}</p>
+        <button type="submit" class="btn-primary min-h-12 w-full text-sm escritorio:w-auto escritorio:px-6" :disabled="enviando">{{ enviando ? 'Guardando…' : 'Actualizar contraseña' }}</button>
+      </AccionesFormulario>
     </form>
   </div>
 </template>

@@ -116,32 +116,72 @@ def recorrer(browser, ids, t, ancho):
     foto(page, f"b2-confirmacion-pendiente-{t}-{ancho}")
     consola_limpia(page, f"Confirmación [{e}]")
 
-    # ── Perfil ──────────────────────────────────────────
+    perfil(page, e, t, ancho)
+    ctx.close()
+
+
+def perfil(page, e, t, ancho):
+    """Móvil: cuenta → sub-pantalla con «←». Escritorio: maestro-detalle en 2 columnas. Sin modales en ningún caso."""
+    movil = ancho < 768
     page.goto(f"{BASE}/perfil", wait_until="networkidle")
     page.wait_for_selector('[data-testid="identidad"]')
-    ok(page.locator("main form, main input, main select").count() == 0 and page.locator('[role="dialog"]').count() == 0, f"Perfil [{e}]: sin formularios abiertos")
     ok(page.locator('[data-testid="correo-verificado"]').count() == 1, f"Perfil [{e}]: insignia «Correo verificado»")
-    page.click('[data-testid="opcion-compras"]')
-    ok(page.locator('[data-testid="resumen-compras"] [data-testid="ordenes"]').inner_text().strip() == "1", f"Perfil [{e}]: resumen de compras (1 orden pagada)")
-    page.click('[role="dialog"] button[aria-label="Cerrar"]')
-    for opcion in ("datos", "contrasena", "fiscales"):
-        page.click(f'[data-testid="opcion-{opcion}"]')
-        hoja = page.locator('[role="dialog"]')
-        hoja.wait_for()
-        caja = hoja.bounding_box()
-        alto = page.viewport_size["height"]
-        abajo = abs(caja["y"] + caja["height"] - alto) <= 2
-        ok(abajo if ancho < 768 else not abajo, f"Perfil [{e}]: «{opcion}» abre {'hoja inferior' if ancho < 768 else 'modal centrado'}")
-        sin_desborde(page, f"Perfil [{e}] {opcion}")
-        foto(page, f"b2-perfil-{opcion}-{t}-{ancho}")
-        page.click('[role="dialog"] button[aria-label="Cerrar"]')
+    if movil:
+        ok(page.locator("main form, main input, main select").count() == 0, f"Perfil [{e}]: la cuenta no tiene formularios")
+        ok(page.locator("[data-metrica]").count() == 3, f"Perfil [{e}]: 3 tarjetas rápidas")
+        ok(page.eval_on_selector('[data-testid="avatar"]', "a => Math.round(a.getBoundingClientRect().width)") == 72, f"Perfil [{e}]: avatar de 72 px")
+        ok(page.eval_on_selector_all('[data-testid^="opcion-"]', "l => l.every(f => f.getBoundingClientRect().height >= 56)"), f"Perfil [{e}]: filas de 56 px o más")
+    else:
+        lateral = page.locator('[data-testid="menu-lateral"]').bounding_box()
+        panel = page.locator('[data-testid="panel-seccion"]').bounding_box()
+        ok(round(lateral["width"]) == 320 and panel["x"] >= lateral["x"] + lateral["width"] and abs(panel["y"] - lateral["y"]) <= 2, f"Perfil [{e}]: 2 columnas (panel de 320 px + contenido)")
+        ok(980 <= panel["x"] + panel["width"] - lateral["x"] <= 1000, f"Perfil [{e}]: contenedor max-w-5xl")
+    sin_desborde(page, f"Perfil [{e}]")
+    foto(page, f"b2-perfil-{t}-{ancho}")
+
+    for slug in ("datos", "seguridad", "fiscales", "compras"):
+        if movil:
+            page.goto(f"{BASE}/perfil", wait_until="networkidle")
+        page.click(f'[data-testid="opcion-{slug}"]')
+        page.wait_for_url(f"**/perfil/{slug}")
+        page.wait_for_selector(f'[data-seccion="{slug}"]')
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(250)
+        ok(page.locator('[role="dialog"]').count() == 0, f"Perfil [{e}]: «{slug}» sin modal ni hoja")
+        if movil:
+            ok(page.locator('[data-testid="perfil-raiz"], [data-testid="barra-inferior"]').count() == 0, f"Perfil [{e}]: «{slug}» a pantalla completa")
+            cab = page.locator('[data-testid="regresar"]').bounding_box()
+            page.evaluate("scrollTo(0, document.body.scrollHeight)")
+            page.wait_for_timeout(150)
+            ok(cab["height"] >= 44 and abs(page.locator('[data-testid="regresar"]').bounding_box()["y"] - cab["y"]) <= 1, f"Perfil [{e}]: «{slug}» con cabecera fija y «←»")
+            boton = page.locator('[data-testid="acciones-formulario"] button[type="submit"]')
+            if boton.count():
+                page.evaluate("scrollTo(0, 0)")
+                page.wait_for_timeout(150)
+                caja = boton.bounding_box()
+                ok(caja["y"] + caja["height"] <= page.viewport_size["height"] + 1, f"Perfil [{e}]: «{slug}» con la acción principal visible")
+        else:
+            ok(page.locator('[data-testid="menu-lateral"]').count() == 1 and page.locator(f'[data-testid="opcion-{slug}"][aria-current="page"]').count() == 1, f"Perfil [{e}]: «{slug}» activa en el panel")
+        if slug == "compras":
+            ok(page.locator('[data-testid="resumen-compras"] [data-testid="ordenes"]').inner_text().strip() == "1", f"Perfil [{e}]: resumen de compras (1 orden pagada)")
+        sin_desborde(page, f"Perfil [{e}] {slug}")
+        foto(page, f"b2-perfil-{slug}-{t}-{ancho}")
+        if movil:
+            page.click('[data-testid="regresar"]')
+            page.wait_for_url(lambda u: u.endswith("/perfil"))
+            ok(page.locator('[data-testid="perfil-raiz"]').count() == 1, f"Perfil [{e}]: «←» regresa a la cuenta desde «{slug}»")
     perf = page.inner_text("body")
     for humo in ("69-B", "Fecha de nacimiento", "Google Auth", "Sesiones activas", "2FA", "Anexo 20", "PAC"):
         ok(humo.lower() not in perf.lower(), f"Perfil [{e}]: sin «{humo}»")
-    sin_desborde(page, f"Perfil [{e}]")
-    foto(page, f"b2-perfil-{t}-{ancho}")
     consola_limpia(page, f"Perfil [{e}]")
-    ctx.close()
+
+
+def perfil_telefonos(browser):
+    for ancho in (360, 390):
+        ctx, page = contexto(browser, ancho, 800)
+        entrar(page, CORREO, CLAVE)
+        perfil(page, f"light/{ancho}", "light", ancho)
+        ctx.close()
 
 
 def checkout(browser, ids):
@@ -159,8 +199,7 @@ def checkout(browser, ids):
 def contrasena(browser):
     ctx, page = contexto(browser)
     entrar(page, CORREO, CLAVE)
-    page.goto(f"{BASE}/perfil", wait_until="networkidle")
-    page.click('[data-testid="opcion-contrasena"]')
+    page.goto(f"{BASE}/perfil/seguridad", wait_until="networkidle")
     f = page.locator('[data-testid="form-contrasena"]')
     ok(f.locator("input").count() == 0, "Perfil: el paso 1 solo ofrece enviar el código")
     f.locator('[data-testid="enviar-otp"]').click()
@@ -213,6 +252,7 @@ def principal(browser):
     for t in ("claro", "oscuro"):
         for ancho in (375, 1440):
             recorrer(browser, ids, t, ancho)
+    perfil_telefonos(browser)
     contrasena(browser)
 
 

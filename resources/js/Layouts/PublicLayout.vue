@@ -12,7 +12,7 @@ import BannerReservaActiva from '../Components/reserva/BannerReservaActiva.vue';
     <BannerReservaActiva />
 
     <!-- pb-16 en móvil deja espacio a la BottomTabBar fija (se oculta en md+, mismo breakpoint). -->
-    <main class="con-barra-inferior flex flex-1 flex-col">
+    <main class="flex flex-1 flex-col" :class="$route.meta.seccion ? '' : 'con-barra-inferior'">
       <router-view />
     </main>
 

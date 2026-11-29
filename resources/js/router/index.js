@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
 import { homeParaRol } from '../config/navConfig';
 import { sinSolicitudAbierta } from './guards';
+import { rutasPerfil } from '../config/perfil';
 
 /*
  * Rutas anidadas por LAYOUT (plan 17, §4 capa 4). Cada layout es un registro padre con una ruta interna única
@@ -37,7 +38,7 @@ const routes = [
             { path: '/verificar-codigo', name: 'VerificarCodigo', component: () => import('../Views/VerifyCode.vue'), meta: { guestOnly: true } },
             { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { guestOnly: true } },
             { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { guestOnly: true } },
-            { path: '/perfil', name: 'Perfil', component: () => import('../Views/Perfil.vue'), meta: { tituloMovil: 'Mi perfil', requiresAuth: true } },
+            ...rutasPerfil(() => import('../Views/Perfil.vue')),
             // Textos legales públicos (se abren en pestaña nueva desde los formularios).
             { path: '/terminos', name: 'Terminos', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Términos y Condiciones de Uso de KikiiTick', subtitulo: 'Para compradores y usuarios de la plataforma', secciones: TERMINOS_USO }, meta: { tituloMovil: 'Términos'} },
             { path: '/contrato-organizadores', name: 'ContratoOrganizadores', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Contrato de Prestación de Servicios de Boletaje y Gestión de Recintos', subtitulo: 'Para organizadores de eventos', secciones: CONTRATO_ORGANIZADORES, conVersion: true }, meta: {} },

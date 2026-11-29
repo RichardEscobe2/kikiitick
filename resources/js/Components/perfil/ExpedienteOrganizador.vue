@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { ArrowLeft, Download, Eye, FileText, Pencil, RefreshCw } from 'lucide-vue-next';
 import FormField from '../ui/FormField.vue';
 import CodigoSeguridad from './CodigoSeguridad.vue';
+import AccionesFormulario from './AccionesFormulario.vue';
 import { useApi } from '../../composables/useApi';
 import { useNativo } from '../../composables/useNativo';
 import { ACCEPT_DOCUMENTO, validarArchivo } from '../../utils/documentos';
@@ -86,20 +87,22 @@ const enviarFiscales = () => enviar(() => api.post('/api/perfil/expediente/fisca
         <input type="file" :accept="ACCEPT_DOCUMENTO" class="field" aria-label="Archivo nuevo (PDF, JPG o PNG)" @change="elegir" />
         <CodigoSeguridad v-if="otp" v-model="codigo" proposito="expediente" />
         <p v-if="error" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ error }}</p>
-        <button type="submit" class="btn-primary min-h-12 w-full text-sm" :disabled="trabajando || !archivo">Enviar a revisión</button>
+        <AccionesFormulario><button type="submit" class="btn-primary min-h-12 w-full text-sm escritorio:w-auto escritorio:px-6" :disabled="trabajando || !archivo">Enviar a revisión</button></AccionesFormulario>
       </form>
 
       <form v-else class="space-y-3" @submit.prevent="enviarFiscales">
         <h3 class="font-bold text-ink">Datos fiscales del expediente</h3>
-        <FormField v-for="[campo, etiqueta] in CAMPOS" :key="campo" v-slot="{ id }" :label="etiqueta"><input :id="id" v-model="f[campo]" class="field" :type="campo === 'correo_facturacion' ? 'email' : 'text'" :inputmode="campo === 'codigo_postal_fiscal' ? 'numeric' : undefined" maxlength="255" /></FormField>
+        <div class="grid gap-3 lg:grid-cols-2">
+          <FormField v-for="[campo, etiqueta] in CAMPOS" :key="campo" v-slot="{ id }" :label="etiqueta"><input :id="id" v-model="f[campo]" class="field" :type="campo === 'correo_facturacion' ? 'email' : 'text'" :inputmode="campo === 'codigo_postal_fiscal' ? 'numeric' : undefined" maxlength="255" /></FormField>
+        </div>
         <CodigoSeguridad v-if="otp" v-model="codigo" proposito="expediente" />
         <p v-if="error" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ error }}</p>
-        <button type="submit" class="btn-primary min-h-12 w-full text-sm" :disabled="trabajando">Enviar a revisión</button>
+        <AccionesFormulario><button type="submit" class="btn-primary min-h-12 w-full text-sm escritorio:w-auto escritorio:px-6" :disabled="trabajando">Enviar a revisión</button></AccionesFormulario>
       </form>
     </template>
 
     <template v-else-if="e">
-    <ul class="mt-3 divide-y divide-line/50">
+    <ul class="divide-y divide-line/50">
       <li v-for="d in e.documentos" :key="d.id" data-testid="documento-vigente" class="flex min-w-0 items-center gap-2 py-3">
         <FileText class="size-5 shrink-0 text-brand-text" aria-hidden="true" />
         <div class="min-w-0 flex-1">
@@ -122,7 +125,7 @@ const enviarFiscales = () => enviar(() => api.post('/api/perfil/expediente/fisca
     </div>
 
     <ul v-if="e.cambios.length" class="mt-3 space-y-1 text-xs">
-      <li v-for="c in e.cambios.slice(0, 4)" :key="c.id" class="flex min-w-0 items-center justify-between gap-2"><span class="truncate text-ink-muted">{{ c.etiqueta }}<template v-if="c.motivo_rechazo"> · {{ c.motivo_rechazo }}</template></span><span :class="ETIQUETA[c.estatus]?.[1]" class="shrink-0">{{ ETIQUETA[c.estatus]?.[0] }}</span></li>
+      <li v-for="c in e.cambios.slice(0, 4)" :key="c.id" class="flex min-w-0 items-center justify-between gap-2"><span class="min-w-0 break-words text-ink-muted">{{ c.etiqueta }}<template v-if="c.motivo_rechazo"> · {{ c.motivo_rechazo }}</template></span><span :class="ETIQUETA[c.estatus]?.[1]" class="shrink-0">{{ ETIQUETA[c.estatus]?.[0] }}</span></li>
     </ul>
 
     </template>

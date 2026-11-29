@@ -69,7 +69,7 @@ onMounted(async () => {
           <div v-if="vigentes.datos[k]" class="min-w-0"><dt class="text-xs text-ink-muted">{{ etiqueta }}</dt><dd class="break-words text-ink">{{ vigentes.datos[k] }}</dd></div>
         </template>
       </dl>
-      <p class="text-xs text-ink-muted">Los usaremos tal cual en tu ampliación. ¿Cambió algo? <router-link to="/perfil" class="font-bold text-brand-text underline">Actualízalo en Mi perfil</router-link> antes de continuar.</p>
+      <p class="text-xs text-ink-muted">Los usaremos tal cual en tu ampliación. ¿Cambió algo? <router-link to="/perfil/fiscales" class="font-bold text-brand-text underline">Actualízalo en Mi perfil</router-link> antes de continuar.</p>
     </section>
 
     <p v-if="sinDatos" data-testid="sin-datos-fiscales" role="status" class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">

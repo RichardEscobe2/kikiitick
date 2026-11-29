@@ -2,6 +2,7 @@
 import { reactive, ref, watch } from 'vue';
 import { CircleCheck } from 'lucide-vue-next';
 import FormField from '../ui/FormField.vue';
+import AccionesFormulario from './AccionesFormulario.vue';
 import VerificarTelefono from './VerificarTelefono.vue';
 import { useApi } from '../../composables/useApi';
 import { useAuth } from '../../composables/useAuth';
@@ -57,6 +58,7 @@ watch(personal, () => { okPersonal.value = ''; });
 <template>
   <div>
     <form data-testid="form-personal" class="space-y-4" novalidate @submit.prevent="guardarPersonal">
+      <div class="grid gap-4 lg:grid-cols-2">
         <FormField v-slot="{ id, describedby, invalid }" label="Nombre completo" requerido :error="errPersonal.nombre">
           <input :id="id" :value="personal.nombre" type="text" autocomplete="name" class="field" :aria-invalid="invalid" :aria-describedby="describedby"
             @keydown="onKeydownNombre" @input="personal.nombre = sanearNombre($event.target.value)" />
@@ -66,10 +68,13 @@ watch(personal, () => { okPersonal.value = ''; });
             @keydown="onKeydownTelefono" @input="personal.telefono = sanearTelefono($event.target.value)" />
         </FormField>
 
-        <p v-if="falloPersonal" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ falloPersonal }}</p>
-        <p v-if="okPersonal" role="status" class="flex items-center gap-1.5 text-sm font-semibold text-cta dark:text-emerald-300"><CircleCheck class="size-4" aria-hidden="true" /> {{ okPersonal }}</p>
-        <button type="submit" class="btn-primary min-h-12 w-full text-sm" :disabled="guardandoPersonal">{{ guardandoPersonal ? 'Guardando…' : 'Guardar datos personales' }}</button>
+      </div>
+      <AccionesFormulario>
+        <p v-if="falloPersonal" role="alert" class="escritorio:mr-auto text-sm font-semibold text-danger dark:text-rose-300">{{ falloPersonal }}</p>
+        <p v-if="okPersonal" role="status" class="escritorio:mr-auto flex items-center gap-1.5 text-sm font-semibold text-cta dark:text-emerald-300"><CircleCheck class="size-4" aria-hidden="true" /> {{ okPersonal }}</p>
+        <button type="submit" class="btn-primary min-h-12 w-full text-sm escritorio:w-auto escritorio:px-6" :disabled="guardandoPersonal">{{ guardandoPersonal ? 'Guardando…' : 'Guardar datos personales' }}</button>
+      </AccionesFormulario>
     </form>
-    <VerificarTelefono v-if="user?.telefono" />
+    <VerificarTelefono v-if="user?.telefono" class="escritorio:max-w-md" />
   </div>
 </template>

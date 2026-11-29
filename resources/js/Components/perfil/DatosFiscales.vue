@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref, watch } from 'vue';
 import { CircleCheck } from 'lucide-vue-next';
 import FormField from '../ui/FormField.vue';
+import AccionesFormulario from './AccionesFormulario.vue';
 import { useApi } from '../../composables/useApi';
 import { MENSAJE_CORREO, PATRON_CORREO } from '../../composables/useSaneoFormulario';
 
@@ -76,7 +77,8 @@ onMounted(async () => {
     <p class="text-sm text-ink-muted">
       Se usan cuando marcas «Requiero factura» al comprar. Registramos tu solicitud de factura con estos datos; no se emite automáticamente al pagar.
     </p>
-    <form data-testid="form-fiscal" class="mt-4 grid gap-4" novalidate @submit.prevent="guardarFiscal">
+    <form data-testid="form-fiscal" class="mt-4 space-y-4" novalidate @submit.prevent="guardarFiscal">
+      <div class="grid gap-4 lg:grid-cols-2">
         <FormField v-slot="{ id, describedby, invalid }" label="RFC" requerido :error="errFiscal.rfc" ayuda="12 caracteres (moral) o 13 (física)">
           <input :id="id" v-model="fiscal.rfc" type="text" maxlength="13" autocomplete="off" class="field uppercase" :aria-invalid="invalid" :aria-describedby="describedby" @input="fiscal.rfc = fiscal.rfc.toUpperCase().replace(/[^A-ZÑ&0-9]/g, '')" />
         </FormField>
@@ -102,11 +104,12 @@ onMounted(async () => {
           <input :id="id" v-model="fiscal.correo_facturacion" type="email" autocomplete="email" class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
         </FormField>
 
-        <div class="space-y-3">
-          <p v-if="falloFiscal" role="alert" class="text-sm font-semibold text-danger dark:text-rose-300">{{ falloFiscal }}</p>
-          <p v-if="okFiscal" role="status" class="flex items-center gap-1.5 text-sm font-semibold text-cta dark:text-emerald-300"><CircleCheck class="size-4" aria-hidden="true" /> {{ okFiscal }}</p>
-          <button type="submit" class="btn-primary min-h-12 w-full text-sm" :disabled="guardandoFiscal">{{ guardandoFiscal ? 'Guardando…' : tieneFiscales ? 'Actualizar datos fiscales' : 'Guardar datos fiscales' }}</button>
-        </div>
+      </div>
+      <AccionesFormulario>
+        <p v-if="falloFiscal" role="alert" class="escritorio:mr-auto text-sm font-semibold text-danger dark:text-rose-300">{{ falloFiscal }}</p>
+        <p v-if="okFiscal" role="status" class="escritorio:mr-auto flex items-center gap-1.5 text-sm font-semibold text-cta dark:text-emerald-300"><CircleCheck class="size-4" aria-hidden="true" /> {{ okFiscal }}</p>
+        <button type="submit" class="btn-primary min-h-12 w-full text-sm escritorio:w-auto escritorio:px-6" :disabled="guardandoFiscal">{{ guardandoFiscal ? 'Guardando…' : tieneFiscales ? 'Actualizar datos fiscales' : 'Guardar datos fiscales' }}</button>
+      </AccionesFormulario>
     </form>
   </div>
 </template>

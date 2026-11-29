@@ -89,13 +89,19 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 - En catálogos visuales, buscador, «Filtros» y el interruptor Filas/Cuadrícula (44×44) comparten **una sola fila** (ranura `acciones` de `BarraFiltros`). La preferencia se recuerda en `localStorage`.
 - La cuadrícula usa `grid-cols-2 gap-3`: portada 4:3, estado flotante, título en 2 líneas, fecha corta, ocupación y toda la tarjeta abre la hoja de acciones.
 
-### 5.11 Pantalla de Perfil tipo Ajustes Nativos (Settings Menu Pattern)
-- **Prohibido** apilar abiertos en «Mi Perfil» los formularios editables (datos personales, contraseña, datos fiscales, expediente). Vale para **escritorio y móvil/app**: es la excepción a «la vista de escritorio no cambia».
-- Orden: **cabecera de identidad compacta** (avatar con iniciales, nombre, correo, insignia del rol), **tarjetas agrupadas de opciones** y «Cerrar sesión» al pie.
-- Cada opción es una fila táctil de `min-h-[52px]` (icono, título, subtítulo con el estado real y chevron «›») que abre su sección bajo demanda con `ui/ModalBase.vue`: hoja inferior en móvil/app, modal centrado en escritorio.
-- Escritorio: una sola columna centrada (`max-w-2xl`). Móvil/app: tarjetas a todo el ancho.
-- El subtítulo no inventa estados: mientras carga dice «Cargando…» y, si la consulta falla, lo dice.
-- Las acciones que cambian credenciales usan un flujo propio por pasos (contraseña: pedir código OTP → confirmar), y el código nunca llega en la respuesta del API.
+### 5.11 Arquitectura de Perfil Nativo y Master-Detail
+Vale para **escritorio y móvil/app** (excepción a «la vista de escritorio no cambia»). Prohibido: una columna angosta centrada con vacío a los lados, modales o hojas inferiores para los formularios de perfil, y varios formularios abiertos a la vez. Las secciones se definen una sola vez (`config/perfil.js`) y cada una tiene su ruta (`/perfil/{datos|seguridad|fiscales|expediente|compras}`), con sus roles.
+
+**Móvil / App Android (`< 768px`): Profile Hero + sub-pantallas drill-down**
+- La raíz (`/perfil`) tiene una **cabecera visual de cuenta** (`perfil/HeroCuenta.vue`: avatar de `72px` —iniciales de 64 px con borde de marca—, nombre, correo, insignias de rol y verificación) y una **banda de 2–3 tarjetas métricas tocables** según el rol, con datos reales («…» mientras cargan, «—» si fallan).
+- Debajo, grupos de filas estilo iOS/Material 3 (`min-h-[56px]`, icono en contenedor redondeado de color suave, título, subtítulo dinámico, «›») y «Cerrar sesión».
+- Tocar una opción abre una **sub-pantalla a pantalla completa**: oculta el menú raíz y la barra inferior (`meta.sinBarra`), usa la barra superior fija con «←» y el título de la sección (el gesto/botón «Atrás» regresa), entra con `entrada-lateral` (150 ms) y fija la acción principal al pie con `perfil/AccionesFormulario.vue`.
+
+**Escritorio (`>= 768px`): maestro-detalle en 2 columnas**
+- Contenedor `max-w-5xl`: **panel lateral `w-80`** (`perfil/MenuLateral.vue`: identidad con fondo de marca, menú vertical con fondo tintado y barra en la sección activa, accesos del rol y «Cerrar sesión» separado) + **panel de contenido `flex-1`**.
+- La sección activa se pinta a la derecha (por defecto, datos personales) con encabezado descriptivo, insignias de estado reales y campos en `lg:grid-cols-2`.
+
+**Siempre:** las acciones que cambian credenciales usan un flujo por pasos (contraseña: pedir código OTP → confirmar) y el código nunca llega en la respuesta del API.
 
 ## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**

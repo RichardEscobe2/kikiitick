@@ -88,7 +88,7 @@ describe('EventoCheckout', () => {
     it('requiere_factura: deshabilitado sin datos fiscales (con enlace al perfil) y se envía cuando los hay', async () => {
         let w = await montar({ fiscales: null });
         expect(w.find('input[type="checkbox"]').attributes('disabled')).toBeDefined();
-        expect(w.find('a[data-to="/perfil"]').exists()).toBe(true);
+        expect(w.find('a[data-to="/perfil/fiscales"]').exists()).toBe(true);
 
         api.post.mockResolvedValue({ venta_id: 1, init_point: 'https://mp.test/x' });
         w = await montar({ fiscales: { rfc: 'XAXX010101000' } });

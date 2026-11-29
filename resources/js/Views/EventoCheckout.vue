@@ -186,7 +186,7 @@ onMounted(async () => {
             <span class="text-ink">Requiero factura</span>
           </label>
           <p v-if="!tieneDatosFiscales" class="ml-6 mt-1 text-xs text-ink-muted">
-            Para solicitar factura registra tus <router-link to="/perfil" class="font-semibold text-brand-text underline">datos fiscales</router-link>.
+            Para solicitar factura registra tus <router-link to="/perfil/fiscales" class="font-semibold text-brand-text underline">datos fiscales</router-link>.
           </p>
           <p v-else-if="requiereFactura" class="ml-6 mt-1 text-xs text-ink-muted">Registraremos tu solicitud de factura con los datos de tu perfil.</p>
         </div>
