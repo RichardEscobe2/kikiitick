@@ -8,7 +8,7 @@ import { useNativo } from './useNativo';
  */
 export const CLAVE_CONSENTIMIENTO = 'kikiitick_cookie_consent';
 /** Datos del dispositivo que solo se guardan con permiso de preferencias. */
-export const CLAVES_PREFERENCIA = ['kikiitick_selected_city', 'kikiitick_org_events_view', 'kikiitick.eventos.vista'];
+export const CLAVES_PREFERENCIA = ['kikiitick_selected_city', 'kikiitick_org_events_view', 'kikiitick.eventos.vista', 'kikiitick_pos_view'];
 
 const leer = () => {
     try {

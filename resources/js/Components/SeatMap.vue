@@ -35,42 +35,42 @@
       >
         <div class="p-4">
           <!-- Cuadrícula del plano: el escenario, los pasillos y los espacios vacíos vienen dibujados en el propio plano -->
-          <div v-if="!hayEscenarioEnGrid" class="mb-5 mx-auto w-2/3 max-w-xs py-1.5 text-center text-[10px] font-black tracking-[0.3em] text-amber-800 dark:text-amber-200 bg-gradient-to-b from-amber-300 to-amber-200 rounded-b-[2rem] shadow-card">ESCENARIO</div>
+          <div v-if="!hayEscenarioEnGrid" data-testid="franja-escenario" title="Escenario" class="mx-auto mb-4 w-2/3 max-w-xs" :class="FRANJA" :style="rotuloEscenario">Escenario</div>
           <div class="space-y-2 flex flex-col items-center">
-            <div v-for="(asientosFila, filaNombre) in filas" :key="filaNombre" class="flex items-center gap-2">
-              <span class="w-6 text-xs font-bold text-ink-muted text-center uppercase shrink-0 font-mono">{{ rotulo(filaNombre) }}</span>
+            <div v-for="fila in plano" :key="fila.nombre" class="flex items-center gap-2" :data-fila-escenario="fila.franja ? '' : undefined">
+              <span class="w-6 text-xs font-bold text-ink-muted text-center uppercase shrink-0 font-mono">{{ rotulo(fila.nombre) }}</span>
               <div class="flex items-center gap-1.5">
-                <template v-for="asiento in asientosFila" :key="asiento.id">
-                  <div
-                    v-if="asiento.tipo === 'escenario'"
-                    class="w-8 h-8 shrink-0 rounded-md bg-seat-stage text-gray-950 text-[8px] font-black flex items-center justify-center"
-                    title="Escenario"
-                  >ESC</div>
-                  <div v-else-if="asiento.es_pasillo" class="w-8 h-8 shrink-0" :title="asiento.tipo === 'pasillo' ? 'Pasillo' : ''"></div>
+                <template v-for="(tramo, i) in fila.tramos" :key="i">
+                  <!-- Escenario frontal: franja delgada que no se parece a una butaca. -->
+                  <div v-if="tramo.escenario && fila.franja" data-testid="franja-escenario" title="Escenario" class="shrink-0" :class="FRANJA" :style="{ ...rotuloEscenario, width: ancho(tramo.n) }">Escenario</div>
+                  <!-- Escenario central (arena 360°): un solo bloque continuo en su lugar. -->
+                  <div v-else-if="tramo.escenario" data-testid="bloque-escenario" title="Escenario" class="-my-1 flex h-10 shrink-0 items-center justify-center border-x border-amber-500/30 bg-amber-400/15 font-bold uppercase leading-none tracking-widest text-amber-800 dark:text-amber-200"
+                    :class="[fila.primera ? 'rounded-t-xl border-t' : '', fila.ultima ? 'rounded-b-xl border-b' : '']" :style="{ fontSize: rotuloEscenario.fontSize, width: ancho(tramo.n) }"><span v-if="fila.rotulada" class="truncate">Escenario</span></div>
+                  <div v-else-if="tramo.asiento.es_pasillo || tramo.asiento.tipo === 'vacio'" class="w-8 shrink-0" :class="fila.franja ? 'h-3.5' : 'h-8'" :title="tramo.asiento.tipo === 'pasillo' ? 'Pasillo' : ''"></div>
                   <button
                     v-else
                     type="button"
-                    @click="alClicAsiento(asiento)"
-                    :disabled="!puedeSeleccionar(asiento)"
-                    :aria-pressed="estaSeleccionado(asiento.id)"
-                    :aria-label="tituloAsiento(asiento)"
-                    :title="tituloAsiento(asiento)"
-                    :style="colorDisponible(asiento)"
+                    @click="alClicAsiento(tramo.asiento)"
+                    :disabled="!puedeSeleccionar(tramo.asiento)"
+                    :aria-pressed="estaSeleccionado(tramo.asiento.id)"
+                    :aria-label="tituloAsiento(tramo.asiento)"
+                    :title="tituloAsiento(tramo.asiento)"
+                    :style="colorDisponible(tramo.asiento)"
                     :class="[
                       'w-8 h-8 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 transition-all',
-                      atenuado(asiento) ? 'opacity-25' : '',
-                      estaSeleccionado(asiento.id)
+                      atenuado(tramo.asiento) ? 'opacity-25' : '',
+                      estaSeleccionado(tramo.asiento.id)
                         ? 'bg-seat-selected text-white shadow-lg ring-2 ring-surface outline outline-2 outline-brand z-10 scale-110 cursor-pointer'
-                        : asiento.estatus === 'reservado'
+                        : tramo.asiento.estatus === 'reservado'
                           ? 'bg-seat-held text-amber-900 border border-seat-held-border cursor-not-allowed'
-                          : asiento.estatus !== 'disponible'
+                          : tramo.asiento.estatus !== 'disponible'
                             ? 'bg-seat-sold text-ink-muted border border-line cursor-not-allowed'
                             : 'hover:brightness-110 hover:scale-110 hover:shadow-md cursor-pointer',
                     ]"
-                  >{{ asiento.estatus === 'vendido' ? '✕' : asiento.numero }}</button>
+                  >{{ tramo.asiento.estatus === 'vendido' ? '✕' : tramo.asiento.numero }}</button>
                 </template>
               </div>
-              <span class="w-6 text-xs font-bold text-ink-muted text-center uppercase shrink-0 font-mono">{{ rotulo(filaNombre) }}</span>
+              <span class="w-6 text-xs font-bold text-ink-muted text-center uppercase shrink-0 font-mono">{{ rotulo(fila.nombre) }}</span>
             </div>
           </div>
         </div>
@@ -100,7 +100,7 @@
         <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-selected"></span> Seleccionado</span>
         <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-held border border-seat-held-border"></span> En reserva</span>
         <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-sold border border-line text-[9px] text-ink-muted flex items-center justify-center">✕</span> Ocupado</span>
-        <span v-if="hayEscenarioEnGrid" class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-seat-stage"></span> Escenario</span>
+        <span v-if="hayEscenarioEnGrid" class="inline-flex items-center gap-1.5"><span class="h-2 w-5 rounded-b-full border border-amber-500/40 bg-amber-400/30"></span> Escenario</span>
       </div>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span v-for="z in zonas" :key="z.id" class="inline-flex items-center gap-2 font-medium text-ink bg-surface-low border border-line/50 rounded-full pl-2 pr-3 py-1">
@@ -129,8 +129,11 @@ const props = defineProps({
 });
 const emit = defineEmits(['toggle']);
 const esMovil = useEsMovil();
-// Butaca de 32 px × 1.4 ≈ 45 px: en el teléfono el plano abre con áreas táctiles completas y se recorre con el dedo.
-const ZOOM_TACTIL = 1.4;
+// En el teléfono el plano abre completo a lo ancho (puede quedar bajo 50 %); para tocar con comodidad se acerca con «+».
+const ZOOM_MINIMO = { movil: 0.3, escritorio: 0.5 };
+const FRANJA = 'flex items-center justify-center overflow-hidden rounded-t-md rounded-b-[2rem] border border-amber-500/40 bg-gradient-to-b from-amber-400/40 to-amber-400/5 font-bold uppercase leading-none tracking-widest text-amber-800 dark:text-amber-200';
+// Ancho de un tramo de n celdas: 32 px por celda y 6 px entre celdas.
+const ancho = (n) => `${n * 32 + (n - 1) * 6}px`;
 
 // Resaltar una zona solo atenúa las demás: no cambia qué se puede elegir.
 const zonaResaltada = ref(null);
@@ -148,6 +151,29 @@ const filas = computed(() => {
   return grupos;
 });
 const hayEscenarioEnGrid = computed(() => props.asientos.some((a) => a.tipo === 'escenario'));
+
+/** Filas listas para dibujar: las celdas contiguas del escenario se funden en un tramo. */
+const plano = computed(() => {
+  const lista = Object.entries(filas.value).map(([nombre, celdas]) => {
+    const tramos = [];
+    for (const asiento of celdas) {
+      if (asiento.tipo !== 'escenario') tramos.push({ asiento });
+      else if (tramos.at(-1)?.escenario) tramos.at(-1).n += 1;
+      else tramos.push({ escenario: true, n: 1 });
+    }
+    const conEscenario = tramos.some((t) => t.escenario);
+    // Fila solo de escenario (frontal): no tiene butacas ni pasillos que alinear.
+    const franja = conEscenario && celdas.every((c) => c.tipo === 'escenario' || c.tipo === 'vacio' || c.es_pasillo);
+
+    return { nombre, tramos, franja, conEscenario };
+  });
+  // Un escenario frontal de varias filas se dibuja como una sola franja.
+  const visibles = lista.filter((f, i) => !(f.franja && lista[i - 1]?.franja));
+  const centrales = visibles.filter((f) => f.conEscenario && !f.franja);
+  centrales.forEach((f, i) => Object.assign(f, { primera: i === 0, ultima: i === centrales.length - 1, rotulada: i === Math.floor((centrales.length - 1) / 2) }));
+
+  return visibles;
+});
 
 const idsSel = computed(() => new Set(props.seleccionados.map(String)));
 const estaSeleccionado = (id) => idsSel.value.has(String(id));
@@ -169,31 +195,34 @@ const alClicAsiento = (a) => { if (puedeSeleccionar(a)) emit('toggle', a); };
 
 // ---- Zoom / pan (mouse y táctil) ----
 const zoomLevel = ref(1);
+// Al 100 % la franja mide menos de media fila; al alejar se compensa la escala para que «Escenario» siga legible.
+const rotuloEscenario = computed(() => ({
+  height: `${Math.round(Math.max(14, 9.5 / zoomLevel.value))}px`,
+  fontSize: `${Math.round(Math.max(8, 7 / zoomLevel.value))}px`,
+}));
 const panX = ref(0);
 const panY = ref(0);
 const arrastrando = ref(false);
 let inicio = { x: 0, y: 0, panX: 0, panY: 0 };
 let huboArrastre = false;
 
+const minimo = () => (esMovil.value ? ZOOM_MINIMO.movil : ZOOM_MINIMO.escritorio);
 const zoomIn = () => { zoomLevel.value = Math.min(2.5, +(zoomLevel.value + 0.25).toFixed(2)); };
-const zoomOut = () => { zoomLevel.value = Math.max(0.5, +(zoomLevel.value - 0.25).toFixed(2)); };
+const zoomOut = () => { zoomLevel.value = Math.max(minimo(), +(zoomLevel.value - 0.25).toFixed(2)); };
 const viewport = ref(null);
 const contenido = ref(null);
-// Ajusta el zoom para que todo el plano quepa en el ancho visible (evita asientos recortados).
-const ajustar = () => {
+// Ajusta el zoom para que el plano quepa a lo ancho (sin pasar del 100 %); con `completo`, también a lo alto.
+const ajustar = ({ completo = false } = {}) => {
   const v = viewport.value;
   const inner = contenido.value?.firstElementChild;
   panX.value = 0; panY.value = 0;
-  if (!v || !inner) { zoomLevel.value = 1; return; }
-  const ancho = inner.scrollWidth;
-  zoomLevel.value = ancho > 0 ? Math.max(0.5, Math.min(1, +((v.clientWidth - 8) / ancho).toFixed(2))) : 1;
+  if (!v || !inner || !(inner.scrollWidth > 0)) { zoomLevel.value = 1; return; }
+  let escala = (v.clientWidth - 8) / inner.scrollWidth;
+  if (completo && inner.offsetHeight > 0) escala = Math.min(escala, (v.clientHeight - 8) / inner.offsetHeight);
+  zoomLevel.value = Math.max(minimo(), Math.min(1, Math.floor(escala * 100) / 100));
 };
-const resetZoom = ajustar;
-const encuadreInicial = () => {
-  if (!esMovil.value) { ajustar(); return; }
-  panX.value = 0; panY.value = 0;
-  zoomLevel.value = ZOOM_TACTIL;
-};
+const resetZoom = () => ajustar({ completo: esMovil.value });
+const encuadreInicial = () => ajustar();
 onMounted(() => nextTick(encuadreInicial));
 watch(() => props.asientos.length, () => nextTick(encuadreInicial));
 

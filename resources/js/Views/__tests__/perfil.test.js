@@ -275,10 +275,11 @@ describe('Perfil: insignias de estado en escritorio', () => {
     it.each([
         [[], 'Expediente aprobado'],
         [[{ id: 1, estatus: 'en_revision' }], 'Expediente en revisión'],
-    ])('expediente', async (cambios, texto) => {
+    ])('expediente: el estado se dice una sola vez, en su tarjeta de cabecera', async (cambios, texto) => {
         user.value = { ...user.value, rol: 'organizador' };
         const w = await montar({ expediente: { data: { cambios, documentos: [], fiscales: {} } } }, '/perfil/expediente');
-        expect(insignias(w)).toEqual([texto]);
+        expect(insignias(w)).toEqual([]);
+        expect(w.find('[data-testid="estado-expediente"]').text()).toContain(texto);
     });
 
     it('datos personales y seguridad', async () => {

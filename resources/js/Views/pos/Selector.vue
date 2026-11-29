@@ -4,7 +4,9 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { MapPin, Receipt, Search, TriangleAlert } from 'lucide-vue-next';
 import EmptyState from '../../Components/ui/EmptyState.vue';
-import MoneyText from '../../Components/ui/MoneyText.vue';
+import SelectorVista from '../../Components/ui/SelectorVista.vue';
+import EventoVenta from '../../Components/pos/EventoVenta.vue';
+import { useVistaGuardada } from '../../composables/useVistaGuardada';
 import { useApi } from '../../composables/useApi';
 import { useAuth } from '../../composables/useAuth';
 import { onKeydownNombre, sanearNombre } from '../../composables/useSaneoFormulario';
@@ -16,7 +18,8 @@ const ctx = ref(null);
 const busqueda = ref('');
 const cargando = ref(true);
 const error = ref('');
-const fecha = (f) => new Date(f).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+const vista = useVistaGuardada('kikiitick_pos_view');
+const vender = (id) => router.push({ name: 'POSVenta', params: { id } });
 
 const filtrados = computed(() => {
   const q = busqueda.value.trim().toLowerCase();
@@ -43,20 +46,20 @@ onMounted(async () => {
         <p v-if="ctx.taquilla" data-testid="taquilla" class="text-sm text-ink-muted">Caja <strong class="text-ink">{{ ctx.taquilla.nombre }}</strong> · {{ ctx.taquilla.recinto.nombre }}</p>
         <router-link v-if="user?.rol === 'vendedor'" :to="{ name: 'POSMisVentas' }" data-testid="ir-mis-ventas" class="btn-ghost px-3 py-2 text-sm"><Receipt class="size-4" aria-hidden="true" /> Mis ventas de hoy</router-link>
       </div>
-      <div class="relative">
+      <div class="flex items-center gap-2">
+      <div class="relative min-w-0 flex-1">
         <label for="busq" class="sr-only">Buscar evento o recinto</label>
         <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
-        <input id="busq" v-model="busqueda" class="field pl-9" placeholder="Buscar evento o recinto" @keydown="onKeydownNombre" @input="busqueda = sanearNombre(busqueda)" />
+        <input id="busq" v-model="busqueda" class="field text-ellipsis pl-9" placeholder="Buscar evento o recinto" @keydown="onKeydownNombre" @input="busqueda = sanearNombre(busqueda)" />
+      </div>
+      <SelectorVista v-model="vista" />
       </div>
 
       <div v-if="!filtrados.length" class="card"><EmptyState titulo="No hay eventos para vender" descripcion="Solo aparecen los eventos publicados de tu organizador." /></div>
       <section v-for="(evs, recinto) in porRecinto" :key="recinto" :aria-label="recinto">
         <h2 class="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink"><MapPin class="size-4" aria-hidden="true" /> {{ recinto }}</h2>
-        <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <li v-for="e in evs" :key="e.id" data-testid="evento" class="card flex min-w-0 items-center justify-between gap-3 p-4">
-            <div class="min-w-0"><p class="truncate font-bold text-ink">{{ e.titulo }}</p><p class="text-xs text-ink-muted">{{ fecha(e.fecha_hora) }} · {{ e.disponibles }} disponibles<template v-if="e.precio_desde !== null"> · desde <MoneyText :valor="e.precio_desde" :mostrar-moneda="false" /></template></p></div>
-            <button type="button" class="btn-primary shrink-0 px-4 py-3 text-sm" :aria-label="`Vender boletos de ${e.titulo}`" @click="router.push({ name: 'POSVenta', params: { id: e.id } })">Vender</button>
-          </li>
+        <ul :key="vista" class="aparece grid" :class="vista === 'lista' ? 'grid-cols-1 gap-3 sm:grid-cols-2' : 'grid-cols-2 gap-2.5 escritorio:grid-cols-3 escritorio:gap-4'">
+          <EventoVenta v-for="e in evs" :key="e.id" :evento="e" :vista="vista" @vender="vender(e.id)" />
         </ul>
       </section>
     </template>

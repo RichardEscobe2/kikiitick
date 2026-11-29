@@ -90,6 +90,16 @@ describe('Consentimiento de privacidad y cookies', () => {
         expect(localStorage.getItem('kikiitick_selected_city')).toBe('Texcoco');
     });
 
+    it('sin permiso de preferencias la vista de la taquilla no se recuerda', async () => {
+        const { c } = await cargar();
+        c.useConsentimiento().soloEsenciales();
+        const { useVistaGuardada } = await import('../../composables/useVistaGuardada');
+        const vista = useVistaGuardada('kikiitick_pos_view');
+        vista.value = 'cuadricula';
+        await flushPromises();
+        expect(localStorage.getItem('kikiitick_pos_view')).toBeNull();
+    });
+
     it('en la app adopta la decisión nativa y no vuelve a preguntar', async () => {
         const { w, guardado } = await cargar({ puente: { consentimientoCookies: () => '{"preferencias":false,"analitica":false}' } });
         expect(w.find('[data-testid="aviso-cookies"]').exists()).toBe(false);

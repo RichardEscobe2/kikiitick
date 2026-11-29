@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = { get: vi.fn(), post: vi.fn() };
 const push = vi.fn();
@@ -38,6 +38,48 @@ describe('POS · selector', () => {
         const w = mount(Selector, { global: { stubs } });
         await flushPromises();
         expect(w.find('[role="alert"]').text()).toContain('taquilla');
+    });
+});
+
+describe('POS · selector: Lista | Cuadrícula', () => {
+    const CTX = { taquilla: null, eventos: [
+        { id: 3, titulo: 'Torneo', categoria: 'Deportes', imagen_url: 'x.jpg', fecha_hora: '2030-12-02T20:00:00', disponibles: 40, precio_desde: 200, recinto: { id: 1, nombre: 'Arena' } },
+        { id: 4, titulo: 'Concierto', categoria: 'Concierto', imagen_url: null, fecha_hora: '2030-12-03T20:00:00', disponibles: 0, precio_desde: null, recinto: { id: 2, nombre: 'Foro' } },
+        { id: 5, titulo: 'Obra', categoria: 'Teatro', imagen_url: null, fecha_hora: '2030-12-04T20:00:00', disponibles: 8, precio_desde: 90, recinto: { id: 2, nombre: 'Foro' } }] };
+    let montado;
+    const montar = async () => { api.get.mockResolvedValue(CTX); montado = mount(Selector, { global: { stubs } }); await flushPromises(); return montado; };
+    const vistas = (w) => w.findAll('[data-testid="evento"]').map((x) => x.attributes('data-vista'));
+    afterEach(() => { montado?.unmount(); localStorage.clear(); });
+
+    it('lista por defecto, agrupada por recinto, con «Vender»', async () => {
+        const w = await montar();
+        expect(vistas(w)).toEqual(['lista', 'lista', 'lista']);
+        expect(w.find('[data-testid="vista-lista"]').attributes('aria-checked')).toBe('true');
+        expect(w.findAll('h2').map((h) => h.text())).toEqual(['Arena', 'Foro']);
+        expect(w.text()).toContain('40 disponibles');
+    });
+
+    it('cuadrícula de 2 columnas (3 en escritorio) con portada, fecha, disponibilidad, precio y «Vender»', async () => {
+        const w = await montar();
+        await w.find('[data-testid="vista-cuadricula"]').trigger('click');
+        await flushPromises();
+        expect(vistas(w)).toEqual(['cuadricula', 'cuadricula', 'cuadricula']);
+        expect(w.find('ul').classes()).toEqual(expect.arrayContaining(['grid-cols-2', 'gap-2.5', 'escritorio:grid-cols-3']));
+        expect(w.findAll('[data-testid="disponibilidad"]').map((d) => [d.text(), d.classes().find((c) => c.startsWith('badge-'))])).toEqual([['40 libres', 'badge-ok'], ['Agotado', 'badge-danger'], ['8 libres', 'badge-warn']]);
+        expect(w.findAll('[data-testid="precio"]').map((p) => p.text())).toEqual(['Desde $200.00', 'Sin precio', 'Desde $90.00']);
+        expect(w.findAll('[data-testid="portada"]')[1].classes()).toContain('from-indigo-500');
+        await w.find('button[aria-label="Vender boletos de Obra"]').trigger('click');
+        expect(push).toHaveBeenCalledWith({ name: 'POSVenta', params: { id: 5 } });
+    });
+
+    it('recuerda la vista', async () => {
+        let w = await montar();
+        await w.find('[data-testid="vista-cuadricula"]').trigger('click');
+        await flushPromises();
+        expect(localStorage.getItem('kikiitick_pos_view')).toBe('cuadricula');
+        w.unmount();
+        w = await montar();
+        expect(vistas(w)[0]).toBe('cuadricula');
     });
 });
 

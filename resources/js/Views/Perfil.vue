@@ -115,8 +115,6 @@ const insignias = computed(() => {
       return [ok('Código OTP obligatorio')];
     case 'fiscales':
       return fiscales.value === undefined || fiscales.value === false ? [] : [fiscales.value?.rfc ? ok('RFC configurado') : aviso('RFC sin configurar')];
-    case 'expediente':
-      return expediente.value ? [estadoExpedienteDe(expediente.value) === 'Aprobado' ? ok('Expediente aprobado') : aviso('Expediente en revisión')] : [];
     default:
       return [];
   }

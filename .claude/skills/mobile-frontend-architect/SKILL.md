@@ -90,7 +90,7 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 - La cuadrícula usa `grid-cols-2 gap-3`: portada 4:3, estado flotante, título en 2 líneas, fecha corta, ocupación y toda la tarjeta abre la hoja de acciones.
 
 ### 5.11 Arquitectura de Perfil Nativo y Master-Detail
-Vale para **escritorio y móvil/app** (excepción a «la vista de escritorio no cambia»). Prohibido: una columna angosta centrada con vacío a los lados, modales o hojas inferiores para los formularios de perfil, y varios formularios abiertos a la vez. Las secciones se definen una sola vez (`config/perfil.js`) y cada una tiene su ruta (`/perfil/{datos|seguridad|fiscales|expediente|compras}`), con sus roles.
+Vale para **escritorio y móvil/app** (excepción a «la vista de escritorio no cambia»). Prohibido: una columna angosta centrada con vacío a los lados, modales o hojas inferiores para los formularios de perfil (salvo la edición del expediente, 5.16), y varios formularios abiertos a la vez. Las secciones se definen una sola vez (`config/perfil.js`) y cada una tiene su ruta (`/perfil/{datos|seguridad|fiscales|expediente|compras}`), con sus roles.
 
 **Móvil / App Android (`< 768px`): Profile Hero + sub-pantallas drill-down**
 - La raíz (`/perfil`) tiene una **cabecera visual de cuenta** (`perfil/HeroCuenta.vue`: avatar de `72px` —iniciales de 64 px con borde de marca—, nombre, correo, insignias de rol y verificación) y una **banda de 2–3 tarjetas métricas tocables** según el rol, con datos reales («…» mientras cargan, «—» si fallan).
@@ -111,6 +111,8 @@ Solo móvil y app; escritorio no cambia.
   - Cabecera compacta (portada 64×64, título, fecha corta, recinto). Sin «Todos los eventos»: ya está el «←» de la barra superior.
   - `ui/ControlSegmentado.vue` en dos columnas: **Asientos** (por defecto) e **Información**.
   - Asientos: `SeatMap compacto` ocupa el alto restante, con `−`, porcentaje, `+` y «Ver todo», y una leyenda de zonas (color y precio) cuyas píldoras resaltan esa zona.
+  - **Escenario arquitectónico:** nunca como celdas con forma de butaca. Frontal: franja delgada y curva (menos de media fila) con «ESCENARIO» en mayúsculas pequeñas y espaciadas. Al alejar, alto y letra compensan la escala para que el rótulo siga legible (≈ 7 px en pantalla). Arena 360°: un bloque central continuo y tenue, con una sola etiqueta, en su posición real.
+  - **Encuadre inicial (móvil, comprador y taquilla):** el plano abre ajustado al ancho (sin recortes y a 100 % como máximo), con el escenario y las primeras filas a la vista. Para tocar con comodidad se acerca con `+`; «Ver todo» ajusta ancho y alto.
   - Información: portada completa, categoría y clasificación, datos, «Acerca del evento», dirección, taquilla y «Ver en mapa».
   - La barra inferior fija (asientos, «Ver desglose», total y «Reservar y pagar») se mantiene.
 - **Pago:** toda la decisión cabe en **un viewport sin scroll** sobre la barra fija: paso compacto (`Asientos ✓ → Pago → Listo`), temporizador delgado con barra de avance, tarjeta del pedido con los boletos en un **acordeón cerrado**, métodos en dos tarjetas (`grid-cols-2`, una línea de apoyo) y «Requiero factura» con el RFC configurado o un acceso para capturarlo **en una hoja**, sin salir del pago ni perder la reserva. Sin «Volver al evento» repetido.
@@ -134,6 +136,15 @@ Solo móvil y app; escritorio no cambia.
 - Superficies por elevación sutil y bordes de 1 px (claro: gris pizarra; oscuro: `#111322` / `#181B2E` con blanco al 7–9 %). Evita cajas con borde dentro de cajas.
 - Movimiento de 150–220 ms con `cubic-bezier(0.16, 1, 0.3, 1)`: clase `aparece` para pestañas, secciones y cambios de vista; las hojas y modales entran y salen con la transición de `ui/ModalBase.vue`. Con `prefers-reduced-motion` no hay movimiento.
 - Mientras carga: `ui/Esqueleto.vue` con brillo (`tipo` según lo que llegará), también en escritorio en cartelera, boletos y panel; nunca una pantalla en blanco. Se precargan los módulos de las pantallas probables, **no** datos de disponibilidad.
+
+### 5.16 Expediente del organizador en dos secciones
+- Cabecera de estado (aprobado o en revisión, documentos verificados y RFC activo) y `ControlSegmentado` **Documentos** | **Datos fiscales**.
+- Documentos: **una tarjeta por categoría oficial** con la versión vigente (icono tintado, nombre oficial, formato, archivo truncado, píldora de estado y botones «Ver» y «Actualizar»); las de solicitudes anteriores van en «Historial de versiones anteriores (X)», cerrado. El nombre del archivo nunca es el título.
+- Datos fiscales: **ficha de lectura** en dos columnas con «Editar datos fiscales». La edición y el reemplazo de documentos se abren en una hoja (móvil) o modal (escritorio) con el código de seguridad; nada de formularios abiertos al entrar.
+
+### 5.17 Taquilla: Lista | Cuadrícula
+- Junto al buscador, selector de vista con iconos (mismo patrón que Eventos). Lista por defecto, agrupada por recinto; cuadrícula de 2 columnas en móvil (`grid-cols-2 gap-2.5`) y 3 en escritorio, con portada o color de categoría, fecha corta, disponibilidad, precio y «Vender».
+- La vista se recuerda solo si no se rechazaron las cookies de preferencias.
 
 ## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**

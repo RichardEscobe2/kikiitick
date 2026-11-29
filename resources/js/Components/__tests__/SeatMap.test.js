@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import SeatMap from '../SeatMap.vue';
 
@@ -87,3 +87,56 @@ describe('SeatMap', () => {
         expect(w.find('[aria-label="Alejar"]').exists()).toBe(true);
     });
 });
+
+describe('SeatMap · escenario arquitectónico', () => {
+    const celda = (id, fila, tipo, numero = 0) => ({ id, fila, numero, tipo, estatus: tipo === 'asiento' ? 'disponible' : 'bloqueado', zona_evento_id: 1, precio_base: 100, es_pasillo: tipo !== 'asiento' && tipo !== 'escenario' });
+    const frontal = [celda(1, '~0', 'vacio'), celda(2, '~0', 'escenario'), celda(3, '~0', 'escenario'), celda(4, '~0', 'vacio'),
+        celda(5, '~1', 'escenario'), celda(6, '~1', 'escenario'), ...[1, 2, 3, 4].map((n) => celda(10 + n, 'A', 'asiento', n))];
+
+    it('frontal: una sola franja delgada «Escenario», sin celdas con forma de butaca ni «ESC»', () => {
+        const w = montar({ asientos: frontal });
+        const franjas = w.findAll('[data-testid="franja-escenario"]');
+        expect(franjas).toHaveLength(1);
+        expect(franjas[0].classes()).toEqual(expect.arrayContaining(['tracking-widest', 'uppercase']));
+        expect(franjas[0].attributes('style')).toContain('height: 14px');
+        expect(franjas[0].attributes('style')).toContain('font-size: 8px');
+        expect(franjas[0].text()).toBe('Escenario');
+        expect(franjas[0].attributes('style')).toContain('width: 70px');
+        expect(w.text()).not.toMatch(/\bESC\b/);
+        expect(w.findAll('button[aria-pressed]')).toHaveLength(4);
+        expect(w.findAll('[data-fila-escenario] .h-8')).toHaveLength(0);
+    });
+
+    it('arena 360°: un bloque central continuo con una sola etiqueta y las butacas alrededor', () => {
+        const arena = ['A', 'B', 'C', 'D', 'E'].flatMap((f, i) => [1, 2, 3, 4].map((n) => celda(i * 10 + n, f, i > 0 && i < 4 && (n === 2 || n === 3) ? 'escenario' : 'asiento', n)));
+        const w = montar({ asientos: arena });
+        const bloques = w.findAll('[data-testid="bloque-escenario"]');
+        expect(bloques).toHaveLength(3);
+        expect(bloques.map((b) => b.text())).toEqual(['', 'Escenario', '']);
+        expect(bloques[0].classes()).toContain('rounded-t-xl');
+        expect(bloques[2].classes()).toContain('rounded-b-xl');
+        expect(w.find('[data-testid="franja-escenario"]').exists()).toBe(false);
+        expect(w.findAll('button[aria-pressed]')).toHaveLength(14);
+    });
+
+    it('sin escenario en el plano dibuja la misma franja arriba', () => {
+        const w = montar({ asientos: [celda(1, 'A', 'asiento', 1)] });
+        expect(w.find('[data-testid="franja-escenario"]').attributes('style')).toContain('height: 14px');
+    });
+
+    it.each([[true, 358, 38, 30], [false, 358, 50, 50]])('encuadre inicial (móvil=%s): ajusta al ancho y «−» respeta el mínimo', async (movil, ancho, esperado, minimo) => {
+        if (movil) window.matchMedia = vi.fn(() => ({ matches: true }));
+        const anchos = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(ancho);
+        const contenido = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900);
+        const w = montar();
+        await nextTick(); await nextTick();
+        expect(w.text()).toContain(`${esperado}%`);
+        // El rótulo compensa la escala: en pantalla conserva unos 7 px.
+        const letra = parseFloat(w.find('[data-testid="franja-escenario"]').element.style.fontSize);
+        expect((letra * esperado) / 100).toBeGreaterThanOrEqual(6.8);
+        for (let i = 0; i < 6; i++) await w.find('[aria-label="Alejar"]').trigger('click');
+        expect(w.text()).toContain(`${minimo}%`);
+        anchos.mockRestore(); contenido.mockRestore(); delete window.matchMedia;
+    });
+});
+
