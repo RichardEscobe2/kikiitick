@@ -27,6 +27,8 @@
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
+        <!-- Las pruebas nunca usan el token real de Mercado Pago que pueda haber en .env. -->
+        <env name="MERCADOPAGO_ACCESS_TOKEN" value="" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

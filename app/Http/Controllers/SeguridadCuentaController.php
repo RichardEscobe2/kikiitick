@@ -9,6 +9,7 @@ use App\Services\TelegramService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -73,18 +74,29 @@ class SeguridadCuentaController extends Controller
         $codigo = $request->validate(['codigo' => ['required', 'string', 'size:6']])['codigo'];
         $u = $request->user();
         $clave = "tg:codigo:{$u->id}";
-        $dato = Cache::get($clave);
 
-        if (! $dato || $dato['telefono'] !== $u->telefono || ! hash_equals($dato['codigo'], $codigo)) {
-            if ($dato) {
-                $dato['intentos']++;
-                $dato['intentos'] >= 5 ? Cache::forget($clave) : Cache::put($clave, $dato, now()->addMinutes(self::MINUTOS));
+        // Una comprobación a la vez: peticiones simultáneas no pueden superar los 5 intentos.
+        $dato = Cache::lock("{$clave}:candado", 10)->block(5, function () use ($clave, $codigo, $u) {
+            $dato = Cache::get($clave);
+
+            if (! $dato || $dato['telefono'] !== $u->telefono || ! Hash::check($codigo, $dato['hash'] ?? '')) {
+                if ($dato) {
+                    $dato['intentos']++;
+                    $dato['intentos'] >= 5 ? Cache::forget($clave) : Cache::put($clave, $dato, now()->addMinutes(self::MINUTOS));
+                }
+
+                return null;
             }
 
+            Cache::forget($clave);
+
+            return $dato;
+        });
+
+        if (! $dato) {
             return response()->json(['message' => 'El código no es correcto o venció.', 'errors' => ['codigo' => ['El código no es correcto o venció.']]], 422);
         }
 
-        Cache::forget($clave);
         $u->forceFill(['telefono_verificado_at' => now(), 'telegram_chat_id' => $dato['chat_id'] === 'simulado' ? null : $dato['chat_id']])->save();
         $this->auditoria->registrar('AUDITORIA_PERFIL', 'Teléfono verificado', ['modo' => $dato['chat_id'] === 'simulado' ? 'simulado' : 'telegram'], 'INFO', $u, 'usuario', $u->id);
 
@@ -132,7 +144,7 @@ class SeguridadCuentaController extends Controller
     private function guardarCodigo(User $u, string $chat): string
     {
         $codigo = (string) random_int(100000, 999999);
-        Cache::put("tg:codigo:{$u->id}", ['codigo' => $codigo, 'chat_id' => $chat, 'telefono' => $u->telefono, 'intentos' => 0], now()->addMinutes(self::MINUTOS));
+        Cache::put("tg:codigo:{$u->id}", ['hash' => Hash::make($codigo), 'chat_id' => $chat, 'telefono' => $u->telefono, 'intentos' => 0], now()->addMinutes(self::MINUTOS));
         if ($chat === 'simulado') {
             Log::info("[Telegram simulado] Código de verificación para el usuario {$u->id}: {$codigo}");
         }

@@ -9,6 +9,7 @@ use App\Mail\CodigoVerificacionMail;
 use App\Models\User;
 use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
+use App\Services\CodigoCuentaService;
 use App\Services\SolicitudOrganizadorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,16 +20,20 @@ use Illuminate\Support\Facades\Mail;
 
 class AuthController extends Controller
 {
+    public function __construct(private readonly CodigoCuentaService $codigos) {}
+
     /**
-     * Envía el código de verificación de forma síncrona (garantiza entrega real a Mailtrap/SMTP
-     * en vez de depender de un worker de cola que puede no estar corriendo). Los fallos de envío
-     * se capturan y registran para no interrumpir el flujo de autenticación.
+     * Genera un código y lo envía de forma síncrona. En la base queda solo su hash. Un fallo de envío se registra sin
+     * interrumpir el flujo y permite volver a pedirlo.
      */
-    private function enviarCodigoPorCorreo(User $usuario, string $codigo): void
+    private function enviarCodigoPorCorreo(User $usuario, string $proposito): void
     {
+        $codigo = $this->codigos->emitir($usuario, $proposito);
+
         try {
             Mail::to($usuario->correo)->send(new CodigoVerificacionMail($codigo));
         } catch (\Exception $e) {
+            $this->codigos->liberarEnvio((string) $usuario->correo, $proposito);
             Log::error('Error al enviar el correo de código de verificación: '.$e->getMessage(), [
                 'usuario_id' => $usuario->id,
             ]);
@@ -45,19 +50,16 @@ class AuthController extends Controller
         $rol = 'cliente';
         $estatusOrganizador = 'ninguno';
 
-        $codigo = (string) random_int(100000, 999999);
-
         $usuario = User::create([
             'nombre' => $validated['nombre'],
             'correo' => strtolower(trim($validated['correo'])),
             'contrasena' => Hash::make($validated['contrasena']),
             'rol' => $rol,
             'estatus_organizador' => $estatusOrganizador,
-            'codigo_verificacion' => $codigo,
-            'codigo_expira_en' => now()->addMinutes(10),
         ]);
 
-        $this->enviarCodigoPorCorreo($usuario, $codigo);
+        $this->codigos->reservarEnvio($usuario->correo, CodigoCuentaService::ACTIVACION);
+        $this->enviarCodigoPorCorreo($usuario, CodigoCuentaService::ACTIVACION);
 
         return response()->json([
             'message' => 'Usuario registrado exitosamente. Código enviado.',
@@ -82,19 +84,15 @@ class AuthController extends Controller
             array_merge((new SolicitudOrganizadorRequest)->messages(), RegistroRequest::mensajesCuenta())
         );
 
-        $codigo = (string) random_int(100000, 999999);
-
         // Atomicidad: si la solicitud es inválida (p. ej. un plano que excede el aforo) no queda una cuenta huérfana.
         try {
-            $usuario = DB::transaction(function () use ($validated, $codigo, $request) {
+            $usuario = DB::transaction(function () use ($validated, $request) {
                 $usuario = User::create([
                     'nombre' => $validated['nombre'],
                     'correo' => strtolower(trim($validated['correo'])),
                     'contrasena' => Hash::make($validated['contrasena']),
                     'rol' => 'cliente',
                     'estatus_organizador' => 'ninguno',
-                    'codigo_verificacion' => $codigo,
-                    'codigo_expira_en' => now()->addMinutes(10),
                 ]);
 
                 app(SolicitudOrganizadorService::class)->crear(
@@ -109,7 +107,8 @@ class AuthController extends Controller
             return response()->json(['message' => $e->getMessage(), 'errors' => $e->errores], $e->status);
         }
 
-        $this->enviarCodigoPorCorreo($usuario, $codigo);
+        $this->codigos->reservarEnvio($usuario->correo, CodigoCuentaService::ACTIVACION);
+        $this->enviarCodigoPorCorreo($usuario, CodigoCuentaService::ACTIVACION);
 
         return response()->json([
             'message' => 'Solicitud enviada. Verifica tu correo; recibirás una cotización para tu contratación.',
@@ -167,60 +166,51 @@ class AuthController extends Controller
         ], 200);
     }
 
+    /** Reenvía el código de activación. Responde igual exista o no la cuenta; solo se envía si sigue pendiente. */
     public function enviarCodigo(Request $request)
     {
-        $request->validate([
-            'correo' => 'required|email|exists:usuarios,correo',
-        ]);
+        $correo = $request->validate(['correo' => 'required|string|email|max:255'])['correo'];
 
-        $usuario = User::where('correo', $request->correo)->first();
-        $codigo = (string) random_int(100000, 999999);
+        if ($espera = $this->codigos->reservarEnvio($correo, CodigoCuentaService::ACTIVACION)) {
+            return response()->json($espera, 429);
+        }
 
-        $usuario->update([
-            'codigo_verificacion' => $codigo,
-            'codigo_expira_en' => now()->addMinutes(10),
-        ]);
-
-        $this->enviarCodigoPorCorreo($usuario, $codigo);
+        $usuario = User::where('correo', $correo)->whereNull('correo_verificado_at')->first();
+        if ($usuario) {
+            $this->enviarCodigoPorCorreo($usuario, CodigoCuentaService::ACTIVACION);
+        }
 
         return response()->json([
-            'message' => 'Código de verificación enviado a tu correo.',
+            'message' => 'Si la cuenta está pendiente de activar, te enviamos un código a tu correo.',
         ], 200);
     }
 
+    /**
+     * Activa una cuenta PENDIENTE. Nunca inicia sesión: después hay que entrar con correo y contraseña. Una cuenta ya
+     * verificada (o inexistente) recibe la misma respuesta que un código equivocado.
+     */
     public function verificarCodigo(Request $request)
     {
-        $request->validate([
-            'correo' => 'required|email|exists:usuarios,correo',
+        $datos = $request->validate([
+            'correo' => 'required|string|email|max:255',
             'codigo' => 'required|string|size:6',
         ]);
 
-        $usuario = User::where('correo', $request->correo)->first();
+        $usuario = User::where('correo', $datos['correo'])->whereNull('correo_verificado_at')->first();
 
-        if (! hash_equals((string) $usuario->codigo_verificacion, (string) $request->codigo)) {
-            return response()->json([
-                'message' => 'El código ingresado es incorrecto.',
-            ], 422);
+        if ($rechazo = $this->codigos->consumir($usuario, CodigoCuentaService::ACTIVACION, $datos['codigo'])) {
+            return response()->json(['message' => $rechazo], 422);
         }
 
-        if ($usuario->codigo_expira_en && now()->greaterThan($usuario->codigo_expira_en)) {
-            return response()->json([
-                'message' => 'El código ha expirado. Solicita uno nuevo.',
-            ], 422);
-        }
+        $usuario->forceFill(['correo_verificado_at' => now()])->save();
 
-        $usuario->update([
-            'correo_verificado_at' => now(),
-            'codigo_verificacion' => null,
-            'codigo_expira_en' => null,
-        ]);
-
-        Auth::login($usuario);
-        $request->session()->regenerate();
+        app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_LOGIN', 'Cuenta activada con código', [
+            'usuario_id' => $usuario->id,
+            'ip' => $request->ip(),
+        ], 'INFO');
 
         return response()->json([
-            'message' => 'Verificación exitosa.',
-            'user' => $usuario,
+            'message' => 'Cuenta verificada. Ya puedes iniciar sesión.',
         ], 200);
     }
 
@@ -259,15 +249,13 @@ class AuthController extends Controller
             'correo.exists' => 'No encontramos ninguna cuenta registrada con este correo electrónico.',
         ]);
 
-        $usuario = User::where('correo', $request->correo)->first();
-        $codigo = (string) random_int(100000, 999999);
+        $usuario = User::where('correo', $request->correo)->firstOrFail();
 
-        $usuario->update([
-            'codigo_verificacion' => $codigo,
-            'codigo_expira_en' => now()->addMinutes(10),
-        ]);
+        if ($espera = $this->codigos->reservarEnvio($usuario->correo, CodigoCuentaService::RECUPERACION)) {
+            return response()->json($espera, 429);
+        }
 
-        $this->enviarCodigoPorCorreo($usuario, $codigo);
+        $this->enviarCodigoPorCorreo($usuario, CodigoCuentaService::RECUPERACION);
 
         return response()->json([
             'message' => 'Código de recuperación enviado a tu correo.',
@@ -277,7 +265,7 @@ class AuthController extends Controller
     public function resetPassword(Request $request)
     {
         $request->validate([
-            'correo' => 'required|email|exists:usuarios,correo',
+            'correo' => 'required|string|email|max:255',
             'codigo' => 'required|string|size:6',
             'contrasena' => ['required', 'string', ...ReglasContrasena::reglas(), 'confirmed'],
         ], ReglasContrasena::mensajes() + [
@@ -286,23 +274,18 @@ class AuthController extends Controller
 
         $usuario = User::where('correo', $request->correo)->first();
 
-        if (! hash_equals((string) $usuario->codigo_verificacion, (string) $request->codigo)) {
-            return response()->json([
-                'message' => 'El código de verificación es incorrecto.',
-            ], 422);
+        if ($rechazo = $this->codigos->consumir($usuario, CodigoCuentaService::RECUPERACION, (string) $request->codigo)) {
+            return response()->json(['message' => $rechazo], 422);
         }
 
-        if ($usuario->codigo_expira_en && now()->greaterThan($usuario->codigo_expira_en)) {
-            return response()->json([
-                'message' => 'El código ha expirado. Solicita uno nuevo.',
-            ], 422);
-        }
+        // El cambio de hash cierra las demás sesiones (InvalidarSesionSiCambiaContrasena); aquí no se inicia ninguna.
+        $usuario->contrasena = Hash::make($request->contrasena);
+        $usuario->save();
 
-        $usuario->update([
-            'contrasena' => Hash::make($request->contrasena),
-            'codigo_verificacion' => null,
-            'codigo_expira_en' => null,
-        ]);
+        app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_PASSWORD', 'Contraseña restablecida con código', [
+            'usuario_id' => $usuario->id,
+            'ip' => $request->ip(),
+        ], 'INFO');
 
         return response()->json([
             'message' => 'Contraseña actualizada correctamente. Ya puedes iniciar sesión.',

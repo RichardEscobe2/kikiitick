@@ -6,7 +6,7 @@ Claro y oscuro, 375 y 1440 px, contra la base desechable de run.sh:  tests/e2e/r
 import re
 import time
 
-from comun import BASE, PASSWORD, api, consola_limpia, contexto, ejecutar, foto, ok, tinker
+from comun import BASE, PASSWORD, api, codigo_correo, consola_limpia, contexto, ejecutar, foto, ok, tinker
 
 SCAN = re.search(r'SCAN = r"""(.*?)"""', open(__file__.replace("fase1.py", "visual.py"), encoding="utf-8").read(), re.S).group(1)
 CLAVE = "Segura#2026"
@@ -44,7 +44,7 @@ def registrar(page, correo):
     page.get_by_test_id("acepta-terminos").check()
     page.get_by_role("button", name=re.compile("Crear cuenta")).click()
     page.wait_for_url(re.compile("verificar-codigo"), timeout=10000)
-    codigo = tinker(f"echo App\\Models\\User::where('correo','{correo}')->value('codigo_verificacion');")
+    codigo = codigo_correo()   # en la base solo está su hash: se lee del correo que escribe el mailer «log»
     for i, d in enumerate(codigo, 1):
         page.locator(f'input[aria-label="Dígito {i} del código"]').fill(d)
 
@@ -172,7 +172,7 @@ def flujo(browser):
                 page.wait_for_url(re.compile(r"/login"), timeout=6000)
                 ok(2.5 <= time.time() - t0 <= 6, f"OTP [{et}]: redirige a /login a los ~3 s ({time.time() - t0:.1f}s)")
 
-                ctx.clear_cookies()   # verificar el código deja la sesión iniciada: /registro es solo para invitados
+                ctx.clear_cookies()   # empieza como invitado: /registro solo es para ellos
                 registrar(page, f"otpya{tema}{ancho}{int(time.time())}@e2e.mx")
                 page.get_by_role("button", name=re.compile("Validar")).click()
                 page.locator('[data-testid="ir-ya"]').click()

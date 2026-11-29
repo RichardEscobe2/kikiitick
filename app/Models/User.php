@@ -43,6 +43,8 @@ class User extends Authenticatable
         'contrasena',
         'codigo_verificacion',
         'codigo_expira_en',
+        'codigo_proposito',
+        'codigo_intentos',
         'remember_token',
         'telegram_chat_id',
     ];

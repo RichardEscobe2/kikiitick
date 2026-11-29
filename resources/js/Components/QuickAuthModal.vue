@@ -292,12 +292,29 @@ const handleVerify = async () => {
       correo: correoAVerificar.value,
       codigo: codigoVerificacion.value,
     });
-    await fetchUser();
-    handleSuccess();
+    await entrarTrasVerificar();
   } catch (err) {
     errorMsg.value = err.response?.data?.message || 'Código incorrecto o expirado.';
   } finally {
     cargando.value = false;
+  }
+};
+
+// Verificar el código no inicia sesión: se entra con las credenciales que la persona acaba de escribir en este modal
+// (solo viven en memoria). Si no se puede, se pide iniciar sesión sin perder el correo.
+const entrarTrasVerificar = async () => {
+  const correo = correoAVerificar.value;
+  const origen = [loginForm.value, registerForm.value].find((f) => f.correo === correo && f.contrasena);
+  try {
+    if (!origen) throw new Error('sin credenciales');
+    await axios.post('/api/login', { correo, contrasena: origen.contrasena });
+    await fetchUser();
+    handleSuccess();
+  } catch {
+    loginForm.value = { correo, contrasena: '' };
+    codigoVerificacion.value = '';
+    step.value = 'login';
+    errorMsg.value = 'Tu cuenta quedó verificada. Inicia sesión para continuar.';
   }
 };
 

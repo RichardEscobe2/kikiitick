@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "mx.edu.uptex.kikiitick",
+      "sha256_cert_fingerprints": ["4F:B9:C0:73:8A:48:04:76:F5:FA:CB:B7:6B:08:BE:D4:FB:DA:57:59:06:57:13:16:0B:D5:55:31:CF:5F:3E:18"]
+    }
+  }
+]

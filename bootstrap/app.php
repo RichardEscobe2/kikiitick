@@ -45,6 +45,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PROTO,
         );
 
+        // 🔒 La API nunca redirige a una página de inicio de sesión (no existe como ruta del servidor): sin sesión es 401.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/login');
+
         // 🔒 Permite que Sanctum reconozca las cookies de sesión en las rutas de la API
         $middleware->statefulApi();
 
@@ -73,6 +76,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Todo /api/* responde errores en JSON aunque la petición no traiga la cabecera Accept.
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());
+
         // 🛡️ Las Policies lanzan AuthorizationException: se responde 403 en español (con el motivo de la Policy si lo trae).
         $exceptions->render(function (AuthorizationException $e, Request $request) {
             if ($request->expectsJson() || $request->is('api/*')) {

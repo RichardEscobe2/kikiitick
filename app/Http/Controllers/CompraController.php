@@ -510,7 +510,7 @@ class CompraController extends Controller
 
         $validated = $request->validate([
             'evento_id' => 'required|exists:eventos,id',
-            'asiento_ids' => 'required|array|min:1|max:50',
+            'asiento_ids' => 'required|array|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN, // el evento puede fijar menos
             'asiento_ids.*' => 'exists:asientos,id',
             'metodo_pago' => 'required|in:efectivo,tarjeta_fisica',
             // 🛡️ El comprador de mostrador no tiene cuenta ni perfil en KikiiTick (la

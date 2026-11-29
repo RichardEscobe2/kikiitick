@@ -146,6 +146,31 @@ composer install && php artisan test    # en el host (SQLite en memoria); la ima
 
 > **Nota técnica:** la imagen `app` es un build de **producción** (`composer install --no-dev`), así que no incluye PHPUnit. Para correr los tests hay que instalar las dependencias de desarrollo primero (o usar un contenedor PHP efímero con las dependencias del `composer.json` completo — ver `.github/workflows/ci.yml` para el pipeline de referencia usado en CI). La suite usa **SQLite en memoria** (`phpunit.xml`), completamente aislada de la base de datos real — es seguro correrla en cualquier momento sin riesgo de tocar datos reales.
 
+Para correr la misma suite contra **MariaDB** (el motor de producción; CI lo hace en el trabajo `tests-mariadb`), usa una base desechable: las pruebas la borran.
+
+```bash
+DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=kikiitick_test DB_USERNAME=... DB_PASSWORD=... php artisan test
+```
+
+---
+
+## App Links de Android
+
+El servidor publica [`public/.well-known/assetlinks.json`](./public/.well-known/assetlinks.json) para que los enlaces `https://<host>/...` abran la app `mx.edu.uptex.kikiitick`. Nginx sirve **solo** ese archivo de `/.well-known/` (200, `application/json`); el resto de rutas con punto sigue bloqueado.
+
+- La huella publicada es la de la firma de **depuración** de la computadora que compila el APK actual.
+- **Firma de publicación (pendiente):** al crear el almacén de claves de release (guárdalo fuera de Git, con respaldo), obtén su huella y **añádela** al arreglo `sha256_cert_fingerprints` sin quitar la de depuración:
+
+  ```bash
+  keytool -list -v -keystore kikiitick-release.jks -alias <alias>   # línea «SHA256:»
+  ```
+
+  Si la app se distribuye con *Play App Signing*, la huella que vale es la de la consola de Google Play («Integridad de la app»).
+- Comprobación en un dispositivo: `adb shell pm verify-app-links --re-verify mx.edu.uptex.kikiitick` y `adb shell pm get-app-links mx.edu.uptex.kikiitick`.
+- En un servidor con configuración de Nginx propia (fuera de `docker/nginx/default.conf`) hay que replicar el bloque `location = /.well-known/assetlinks.json`.
+
+---
+
 ## Análisis estático (PHPStan / Larastan)
 
 ```bash

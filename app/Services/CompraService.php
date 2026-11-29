@@ -428,6 +428,7 @@ class CompraService
             if (! $evento || $evento->estatus !== 'activo' || ! $evento->layout_id) {
                 throw new CompraException('Este evento no está disponible para venta en taquilla.');
             }
+            $this->exigirLimiteDeOrden($evento, count($asientoIds));
 
             $this->liberarReservasExpiradas($eventoId);
 

@@ -103,7 +103,7 @@ class SolicitudOrganizador extends Model
 
     public function recintos(): HasMany
     {
-        return $this->hasMany(SolicitudRecinto::class, 'solicitud_id');
+        return $this->hasMany(SolicitudRecinto::class, 'solicitud_id')->orderBy('id');
     }
 
     public function documentos(): HasMany

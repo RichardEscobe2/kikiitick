@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, kikitiick_9no]
   pull_request:
     branches: [main]
 
@@ -48,6 +48,48 @@ jobs:
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Execute automated tests
+        run: php artisan test
+
+  tests-mariadb:
+    name: Automated Tests (MariaDB 12.3)
+    runs-on: ubuntu-latest
+    # El motor de producción: detecta diferencias de orden, tipos y SQL que SQLite deja pasar.
+    services:
+      mariadb:
+        image: mariadb:12.3
+        env:
+          MARIADB_DATABASE: kikiitick_test
+          MARIADB_USER: kikiitick_test
+          MARIADB_PASSWORD: solo-para-ci
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      # Tienen prioridad sobre los valores SQLite de phpunit.xml.
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: kikiitick_test
+      DB_USERNAME: kikiitick_test
+      DB_PASSWORD: solo-para-ci
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, gd, zip, fileinfo, opcache
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Execute automated tests against MariaDB
         run: php artisan test
 
   frontend:

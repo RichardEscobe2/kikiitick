@@ -116,6 +116,13 @@ class OtpService
         }
 
         $clave = $this->clave($u, $proposito);
+
+        // Una comprobación a la vez por código: peticiones simultáneas no pueden superar el tope de intentos.
+        Cache::lock("{$clave}:candado", 10)->block(5, fn () => $this->comprobar($clave, $codigo));
+    }
+
+    private function comprobar(string $clave, ?string $codigo): void
+    {
         $dato = Cache::get($clave);
         $error = null;
         if (! $codigo) {

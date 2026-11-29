@@ -6,14 +6,14 @@ Registro con OTP → inicio de sesión → cartelera → mapa → reserva → da
 import re
 import time
 
-from comun import BASE, PASSWORD, api, consola_limpia, contexto, ejecutar, foto, login, ok, tinker
+from comun import BASE, PASSWORD, api, codigo_correo, consola_limpia, contexto, ejecutar, foto, login, ok, tinker
 
 
 def flujo(browser):
     correo = f"comprador{int(time.time())}@e2e.mx"
     ctx, page = contexto(browser)
 
-    # 1 · Registro con verificación por código (el código sale de la base; el correo real no se envía en pruebas)
+    # 1 · Registro con verificación por código (el código sale del log de correo; no se envía correo real)
     page.goto(f"{BASE}/registro", wait_until="networkidle")
     page.get_by_label(re.compile("Nombre completo")).fill("Comprador de Prueba")
     page.get_by_label(re.compile("Correo electrónico")).fill(correo)
@@ -22,7 +22,7 @@ def flujo(browser):
     page.get_by_test_id("acepta-terminos").check()
     page.get_by_role("button", name=re.compile("Crear|Registr")).click()
     page.wait_for_url(re.compile("verificar-codigo"), timeout=10000)
-    codigo = tinker(f"echo App\\Models\\User::where('correo','{correo}')->value('codigo_verificacion');")
+    codigo = codigo_correo()   # en la base solo está su hash: se lee del correo que escribe el mailer «log»
     ok(re.fullmatch(r"\d{6}", codigo or ""), "el registro generó un código OTP de 6 dígitos")
     for i, d in enumerate(codigo, 1):
         page.locator(f'input[aria-label="Dígito {i} del código"]').fill(d)
