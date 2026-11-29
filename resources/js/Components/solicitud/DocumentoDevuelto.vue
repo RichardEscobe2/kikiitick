@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { TriangleAlert } from 'lucide-vue-next';
 import DocumentoUploader from '../ui/DocumentoUploader.vue';
 import { useApi } from '../../composables/useApi';
+import { motivoDeSubida } from '../../utils/documentos';
 
 /** Un documento que el administrador devolvió: muestra el motivo y permite volver a subirlo (A-01). */
 const props = defineProps({
@@ -29,7 +30,7 @@ async function subir() {
     archivo.value = null;
     emit('resubido');
   } catch (e) {
-    error.value = e.message;
+    error.value = motivoDeSubida(e);
   } finally {
     enviando.value = false;
   }
@@ -42,7 +43,7 @@ async function subir() {
       <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>Tu {{ TIPOS[documento.tipo] ?? documento.tipo }} fue devuelto: <strong>{{ documento.motivo_rechazo }}</strong></span>
     </p>
-    <DocumentoUploader v-model="archivo" :etiqueta="`Nueva ${TIPOS[documento.tipo] ?? 'versión'}`" descripcion="PDF, JPG o PNG de hasta 5 MB." :error="error" />
+    <DocumentoUploader v-model="archivo" :etiqueta="`Nueva ${TIPOS[documento.tipo] ?? 'versión'}`" descripcion="PDF, JPG o PNG de hasta 10 MB." :error="error" />
     <div class="flex justify-end"><button type="button" data-testid="resubir" class="btn-primary px-4 py-2 text-sm" :disabled="!archivo || enviando" @click="subir">{{ enviando ? 'Enviando…' : 'Volver a subirlo' }}</button></div>
   </div>
 </template>

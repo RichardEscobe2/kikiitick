@@ -26,6 +26,7 @@ const POR_DEFECTO = {
     403: 'No tienes permiso para realizar esta acción.',
     404: 'No encontramos lo que buscabas.',
     409: 'La acción no se puede completar en el estado actual.',
+    413: 'El archivo es demasiado grande para enviarlo.',
     422: 'Revisa los datos del formulario.',
     429: 'Demasiados intentos. Espera un momento e inténtalo de nuevo.',
 };

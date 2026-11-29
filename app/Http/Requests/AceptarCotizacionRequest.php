@@ -26,7 +26,7 @@ class AceptarCotizacionRequest extends FormRequest
         return [
             'acepta_terminos' => ['accepted'],
             'firma' => ['required', 'file', 'mimetypes:image/png', 'max:300'],
-            'identificacion' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120', new ArchivoDocumentoReal],
+            'identificacion' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:'.ArchivoDocumentoReal::MAX_KB, new ArchivoDocumentoReal],
         ];
     }
 
@@ -38,7 +38,8 @@ class AceptarCotizacionRequest extends FormRequest
             'firma.mimetypes' => 'La firma debe ser una imagen PNG.',
             'firma.max' => 'La firma es demasiado pesada.',
             'identificacion.mimes' => 'La identificación debe ser PDF, JPG o PNG.',
-            'identificacion.max' => 'La identificación no puede pesar más de 5 MB.',
+            'identificacion.max' => 'La identificación no puede pesar más de 10 MB.',
+            'identificacion.uploaded' => ArchivoDocumentoReal::AVISO_NO_RECIBIDO,
         ];
     }
 

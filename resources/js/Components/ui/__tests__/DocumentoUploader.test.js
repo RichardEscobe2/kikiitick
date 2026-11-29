@@ -10,7 +10,7 @@ const archivo = (nombre, tipo = 'application/pdf', bytes = 1000) => {
     return f;
 };
 
-describe('validarArchivo (mismas reglas que el backend: PDF/JPG/PNG ≤ 5 MB)', () => {
+describe('validarArchivo (mismas reglas que el backend: PDF/JPG/PNG ≤ 10 MB)', () => {
     it('acepta pdf, jpg, jpeg y png en cualquier capitalización', () => {
         for (const n of ['a.pdf', 'b.JPG', 'c.jpeg', 'D.PNG']) expect(validarArchivo(archivo(n))).toBeNull();
     });
@@ -22,9 +22,9 @@ describe('validarArchivo (mismas reglas que el backend: PDF/JPG/PNG ≤ 5 MB)', 
         expect(validarArchivo(archivo('a.pdf', 'application/pdf', 0))).toMatch(/vacío/i);
     });
 
-    it('el límite es 5 MB inclusive', () => {
-        expect(validarArchivo(archivo('a.pdf', 'application/pdf', 5 * 1024 * 1024))).toBeNull();
-        expect(validarArchivo(archivo('a.pdf', 'application/pdf', 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
+    it('el límite es 10 MB inclusive', () => {
+        expect(validarArchivo(archivo('a.pdf', 'application/pdf', 10 * 1024 * 1024))).toBeNull();
+        expect(validarArchivo(archivo('a.pdf', 'application/pdf', 10 * 1024 * 1024 + 1))).toMatch(/10 MB/);
         expect(validarArchivo(archivo('a.pdf', 'application/pdf', 3 * 1024 * 1024), { maxMb: 2 })).toMatch(/2 MB/);
     });
 });
@@ -43,7 +43,7 @@ describe('DocumentoUploader', () => {
         expect(w.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true);
         expect(w.text()).toContain('Constancia de situación fiscal');
         expect(w.text()).toContain('PDF, JPG o PNG');
-        expect(w.text()).toContain('5 MB');
+        expect(w.text()).toContain('10 MB');
         expect(input.attributes('accept')).toBe('.pdf,.jpg,.jpeg,.png');
     });
 
@@ -105,5 +105,21 @@ describe('DocumentoUploader', () => {
         const w = montar({ deshabilitado: true, modelValue: archivo('a.pdf') });
         expect(w.find('input[type="file"]').attributes('disabled')).toBeDefined();
         expect(w.find('[data-testid="quitar"]').attributes('disabled')).toBeDefined();
+    });
+
+    it('al rechazar un archivo lo nombra con su tamaño y deja elegirlo de nuevo', async () => {
+        const w = montar();
+        await elegir(w, archivo('escaneo.pdf', 'application/pdf', 11 * 1024 * 1024));
+        expect(w.find('[role="alert"]').text()).toBe('«escaneo.pdf» (11.0 MB): El archivo no puede pesar más de 10 MB.');
+        expect(w.find('input[type="file"]').element.value).toBe('');
+    });
+
+    it.each([
+        ['', 0, 'Listo para enviar'], ['pendiente', 0, 'En espera'], ['subiendo', 40, 'Subiendo… 40 %'],
+        ['subiendo', 100, 'Guardando…'], ['error', 0, 'No se subió'],
+    ])('muestra el estado «%s» del archivo elegido', (estado, progreso, texto) => {
+        const w = montar({ modelValue: archivo('csf.pdf'), estado, progreso });
+        expect(w.find('[data-testid="estado-archivo"]').text()).toBe(texto);
+        expect(w.find('[role="progressbar"]').exists()).toBe(estado === 'subiendo');
     });
 });

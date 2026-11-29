@@ -8,6 +8,7 @@ import AceptacionCotizacion from '../../Components/solicitud/AceptacionCotizacio
 import AclaracionesPanel from '../../Components/solicitud/AclaracionesPanel.vue';
 import CuentaPagoCard from '../../Components/solicitud/CuentaPagoCard.vue';
 import DocumentoDevuelto from '../../Components/solicitud/DocumentoDevuelto.vue';
+import DocumentosSolicitud from '../../Components/solicitud/DocumentosSolicitud.vue';
 import ResumenSolicitud from '../../Components/solicitud/ResumenSolicitud.vue';
 import ConfirmModal from '../../Components/ui/ConfirmModal.vue';
 import DocumentoUploader from '../../Components/ui/DocumentoUploader.vue';
@@ -142,7 +143,7 @@ onMounted(cargar);
         Ya tienes una solicitud en proceso. Podrás enviar otra cuando se resuelva (por ejemplo, si es rechazada).
       </p>
       <p v-if="docsFaltantes" role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-        Tu solicitud se envió, pero {{ docsFaltantes }} documento(s) no se pudieron subir. Un administrador te los pedirá al cotizar.
+        Tu solicitud se envió, pero {{ docsFaltantes }} documento(s) no se subieron. Súbelos en «Tus documentos», más abajo.
       </p>
       <p v-if="aviso" role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{{ aviso }}</p>
       <p v-if="errorAccion" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ errorAccion }}</p>
@@ -226,6 +227,8 @@ onMounted(cargar);
       <section v-if="devueltos.length && ['pendiente_cotizacion', 'cotizada', 'en_espera_pago'].includes(s.estatus)" class="space-y-3" aria-label="Documentos devueltos">
         <DocumentoDevuelto v-for="d in devueltos" :key="d.id" :solicitud-id="s.id" :documento="d" @resubido="cargar" />
       </section>
+
+      <DocumentosSolicitud v-if="['pendiente_cotizacion', 'cotizada', 'en_espera_pago'].includes(s.estatus) && !s.documentos_heredados" :solicitud="s" @subido="cargar" />
 
       <ResumenSolicitud :solicitud="s" />
 

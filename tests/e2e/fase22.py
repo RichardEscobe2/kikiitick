@@ -282,7 +282,7 @@ def flujo(browser):
     ok(st == 403, f"API: eliminar a un admin → 403 ({st})")
     adm.locator('button[aria-label="Menú de perfil"]').click()
     items = [t.strip() for t in adm.locator('[role="menu"] [role="menuitem"]').all_inner_texts()]
-    ok(items == ["Solicitudes", "Usuarios", "Bitácora de auditoría", "Explorar cartelera", "Mi perfil", "Cerrar sesión"], f"Menú del admin: solo Administración y Cuenta {items}")
+    ok(items == ["Mi perfil", "Solicitudes", "Usuarios", "Bitácora de auditoría", "Explorar cartelera", "Cerrar sesión"], f"Menú del admin: solo Administración y Cuenta {items}")
     adm.keyboard.press("Escape")
     ctxa.close()
     ctxc.close()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AREAS, MENU_CUENTA, homeParaRol, menuCuentaPara, puedeEntrarAArea, seccionesPara } from '../navConfig';
+import { AREAS, MENU_CUENTA, accesosPerfilPara, homeParaRol, menuCuentaPara, puedeEntrarAArea, seccionesPara } from '../navConfig';
 
 describe('navConfig', () => {
     it('el área de administración ofrece solicitudes, usuarios y bitácora', () => {
@@ -49,14 +49,29 @@ describe('navConfig', () => {
     describe('menú de cuenta por rol', () => {
         const etiquetas = (rol) => menuCuentaPara(rol).flat().map((i) => i.label);
 
-        it('cliente: boletos, perfil y solicitud de organizador', () => {
-            expect(etiquetas('cliente')).toEqual(['Mis boletos', 'Mi perfil', 'Solicitar ser organizador', 'Mis solicitudes']);
+        it('cliente: solo «Mi perfil» y «Mis boletos»; las solicitudes viven en el perfil', () => {
+            expect(etiquetas('cliente')).toEqual(['Mi perfil', 'Mis boletos']);
+        });
+
+        it('«Mi perfil» va primero en todos los roles y nadie ofrece las solicitudes en el menú', () => {
+            for (const rol of Object.keys(MENU_CUENTA)) {
+                expect(etiquetas(rol)[0], rol).toBe('Mi perfil');
+                expect(etiquetas(rol)).not.toContain('Solicitar ser organizador');
+                expect(etiquetas(rol)).not.toContain('Mis solicitudes');
+            }
+        });
+
+        it('los accesos del perfil conservan las solicitudes aunque salieran del menú', () => {
+            const accesos = (rol, barra = []) => accesosPerfilPara(rol, barra).map((a) => a.to);
+            expect(accesos('cliente', ['/', '/mis-boletos', '/perfil'])).toEqual(['/solicitud/nueva', '/mis-solicitudes']);
+            expect(accesos('cliente', ['/mis-boletos', '/solicitud/nueva', '/mis-solicitudes'])).toEqual([]);
+            expect(accesos('organizador', ['/organizador/dashboard', '/organizador/eventos', '/organizador/recintos', '/organizador/taquillas']))
+                .toEqual(['/organizador/corte-caja', '/pos', '/puerta', '/mis-boletos', '/mis-solicitudes']);
         });
 
         it('admin: solo gobierno de la plataforma (Administración) y Cuenta; nada de operar recintos', () => {
-            expect(menuCuentaPara('admin')).toHaveLength(2);
-            expect(etiquetas('admin')).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Explorar cartelera', 'Mi perfil']);
-            expect(menuCuentaPara('admin')[1].map((i) => i.to)).toEqual(['/', '/perfil']);
+            expect(menuCuentaPara('admin')).toHaveLength(3);
+            expect(etiquetas('admin')).toEqual(['Mi perfil', 'Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Explorar cartelera']);
             const rutas = menuCuentaPara('admin').flat().map((i) => i.to);
             expect(rutas.some((r) => /^\/(organizador|pos|puerta|mis-boletos)/.test(r))).toBe(false);
         });
@@ -67,12 +82,12 @@ describe('navConfig', () => {
         });
 
         it('organizador: su operación, taquillas y personal, herramientas de sitio y cuenta', () => {
-            expect(etiquetas('organizador')).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Corte de caja', 'Taquilla POS', 'Control de acceso', 'Mis boletos', 'Mi perfil', 'Mis solicitudes']);
+            expect(etiquetas('organizador')).toEqual(['Mi perfil', 'Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Corte de caja', 'Taquilla POS', 'Control de acceso', 'Mis boletos']);
         });
 
         it('vendedor solo ve la taquilla y personal de acceso solo la puerta', () => {
-            expect(etiquetas('vendedor')).toEqual(['Taquilla POS', 'Mis ventas de hoy']);
-            expect(etiquetas('acceso')).toEqual(['Control de acceso']);
+            expect(etiquetas('vendedor')).toEqual(['Mi perfil', 'Taquilla POS', 'Mis ventas de hoy']);
+            expect(etiquetas('acceso')).toEqual(['Mi perfil', 'Control de acceso']);
         });
 
         it('un rol desconocido se trata como cliente y ninguna ruta de admin aparece fuera del admin', () => {

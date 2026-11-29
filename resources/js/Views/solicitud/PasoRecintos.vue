@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { ArrowLeft, Plus } from 'lucide-vue-next';
 import ConfirmarEnvioSolicitud from '../../Components/solicitud/ConfirmarEnvioSolicitud.vue';
 import RecintoCard from '../../Components/solicitud/RecintoCard.vue';
+import SubidaDocumentos from '../../Components/solicitud/SubidaDocumentos.vue';
 import { useApi } from '../../composables/useApi';
 import { MAX_RECINTOS, TIPOS_DOCUMENTO, armarPayload, useSolicitudWizard, validarDatos, validarRecinto } from '../../composables/useSolicitudWizard';
 import { useRutasSolicitud } from '../../composables/useRutasSolicitud';
@@ -18,6 +19,10 @@ const errores = reactive({}); // por uid de recinto
 const errorGeneral = ref('');
 const enviando = ref(false);
 const confirmando = ref(false);
+const subida = ref(null); // { id, documentos } mientras se envían los documentos de la solicitud ya creada
+const ETIQUETAS_DOC = { constancia_fiscal: 'Constancia de situación fiscal', identificacion_oficial: 'Identificación oficial del representante', acta_constitutiva: 'Acta constitutiva' };
+
+const irASolicitud = (id, sinSubir = 0) => router.push({ name: rutas.detalle, params: { id }, query: sinSubir ? { docs: String(sinSubir) } : {} });
 
 /** Enter dentro de un campo NO envía (ni valida): solo el botón «Enviar solicitud» abre la confirmación. */
 const ignorarEnter = (e) => { if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') e.preventDefault(); };
@@ -48,17 +53,12 @@ const enviar = async () => {
   enviando.value = true;
   try {
     const { solicitud } = await api.post('/api/solicitud-organizador', armarPayload(estado.datos, estado.recintos, { incluirFiscales: !estado.hereda }), { silencioso: true });
-    // Los documentos van aparte (multipart): si alguno falla la solicitud ya existe y se reintenta desde «Mi solicitud».
-    let fallaron = 0;
-    for (const tipo of TIPOS_DOCUMENTO) {
-      if (!archivos[tipo]) continue;
-      const fd = new FormData();
-      fd.append('tipo', tipo);
-      fd.append('archivo', archivos[tipo]);
-      try { await api.post(`/api/solicitudes-organizador/${solicitud.id}/documentos`, fd, { silencioso: true }); } catch { fallaron++; }
-    }
+    // Los documentos van aparte (multipart) y a la vista: no se avanza como si todo hubiera llegado si alguno falló.
+    const documentos = TIPOS_DOCUMENTO.filter((tipo) => archivos[tipo]).map((tipo) => ({ tipo, etiqueta: ETIQUETAS_DOC[tipo], archivo: archivos[tipo] }));
+    confirmando.value = false;
+    if (documentos.length) subida.value = { id: solicitud.id, documentos };
     w.reiniciar();
-    router.push({ name: rutas.detalle, params: { id: solicitud.id }, query: fallaron ? { docs: String(fallaron) } : {} });
+    if (!documentos.length) irASolicitud(solicitud.id);
   } catch (e) {
     confirmando.value = false;
     errorGeneral.value = e.message;
@@ -82,7 +82,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <form class="mx-auto w-full max-w-4xl space-y-6" novalidate @keydown.enter="ignorarEnter" @submit.prevent="pedirConfirmacion">
+  <SubidaDocumentos v-if="subida" :solicitud-id="subida.id" :documentos="subida.documentos" @completa="irASolicitud(subida.id)" @continuar="(n) => irASolicitud(subida.id, n)" />
+  <form v-else class="mx-auto w-full max-w-4xl space-y-6" novalidate @keydown.enter="ignorarEnter" @submit.prevent="pedirConfirmacion">
     <header class="flex flex-wrap items-end gap-3" :class="enPerfil ? 'justify-end' : 'justify-between'">
       <div v-if="!enPerfil">
         <h1 class="titulo-pagina text-2xl font-black text-ink">Recintos y planos</h1>

@@ -24,7 +24,7 @@ class SubirDocumentoRequest extends FormRequest
 
         return [
             'tipo' => ['required', Rule::in($tipos)],
-            'archivo' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120', new ArchivoDocumentoReal],
+            'archivo' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:'.ArchivoDocumentoReal::MAX_KB, new ArchivoDocumentoReal],
         ];
     }
 
@@ -32,7 +32,8 @@ class SubirDocumentoRequest extends FormRequest
     {
         return [
             'archivo.mimes' => 'El archivo debe ser PDF, JPG o PNG.',
-            'archivo.max' => 'El archivo no puede pesar más de 5 MB.',
+            'archivo.max' => ArchivoDocumentoReal::AVISO_TAMANO,
+            'archivo.uploaded' => ArchivoDocumentoReal::AVISO_NO_RECIBIDO,
             'tipo.in' => 'Ese tipo de documento no está permitido.',
         ];
     }

@@ -67,8 +67,8 @@ class SolicitudDocumentosTest extends TestCase
         $this->subir($this->cliente, 'contrato')->assertStatus(422)->assertJsonValidationErrors('tipo');
         $this->subir($this->cliente, 'otro')->assertStatus(422)->assertJsonValidationErrors('tipo');
         $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->create('virus.exe', 10, 'application/x-msdownload'))->assertStatus(422)->assertJsonValidationErrors('archivo');
-        $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->createWithContent('grande.pdf', str_pad("%PDF-1.4\n", 5121 * 1024, ' ')))->assertStatus(422)->assertJsonValidationErrors('archivo');
-        $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->createWithContent('justo.pdf', str_pad("%PDF-1.4\n", 5120 * 1024, ' ')))->assertCreated();
+        $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->createWithContent('grande.pdf', str_pad("%PDF-1.4\n", 10241 * 1024, ' ')))->assertStatus(422)->assertJsonValidationErrors('archivo');
+        $this->subir($this->cliente, 'constancia_fiscal', UploadedFile::fake()->createWithContent('justo.pdf', str_pad("%PDF-1.4\n", 10240 * 1024, ' ')))->assertCreated();
         $this->assertSame(1, SolicitudDocumento::count());
     }
 

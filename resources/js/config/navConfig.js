@@ -59,6 +59,9 @@ const MIS_VENTAS = { label: 'Mis ventas de hoy', to: '/pos/mis-ventas', icon: Re
 const CORTE = { label: 'Corte de caja', to: '/organizador/corte-caja', icon: Wallet };
 const PUERTA = { label: 'Control de acceso', to: '/puerta', icon: DoorOpen };
 
+/** Accesos de solicitudes que solo se ofrecen desde «Mi perfil». */
+const SOLICITUDES_DEL_PERFIL = { cliente: [SOLICITAR, MIS_SOLICITUDES], organizador: [MIS_SOLICITUDES] };
+
 /** Texto de apoyo de cada acceso rápido de «Mi perfil». */
 const DETALLE_ACCESO = {
     '/solicitud/nueva': 'Vende boletos en tus propios recintos',
@@ -78,27 +81,34 @@ export function accesosPerfilPara(rol, enBarra = [], taquilla = '') {
     if (rol === 'vendedor') {
         return [{ ...MIS_VENTAS, label: 'Mi caja', icon: Wallet, detalle: `Caja: ${taquilla || 'Sin asignar'} · Mis ventas de hoy` }];
     }
-    const lista = rol === 'acceso' ? [PUERTA] : menuCuentaPara(rol).flat().filter((a) => a.to !== MI_PERFIL.to && !enBarra.includes(a.to));
+    const extras = SOLICITUDES_DEL_PERFIL[MENU_CUENTA[rol] ? rol : 'cliente'] ?? [];
+    const lista = rol === 'acceso' ? [PUERTA] : [...menuCuentaPara(rol).flat(), ...extras].filter((a) => a.to !== MI_PERFIL.to && !enBarra.includes(a.to));
 
     return lista.map((a) => ({ ...a, detalle: DETALLE_ACCESO[a.to] ?? '' }));
 }
 
-/** Opciones del menú de cuenta por rol: arreglo de grupos. «Cerrar sesión» lo añade siempre el propio menú. */
+/**
+ * Opciones del menú de cuenta por rol: arreglo de grupos. «Mi perfil» va primero; «Cerrar sesión» lo añade el propio menú.
+ * El alta de organizador y «Mis solicitudes» viven dentro de «Mi perfil», no aquí. Los roles operativos conservan los
+ * destinos de su área porque en escritorio no tienen otra navegación.
+ */
 export const MENU_CUENTA = {
-    cliente: [[MIS_BOLETOS, MI_PERFIL], [SOLICITAR, MIS_SOLICITUDES]],
+    cliente: [[MI_PERFIL, MIS_BOLETOS]],
     // El admin gobierna la plataforma B2B, no opera recintos ni eventos ni taquillas: su menú es de gobierno. Conserva por
     // RBAC el acceso por URL a las áreas del organizador y de sitio (soporte técnico), pero no las ofrece aquí (menú ≠ permiso).
     admin: [
+        [MI_PERFIL],
         AREAS.admin.secciones,
-        [EXPLORAR, MI_PERFIL],
+        [EXPLORAR],
     ],
     organizador: [
+        [MI_PERFIL],
         [DASHBOARD, RECINTOS, EVENTOS, TAQUILLAS, CORTE],
         [POS, PUERTA],
-        [MIS_BOLETOS, MI_PERFIL, MIS_SOLICITUDES],
+        [MIS_BOLETOS],
     ],
-    vendedor: [[POS, MIS_VENTAS]],
-    acceso: [[PUERTA]],
+    vendedor: [[MI_PERFIL], [POS, MIS_VENTAS]],
+    acceso: [[MI_PERFIL], [PUERTA]],
 };
 
 /** Grupos del menú de cuenta del rol (un rol desconocido se trata como cliente). */

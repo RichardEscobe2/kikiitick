@@ -42,6 +42,7 @@ RUN apk add --no-cache libzip libpng libjpeg-turbo libwebp icu-libs netcat-openb
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
+COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
 COPY docker/php/supervisord.conf /etc/supervisord.conf
 
 COPY --from=composer-build /app ./

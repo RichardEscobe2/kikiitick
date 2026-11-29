@@ -14,6 +14,7 @@ vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '9' }, query: ru
 import { useSolicitudWizard } from '../../composables/useSolicitudWizard';
 import { generarPlano } from '../../utils/plano';
 import AceptacionCotizacion from '../../Components/solicitud/AceptacionCotizacion.vue';
+import DocumentosSolicitud from '../../Components/solicitud/DocumentosSolicitud.vue';
 import MiSolicitud from '../solicitud/MiSolicitud.vue';
 import PasoDatosFiscales from '../solicitud/PasoDatosFiscales.vue';
 import PasoRecintos from '../solicitud/PasoRecintos.vue';
@@ -189,6 +190,57 @@ describe('PasoRecintos', () => {
         expect(useSolicitudWizard().estado.recintos).toHaveLength(0);
     });
 
+    const enviarCon = async (archivos, alSubir) => {
+        const wz = prepararRecinto();
+        Object.assign(wz.archivos, archivos);
+        api.post.mockImplementation(async (url, cuerpo) => (url === '/api/solicitud-organizador' ? { solicitud: { id: 9 } } : alSubir(cuerpo)));
+        const w = mount(PasoRecintos, { global: { stubs } });
+        await flushPromises();
+        await w.find('form').trigger('submit');
+        await flushPromises();
+        await w.find('[data-testid="confirmar-envio-si"]').trigger('click');
+        await flushPromises();
+
+        return w;
+    };
+    const pdf = (nombre) => new File(['x'], nombre, { type: 'application/pdf' });
+    const DOS = () => ({ constancia_fiscal: pdf('constancia.pdf'), identificacion_oficial: pdf('ine.pdf'), acta_constitutiva: pdf('acta.pdf') });
+    const enviados = () => api.post.mock.calls.filter(([url]) => url.endsWith('/documentos')).map(([, fd]) => [fd.get('tipo'), fd.get('archivo').name]);
+    const estados = (w) => w.findAll('[data-testid="fila-subida"]').map((f) => f.attributes('data-estado'));
+
+    it('envía todos los documentos, cada uno con su propio archivo', async () => {
+        await enviarCon(DOS(), async () => ({}));
+        expect(enviados()).toEqual([['constancia_fiscal', 'constancia.pdf'], ['identificacion_oficial', 'ine.pdf'], ['acta_constitutiva', 'acta.pdf']]);
+        expect(push).toHaveBeenCalledWith({ name: 'MiSolicitud', params: { id: 9 }, query: {} });
+    });
+
+    it('si alguno falla NO avanza: dice cuál y por qué, y «Reintentar» solo reenvía los fallidos', async () => {
+        let falla = true;
+        const w = await enviarCon(DOS(), async (fd) => {
+            if (falla && fd.get('tipo') !== 'identificacion_oficial') throw Object.assign(new Error('x'), { status: 422, errores: { archivo: ['El servidor no recibió el archivo completo.'] } });
+
+            return {};
+        });
+        expect(push).not.toHaveBeenCalled();
+        expect(estados(w)).toEqual(['error', 'subido', 'error']);
+        expect(w.text()).toContain('El servidor no recibió el archivo completo.');
+        expect(w.find('[data-testid="subida-incompleta"]').text()).toContain('No se subieron 2 documentos');
+        expect(w.text()).toContain('constancia.pdf');
+        api.post.mockClear();
+        falla = false;
+        await w.find('[data-testid="reintentar-subida"]').trigger('click');
+        await flushPromises();
+        expect(enviados().map(([t]) => t)).toEqual(['constancia_fiscal', 'acta_constitutiva']);
+        expect(push).toHaveBeenCalledWith({ name: 'MiSolicitud', params: { id: 9 }, query: {} });
+    });
+
+    it('continuar sin los fallidos es una decisión explícita y se avisa en la solicitud', async () => {
+        const w = await enviarCon({ constancia_fiscal: pdf('c.pdf') }, async () => { throw new Error('Sin conexión.'); });
+        expect(push).not.toHaveBeenCalled();
+        await w.find('[data-testid="continuar-sin-documentos"]').trigger('click');
+        expect(push).toHaveBeenCalledWith({ name: 'MiSolicitud', params: { id: 9 }, query: { docs: '1' } });
+    });
+
     it('si el servidor rechaza, muestra su mensaje y conserva el borrador', async () => {
         prepararRecinto();
         api.post.mockRejectedValue(Object.assign(new Error('El RFC ya existe.'), { status: 422, errores: {} }));
@@ -352,3 +404,50 @@ describe('MiSolicitud', () => {
         expect(w.find('[role="alert"]').text()).toBe('Solicitud no encontrada.');
     });
 });
+
+describe('DocumentosSolicitud (subir o completar en el detalle)', () => {
+    const solicitud = (documentos = []) => ({ id: 9, documentos });
+    const montar = (documentos) => mount(DocumentosSolicitud, { props: { solicitud: solicitud(documentos) }, global: { stubs } });
+    const elegir = async (w, tipo, f) => {
+        const input = w.find(`[data-tipo="${tipo}"] input[type="file"]`);
+        Object.defineProperty(input.element, 'files', { value: [f], configurable: true });
+        await input.trigger('change');
+        await flushPromises();
+    };
+    const pdf = (nombre) => new File(['x'], nombre, { type: 'application/pdf' });
+
+    it('sube varios PDF por separado y avisa para refrescar la solicitud', async () => {
+        api.post.mockResolvedValue({});
+        const w = montar();
+        await elegir(w, 'constancia_fiscal', pdf('c.pdf'));
+        await elegir(w, 'acta_constitutiva', pdf('a.pdf'));
+        expect(api.post.mock.calls.map(([url, fd]) => [url, fd.get('tipo'), fd.get('archivo').name])).toEqual([
+            ['/api/solicitudes-organizador/9/documentos', 'constancia_fiscal', 'c.pdf'],
+            ['/api/solicitudes-organizador/9/documentos', 'acta_constitutiva', 'a.pdf'],
+        ]);
+        expect(w.emitted('subido')).toHaveLength(2);
+    });
+
+    it('un fallo deja el archivo a la vista con su motivo y permite reintentar', async () => {
+        api.post.mockRejectedValueOnce(Object.assign(new Error('x'), { errores: { archivo: ['El archivo no puede pesar más de 10 MB.'] } })).mockResolvedValue({});
+        const w = montar();
+        await elegir(w, 'constancia_fiscal', pdf('pesado.pdf'));
+        expect(w.text()).toContain('pesado.pdf');
+        expect(w.text()).toContain('El archivo no puede pesar más de 10 MB.');
+        expect(w.emitted('subido')).toBeUndefined();
+        await w.find('[data-testid="reintentar-documento"]').trigger('click');
+        await flushPromises();
+        expect(w.emitted('subido')).toHaveLength(1);
+    });
+
+    it('los verificados no se pueden cambiar y los devueltos se atienden en su propio aviso', () => {
+        const w = montar([
+            { tipo: 'identificacion_oficial', estatus: 'verificado', nombre_original: 'ine.jpg', tamano_bytes: 10 },
+            { tipo: 'acta_constitutiva', estatus: 'rechazado', nombre_original: 'acta.pdf', tamano_bytes: 10 },
+        ]);
+        expect(w.find('[data-tipo="identificacion_oficial"] input').exists()).toBe(false);
+        expect(w.find('[data-tipo="acta_constitutiva"]').exists()).toBe(false);
+        expect(w.find('[data-tipo="constancia_fiscal"] input').exists()).toBe(true);
+    });
+});
+

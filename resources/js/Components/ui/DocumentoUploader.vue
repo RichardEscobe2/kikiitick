@@ -15,6 +15,10 @@ const props = defineProps({
   error: { type: String, default: '' },
   maxMb: { type: Number, default: MAX_MB_DOCUMENTO },
   deshabilitado: { type: Boolean, default: false },
+  /** Estado del envío del archivo elegido: '' (aún no se envía) | 'pendiente' | 'subiendo' | 'subido' | 'error' */
+  estado: { type: String, default: '' },
+  /** Porcentaje enviado mientras `estado` es 'subiendo' */
+  progreso: { type: Number, default: 0 },
 });
 
 const emit = defineEmits(['update:modelValue', 'error']);
@@ -23,20 +27,31 @@ const id = `doc-${Math.random().toString(36).slice(2, 8)}`;
 const errorLocal = ref('');
 const arrastrando = ref(false);
 const mensajeError = computed(() => errorLocal.value || props.error);
+const textoEstado = computed(() => ({
+  pendiente: 'En espera',
+  subiendo: props.progreso >= 100 ? 'Guardando…' : `Subiendo… ${props.progreso} %`,
+  subido: 'Subido',
+  error: 'No se subió',
+}[props.estado] ?? 'Listo para enviar'));
+const COLOR_ESTADO = { subido: 'text-cta dark:text-emerald-300', error: 'text-danger dark:text-rose-300' };
 
 const recibir = (archivo) => {
   if (!archivo) return;
   const motivo = validarArchivo(archivo, { maxMb: props.maxMb });
   if (motivo) {
-    errorLocal.value = motivo;
-    emit('error', motivo);
+    // Se nombra el archivo rechazado: puede haber otro ya elegido en el campo.
+    errorLocal.value = `«${archivo.name}» (${formatBytes(archivo.size)}): ${motivo}`;
+    emit('error', errorLocal.value);
     return;
   }
   errorLocal.value = '';
   emit('update:modelValue', archivo);
 };
 
-const alElegir = (e) => recibir(e.target.files?.[0]);
+const alElegir = (e) => {
+  recibir(e.target.files?.[0]);
+  e.target.value = ''; // permite volver a elegir el mismo archivo tras quitarlo o corregirlo
+};
 const alSoltar = (e) => {
   arrastrando.value = false;
   if (!props.deshabilitado) recibir(e.dataTransfer?.files?.[0]);
@@ -81,10 +96,12 @@ const quitar = () => {
 
     <div v-if="modelValue" class="mt-2 flex items-center gap-3 rounded-xl border border-line p-3">
       <FileText class="size-5 shrink-0 text-brand-text" aria-hidden="true" />
-      <p class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ modelValue.name }}
-        <span class="font-normal text-ink-muted">· {{ formatBytes(modelValue.size) }}</span>
-      </p>
-      <button type="button" data-testid="quitar" class="rounded-lg p-2 text-ink-muted hover:bg-surface-low" :disabled="deshabilitado" :aria-label="`Quitar ${modelValue.name}`" @click="quitar">
+      <div class="min-w-0 flex-1 text-sm">
+        <p class="truncate font-semibold text-ink" :title="modelValue.name">{{ modelValue.name }}</p>
+        <p class="text-xs text-ink-muted">{{ formatBytes(modelValue.size) }} · <span data-testid="estado-archivo" role="status" :class="COLOR_ESTADO[estado]">{{ textoEstado }}</span></p>
+        <div v-if="estado === 'subiendo'" class="mt-1 h-1.5 overflow-hidden rounded-full bg-line/70" role="progressbar" :aria-label="`Subida de ${modelValue.name}`" :aria-valuenow="progreso" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full bg-brand" :style="{ width: `${progreso}%` }" /></div>
+      </div>
+      <button type="button" data-testid="quitar" class="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 escritorio:min-h-0 escritorio:min-w-0 text-ink-muted hover:bg-surface-low" :disabled="deshabilitado" :aria-label="`Quitar ${modelValue.name}`" @click="quitar">
         <Trash2 class="size-4" aria-hidden="true" />
       </button>
     </div>

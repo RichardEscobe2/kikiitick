@@ -14,6 +14,14 @@ class ArchivoDocumentoReal implements ValidationRule
 {
     public const MIMES = ['application/pdf', 'image/jpeg', 'image/png'];
 
+    /** Tope por archivo (10 MB). `docker/php/uploads.ini` y el límite por petición deben cubrirlo. */
+    public const MAX_KB = 10240;
+
+    public const AVISO_TAMANO = 'El archivo no puede pesar más de 10 MB.';
+
+    /** PHP o la red descartaron el archivo antes de llegar a la aplicación. */
+    public const AVISO_NO_RECIBIDO = 'El servidor no recibió el archivo completo. Comprueba que no pese más de 10 MB e inténtalo de nuevo.';
+
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof UploadedFile || ! $value->isValid()) {

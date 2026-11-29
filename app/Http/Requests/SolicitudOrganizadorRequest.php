@@ -49,8 +49,8 @@ class SolicitudOrganizadorRequest extends FormRequest
             'telefono_contacto' => [$fiscal, 'string', 'digits:10'],
             'correo_facturacion' => [$fiscal, 'string', 'max:255', new CorreoConDominio],
             'descripcion' => ['nullable', 'string', 'max:1000'],
-            'constancia_fiscal' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120', new ArchivoDocumentoReal],
-            'identificacion_oficial' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120', new ArchivoDocumentoReal],
+            'constancia_fiscal' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:'.ArchivoDocumentoReal::MAX_KB, new ArchivoDocumentoReal],
+            'identificacion_oficial' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:'.ArchivoDocumentoReal::MAX_KB, new ArchivoDocumentoReal],
 
             'recintos' => ['required', 'array', 'min:1', 'max:10'],
             'recintos.*.nombre' => ['required', 'string', 'max:250', 'regex:'.self::REGEX_NOMBRE],

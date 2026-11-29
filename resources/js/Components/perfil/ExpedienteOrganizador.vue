@@ -45,7 +45,7 @@ const empezar = (doc) => { reemplazo.value = doc; archivo.value = null; codigo.v
 const empezarFiscales = () => { Object.assign(f, e.value.fiscales); editando.value = true; codigo.value = ''; error.value = ''; };
 const elegir = (ev) => {
   const a = ev.target.files?.[0] ?? null;
-  const motivo = a ? validarArchivo(a, { maxMb: 5 }) : '';
+  const motivo = a ? validarArchivo(a) : '';
   error.value = motivo || '';
   archivo.value = motivo ? null : a;
 };

@@ -96,28 +96,29 @@ describe('MenuCuenta', () => {
     };
     const opcionesDe = (w) => w.findAll('[role="menuitem"]').map((o) => o.text());
 
-    it('cliente: opciones de su rol y cerrar sesión al final', async () => {
+    it('cliente: solo «Mi perfil», «Mis boletos» y cerrar sesión', async () => {
         const w = await abrir('cliente');
-        expect(opcionesDe(w)).toEqual(['Mis boletos', 'Mi perfil', 'Solicitar ser organizador', 'Mis solicitudes', 'Cerrar sesión']);
+        expect(opcionesDe(w)).toEqual(['Mi perfil', 'Mis boletos', 'Cerrar sesión']);
         expect(w.find('[data-testid="cuenta-cabecera"]').text()).toContain('Rodrigo Valdés');
         expect(w.find('[data-testid="cuenta-cabecera"]').text()).toContain('Cliente');
     });
 
     it('admin: Administración, Cuenta y cerrar sesión al final', async () => {
-        expect(opcionesDe(await abrir('admin'))).toEqual(['Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Explorar cartelera', 'Mi perfil', 'Cerrar sesión']);
+        expect(opcionesDe(await abrir('admin'))).toEqual(['Mi perfil', 'Solicitudes', 'Usuarios', 'Bitácora de auditoría', 'Explorar cartelera', 'Cerrar sesión']);
     });
 
     it('organizador: dashboard, recintos, eventos, taquillas y personal', async () => {
         const o = opcionesDe(await abrir('organizador'));
-        expect(o.slice(0, 5)).toEqual(['Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Corte de caja']);
+        expect(o.slice(0, 6)).toEqual(['Mi perfil', 'Dashboard', 'Mis recintos', 'Eventos', 'Taquillas y personal', 'Corte de caja']);
+        expect(o).not.toContain('Mis solicitudes');
         expect(o.at(-1)).toBe('Cerrar sesión');
     });
 
     it('vendedor: taquilla POS y su caja; personal de acceso: control de acceso', async () => {
         const v = await abrir('vendedor');
-        expect(opcionesDe(v)).toEqual(['Taquilla POS', 'Mis ventas de hoy', 'Cerrar sesión']);
+        expect(opcionesDe(v)).toEqual(['Mi perfil', 'Taquilla POS', 'Mis ventas de hoy', 'Cerrar sesión']);
         expect(v.find('[data-testid="cuenta-cabecera"]').text()).toContain('Caja: Caja 2');
-        expect(opcionesDe(await abrir('acceso'))).toEqual(['Control de acceso', 'Cerrar sesión']);
+        expect(opcionesDe(await abrir('acceso'))).toEqual(['Mi perfil', 'Control de acceso', 'Cerrar sesión']);
     });
 
     it('cerrar sesión llama al backend', async () => {

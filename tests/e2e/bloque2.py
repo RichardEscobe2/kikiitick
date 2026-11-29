@@ -184,6 +184,14 @@ def perfil_telefonos(browser):
         ctx.close()
 
 
+def pdf_de(nombre, mb):
+    return {"name": nombre, "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n" + b" " * (mb * 1024 * 1024 - 9)}
+
+
+def sid_de(page):
+    return re.search(r"/mis-solicitudes/(\d+)", page.url).group(1)
+
+
 def solicitudes_en_perfil(browser):
     """Escritorio: el alta de organizador y «Mis solicitudes» viven en el panel derecho; en móvil, en sus pantallas."""
     ctx, page = contexto(browser, 1440, 900)
@@ -217,6 +225,7 @@ def solicitudes_en_perfil(browser):
     page.get_by_label(re.compile("Representante legal")).fill("Ana Lopez")
     page.get_by_label(re.compile("Teléfono")).fill("5512345678")
     page.get_by_label(re.compile("Correo de facturación")).fill("facturas@panel.mx")
+    page.locator('input[type="file"]').nth(1).set_input_files(pdf_de("panel.pdf", 4))   # identificación de 4 MB: antes se perdía
     page.get_by_role("button", name="Continuar a recintos").click()
     page.wait_for_url("**/perfil/solicitar-organizador/recintos")
     page.get_by_label(re.compile("Nombre del recinto")).fill("Arena del Panel")
@@ -231,6 +240,17 @@ def solicitudes_en_perfil(browser):
     sid = re.search(r"/mis-solicitudes/(\d+)", page.url).group(1)
     page.wait_for_selector('[data-testid="panel-pendiente"]')
     panel("mis-solicitudes", "detalle")
+
+    # Varios PDF grandes desde el detalle: con los límites de docker/php/uploads.ini todos deben guardarse.
+    for tipo, nombre, mb in (("constancia_fiscal", "constancia.pdf", 3), ("acta_constitutiva", "acta.pdf", 9)):
+        page.locator(f'[data-testid="mi-documento"][data-tipo="{tipo}"] input[type="file"]').set_input_files(pdf_de(nombre, mb))
+        page.locator(f'[data-testid="resumen-documento"]:has-text("{nombre}")').wait_for(timeout=20000)
+    docs = api(page, "GET", f"/api/solicitudes-organizador/{sid_de(page)}")[1]["documentos"]
+    ok(sorted(d["nombre_original"] for d in docs) == ["acta.pdf", "constancia.pdf", "panel.pdf"], f"Perfil solicitudes: los 3 PDF quedaron guardados {[d['nombre_original'] for d in docs]}")
+    grande = page.locator('[data-testid="mi-documento"][data-tipo="identificacion_oficial"]')
+    grande.locator('input[type="file"]').set_input_files(pdf_de("enorme.pdf", 11))
+    ok("enorme.pdf" in grande.locator('[role="alert"]').inner_text() and "10 MB" in grande.inner_text(), "Perfil solicitudes: un archivo de 11 MB se rechaza nombrándolo")
+    panel("mis-solicitudes", "detalle-documentos")
     page.click('[data-testid="volver-lista"]')
     page.wait_for_url("**/perfil/mis-solicitudes")
     panel("mis-solicitudes", "lista")

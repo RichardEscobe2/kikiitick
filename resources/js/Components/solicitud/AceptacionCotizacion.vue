@@ -131,7 +131,7 @@ async function enviar() {
       <section v-if="!ineVerificada" v-show="paso === 'identificacion'" class="space-y-3" aria-labelledby="t-acept-ine">
         <h3 id="t-acept-ine" class="text-sm font-bold text-ink">Identificación oficial vigente</h3>
         <p class="text-xs text-ink-muted">INE o pasaporte vigente del representante legal. Un administrador la contrasta con tu firma antes de confirmar el pago.</p>
-        <DocumentoUploader v-model="identificacion" etiqueta="Identificación oficial" descripcion="PDF, JPG o PNG de hasta 5 MB." :error="errores.identificacion?.[0] ?? ''" />
+        <DocumentoUploader v-model="identificacion" etiqueta="Identificación oficial" descripcion="PDF, JPG o PNG de hasta 10 MB." :error="errores.identificacion?.[0] ?? ''" />
       </section>
       <p v-if="ineVerificada" class="flex items-center gap-2 text-xs text-cta dark:text-emerald-300"><ShieldCheck class="size-4" aria-hidden="true" /> {{ heredada ? 'Tu expediente legal ya fue aprobado en tu alta: no hace falta adjuntar tu identificación otra vez.' : 'Tu identificación oficial ya está verificada: no hace falta adjuntarla otra vez.' }}</p>
     </div>

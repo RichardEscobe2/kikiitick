@@ -6,6 +6,7 @@ use App\Enums\TipoDocumento;
 use App\Exceptions\SolicitudOrganizadorException;
 use App\Models\CambioExpediente;
 use App\Models\SolicitudOrganizador;
+use App\Rules\ArchivoDocumentoReal;
 use App\Services\ExpedienteService;
 use App\Services\OtpService;
 use App\Services\SolicitudDocumentoService;
@@ -45,9 +46,9 @@ class ExpedienteController extends Controller
     {
         $datos = $request->validate([
             'tipo' => ['required', 'string', Rule::in($this->reemplazables())],
-            'archivo' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'archivo' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:'.ArchivoDocumentoReal::MAX_KB, new ArchivoDocumentoReal],
             'codigo' => ['nullable', 'string', 'size:6'],
-        ]);
+        ], ['archivo.max' => ArchivoDocumentoReal::AVISO_TAMANO, 'archivo.uploaded' => ArchivoDocumentoReal::AVISO_NO_RECIBIDO]);
 
         return $this->pedir($request, $datos['codigo'] ?? null, fn ($u, $s) => $this->expedientes->pedirDocumento($u, $s, TipoDocumento::from($datos['tipo']), $request->file('archivo')));
     }
