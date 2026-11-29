@@ -4,6 +4,9 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { Banknote, Building2, DoorOpen, Receipt, Ticket, TrendingDown, UserRound } from 'lucide-vue-next';
 import BentoGrid from '../../Components/ui/BentoGrid.vue';
 import BentoKpiCard from '../../Components/ui/BentoKpiCard.vue';
+import BarraProgreso from '../../Components/ui/BarraProgreso.vue';
+import ControlSegmentado from '../../Components/ui/ControlSegmentado.vue';
+import ResumenEjecutivo from '../../Components/organizador/ResumenEjecutivo.vue';
 import DataTable from '../../Components/ui/DataTable.vue';
 import EmptyState from '../../Components/ui/EmptyState.vue';
 import MoneyText from '../../Components/ui/MoneyText.vue';
@@ -54,26 +57,37 @@ const cargar = async () => {
 };
 watch(f, cargar);
 
-// Móvil: el periodo en píldoras; fechas exactas, recinto y evento en la hoja «Filtros».
 const esMovil = useEsMovil();
-const periodo = ref('');
-const chipsPeriodo = [{ valor: '', etiqueta: 'Todo' }, { valor: '7', etiqueta: 'Últimos 7 días' }, { valor: '30', etiqueta: 'Últimos 30 días' }];
+
+// Periodos rápidos (móvil y escritorio). El activo se deduce de las fechas, así que editarlas a mano lo desmarca.
+const PERIODOS = [
+  { valor: 'todo', etiqueta: 'Todo', corta: 'Todo' }, { valor: 'hoy', etiqueta: 'Hoy', corta: 'Hoy' },
+  { valor: 'semana', etiqueta: 'Últimos 7 días', corta: '7 días' }, { valor: 'mes', etiqueta: 'Este mes', corta: 'Mes' },
+];
 const diaLocal = (d2) => `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, '0')}-${String(d2.getDate()).padStart(2, '0')}`;
-const elegirPeriodo = (dias) => {
-  periodo.value = dias;
-  if (!dias) { Object.assign(f, { desde: '', hasta: '' }); return; }
+const rangoDe = (valor) => {
+  if (valor === 'todo') return { desde: '', hasta: '' };
   const hoy = new Date();
-  Object.assign(f, { desde: diaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - Number(dias) + 1)), hasta: diaLocal(hoy) });
+  const dia = { hoy: hoy.getDate(), semana: hoy.getDate() - 6, mes: 1 }[valor];
+
+  return { desde: diaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), dia)), hasta: diaLocal(hoy) };
 };
+const elegido = ref('todo');
+const coincide = (valor) => { const r = rangoDe(valor); return r.desde === f.desde && r.hasta === f.hasta; };
+// «Hoy» y «Este mes» dan las mismas fechas el día 1: manda el que se tocó.
+const periodo = computed(() => (coincide(elegido.value) ? elegido.value : PERIODOS.find((p) => coincide(p.valor))?.valor ?? ''));
+const elegirPeriodo = (valor) => { elegido.value = valor; Object.assign(f, rangoDe(valor)); };
+const hayFiltros = computed(() => Object.values(f).some((v) => v !== ''));
+
+// Móvil: periodo en el selector rápido; fechas exactas, recinto y evento en la hoja «Filtros».
 const grupos = computed(() => [
-  { id: 'periodo', etiqueta: 'Periodo', opciones: chipsPeriodo },
   { id: 'teatro_id', etiqueta: 'Recinto', opciones: [{ valor: '', etiqueta: 'Todos' }, ...teatros.value.map((x) => ({ valor: x.id, etiqueta: x.nombre }))] },
   { id: 'evento_id', etiqueta: 'Evento', opciones: [{ valor: '', etiqueta: 'Todos' }, ...eventos.value.map((x) => ({ valor: x.id, etiqueta: x.titulo }))] },
 ]);
-const valores = computed(() => ({ periodo: periodo.value || (f.desde || f.hasta ? 'personalizado' : ''), teatro_id: f.teatro_id, evento_id: f.evento_id }));
-const fechasSueltas = computed(() => (!periodo.value && (f.desde || f.hasta) ? 1 : 0));
-const elegirFiltro = (id, v) => { if (id === 'periodo') elegirPeriodo(v); else f[id] = v; };
-const limpiarFiltros = () => { periodo.value = ''; Object.assign(f, { desde: '', hasta: '', teatro_id: '', evento_id: '' }); };
+const valores = computed(() => ({ teatro_id: f.teatro_id, evento_id: f.evento_id }));
+const filtroFechas = computed(() => (f.desde || f.hasta ? 1 : 0));
+const elegirFiltro = (id, v) => { f[id] = v; };
+const limpiarFiltros = () => { elegido.value = 'todo'; Object.assign(f, { desde: '', hasta: '', teatro_id: '', evento_id: '' }); };
 
 onMounted(async () => {
   const [t, e] = await Promise.allSettled([api.get('/api/organizador/teatros', { silencioso: true }), api.get('/api/organizador/eventos', { silencioso: true })]);
@@ -84,26 +98,38 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-w-0 space-y-6">
+  <div class="min-w-0 space-y-3 escritorio:space-y-6">
     <header>
       <h1 class="titulo-pagina text-2xl font-black text-ink">Dashboard</h1>
       <p class="titulo-pagina text-sm text-ink-muted">Ventas, ocupación y rendimiento de tu operación.</p>
     </header>
 
-    <BarraFiltros v-if="esMovil" :grupos="grupos" :valores="valores" :extra="fechasSueltas" @cambiar="elegirFiltro" @limpiar="limpiarFiltros">
-      <div class="grid grid-cols-2 gap-3">
-        <div class="min-w-0"><label for="m-des" class="mb-1 block text-xs font-bold uppercase text-ink-muted">Desde</label><input id="m-des" v-model="f.desde" type="date" class="field min-w-0" @change="periodo = ''" /></div>
-        <div class="min-w-0"><label for="m-has" class="mb-1 block text-xs font-bold uppercase text-ink-muted">Hasta</label><input id="m-has" v-model="f.hasta" type="date" class="field min-w-0" @change="periodo = ''" /></div>
-      </div>
-    </BarraFiltros>
+    <div v-if="esMovil" class="flex items-center gap-2" data-testid="filtros-movil">
+      <ControlSegmentado class="min-w-0 flex-1" etiqueta="Periodo" :model-value="periodo" :opciones="PERIODOS.map((p) => ({ valor: p.valor, etiqueta: p.corta }))" @update:model-value="elegirPeriodo" />
+      <BarraFiltros :grupos="grupos" :valores="valores" :extra="filtroFechas" @cambiar="elegirFiltro" @limpiar="limpiarFiltros">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="min-w-0"><label for="m-des" class="mb-1 block text-xs font-bold uppercase text-ink-muted">Desde</label><input id="m-des" v-model="f.desde" type="date" class="field min-w-0" /></div>
+          <div class="min-w-0"><label for="m-has" class="mb-1 block text-xs font-bold uppercase text-ink-muted">Hasta</label><input id="m-has" v-model="f.hasta" type="date" class="field min-w-0" /></div>
+        </div>
+      </BarraFiltros>
+    </div>
 
-    <form v-else class="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" role="search" @submit.prevent>
-      <div class="min-w-0"><label for="d-des" class="mb-1 block text-xs font-semibold text-ink">Desde</label><input id="d-des" v-model="f.desde" type="date" class="field min-w-0" /></div>
-      <div class="min-w-0"><label for="d-has" class="mb-1 block text-xs font-semibold text-ink">Hasta</label><input id="d-has" v-model="f.hasta" type="date" class="field min-w-0" /></div>
-      <div class="min-w-0"><label for="d-rec" class="mb-1 block text-xs font-semibold text-ink">Recinto</label>
-        <select id="d-rec" v-model="f.teatro_id" class="field min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="t in teatros" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></div>
-      <div class="min-w-0"><label for="d-eve" class="mb-1 block text-xs font-semibold text-ink">Evento</label>
-        <select id="d-eve" v-model="f.evento_id" class="field min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="e in eventos" :key="e.id" :value="e.id">{{ e.titulo }}</option></select></div>
+    <form v-else class="card space-y-4 p-4" role="search" data-testid="barra-control" @submit.prevent="cargar">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Periodo rápido">
+          <button v-for="p in PERIODOS" :key="p.valor" type="button" :data-periodo="p.valor" :aria-pressed="periodo === p.valor" class="h-8 cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors" :class="periodo === p.valor ? 'bg-brand text-white' : 'bg-surface-low text-ink hover:bg-brand-soft'" @click="elegirPeriodo(p.valor)">{{ p.etiqueta }}</button>
+        </div>
+        <button type="button" data-testid="limpiar" class="cursor-pointer text-sm font-semibold text-brand-text hover:underline disabled:cursor-default disabled:text-ink-muted disabled:no-underline disabled:opacity-60" :disabled="!hayFiltros" @click="limpiarFiltros">Limpiar filtros</button>
+      </div>
+      <div class="grid grid-cols-12 items-end gap-3">
+        <div class="col-span-6 min-w-0 lg:col-span-2"><label for="d-des" class="mb-1 block text-xs font-semibold text-ink">Desde</label><input id="d-des" v-model="f.desde" type="date" class="field h-11 min-w-0" /></div>
+        <div class="col-span-6 min-w-0 lg:col-span-2"><label for="d-has" class="mb-1 block text-xs font-semibold text-ink">Hasta</label><input id="d-has" v-model="f.hasta" type="date" class="field h-11 min-w-0" /></div>
+        <div class="col-span-6 min-w-0 lg:col-span-3"><label for="d-rec" class="mb-1 block text-xs font-semibold text-ink">Recinto</label>
+          <select id="d-rec" v-model="f.teatro_id" class="field h-11 min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="t in teatros" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></div>
+        <div class="col-span-6 min-w-0 lg:col-span-3"><label for="d-eve" class="mb-1 block text-xs font-semibold text-ink">Evento</label>
+          <select id="d-eve" v-model="f.evento_id" class="field h-11 min-w-0 text-ellipsis"><option value="">Todos</option><option v-for="e in eventos" :key="e.id" :value="e.id">{{ e.titulo }}</option></select></div>
+        <div class="col-span-12 flex justify-end lg:col-span-2"><button type="submit" class="btn-primary h-11 w-full px-4 text-sm md:w-auto lg:w-full" :disabled="cargando">Actualizar</button></div>
+      </div>
     </form>
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
@@ -116,6 +142,8 @@ onMounted(async () => {
     </div>
 
     <template v-else-if="d">
+      <ResumenEjecutivo v-if="esMovil" :datos="d" />
+      <template v-else>
       <BentoGrid>
         <BentoKpiCard etiqueta="Ingresos brutos" :valor="formatMxn(fin.ingresos_brutos)" :icono="Banknote" tono="brand" />
         <BentoKpiCard etiqueta="Ingreso neto" :valor="formatMxn(fin.ingreso_neto)" ayuda="Sin comisiones de la plataforma" :icono="Banknote" tono="ok" />
@@ -141,18 +169,19 @@ onMounted(async () => {
         </dl>
         <p class="text-sm text-ink-muted">Costo de oportunidad total: <MoneyText :valor="d.perdidas.costo_oportunidad_total" class="font-bold text-ink" /></p>
       </section>
+      </template>
 
       <h2 v-if="esMovil" class="px-1 text-sm font-bold text-ink">Ocupación por evento</h2>
       <DataTable titulo="Ocupación por evento" :columnas="COL_EVENTOS" :filas="d.ocupacion.por_evento" clave-fila="evento_id" vacio-titulo="Sin eventos en el periodo">
         <template #fila-movil="{ fila }">
-          <FilaCompacta :titulo="fila.titulo" :subtitulo="`${fila.vendidos} de ${fila.capacidad_publicada} butacas vendidas`" :icono="Ticket"><template #valor>{{ pct(fila.tasa_ocupacion) }}</template></FilaCompacta>
+          <FilaCompacta :titulo="fila.titulo" :subtitulo="`${fila.vendidos} de ${fila.capacidad_publicada} butacas vendidas`" :icono="Ticket"><template #valor>{{ pct(fila.tasa_ocupacion) }}</template><template #pie><BarraProgreso :valor="fila.tasa_ocupacion" :etiqueta="`Ocupación de ${fila.titulo}`" /></template></FilaCompacta>
         </template>
         <template #celda-tasa_ocupacion="{ valor }">{{ pct(valor) }}</template>
       </DataTable>
       <h2 v-if="esMovil" class="px-1 text-sm font-bold text-ink">Ocupación por recinto</h2>
       <DataTable titulo="Ocupación por recinto" :columnas="COL_RECINTOS" :filas="d.ocupacion.por_recinto" clave-fila="teatro_id" vacio-titulo="Sin recintos">
         <template #fila-movil="{ fila }">
-          <FilaCompacta :titulo="fila.nombre" :subtitulo="`${fila.eventos} ${fila.eventos === 1 ? 'evento' : 'eventos'} · ${fila.vendidos} vendidos`" :icono="Building2"><template #valor>{{ pct(fila.tasa_ocupacion) }}</template></FilaCompacta>
+          <FilaCompacta :titulo="fila.nombre" :subtitulo="`${fila.eventos} ${fila.eventos === 1 ? 'evento' : 'eventos'} · ${fila.vendidos} vendidos`" :icono="Building2"><template #valor>{{ pct(fila.tasa_ocupacion) }}</template><template #pie><BarraProgreso :valor="fila.tasa_ocupacion" :etiqueta="`Ocupación de ${fila.nombre}`" /></template></FilaCompacta>
         </template>
         <template #celda-tasa_ocupacion="{ valor }">{{ pct(valor) }}</template>
       </DataTable>

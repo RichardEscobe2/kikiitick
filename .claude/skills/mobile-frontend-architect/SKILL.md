@@ -70,6 +70,15 @@ Respeta la identidad (tokens, tipografía), la estructura y las funciones reales
 - Una sola fuente de verdad (`composables/useUbicacion.js`, clave `kikiitick_selected_city`): cabecera, hoja de filtros y cartelera reflejan siempre la misma ciudad. Escritorio no lee esa preferencia.
 - La posición se compara **en el dispositivo** (`utils/ciudades.js`); no se envía ni se guarda. Un permiso negado, un WebView sin soporte o no tener eventos cerca producen un aviso claro y la lista sigue disponible. Requiere `Permissions-Policy: geolocation=(self)`.
 
+### 5.7 Selectores fijos: control segmentado, nunca carrusel
+- **Prohibidos los carruseles horizontales** (píldoras deslizables) para selectores de **2 a 4 pestañas fijas**: usa `ui/ControlSegmentado.vue`, columnas iguales (`grid-cols-2/3/4`) a todo el ancho dentro de un contenedor redondeado, 44 px de alto y etiquetas cortas (p. ej. «Próximos (2)», «Pasados (0)», «Pendientes (1)»).
+- Muestra siempre todas las opciones, aunque su conteo sea 0, y comprueba a 360 px que ninguna etiqueta se recorte. Con 5 o más opciones o listas dinámicas, usa la hoja de filtros.
+
+### 5.8 Paneles ejecutivos (indicadores en móvil)
+- No apiles una tarjeta grande por indicador. Orden: periodo rápido + «Filtros» en una fila; **una** tarjeta protagonista (cifra en `text-3xl`) con 3 datos de apoyo; métricas secundarias en `grid-cols-2 gap-3`; comparativas relacionadas dentro de una sola tarjeta con columnas.
+- Todo porcentaje de ocupación o avance lleva `ui/BarraProgreso.vue`. No omitas cifras que el panel de escritorio sí muestra.
+- En escritorio, los filtros viven en una sola barra de control: periodos rápidos, campos con la etiqueta arriba y la misma altura, acción principal y «Limpiar filtros».
+
 ## 6. Puente nativo `window.KikiiTickNative`
 Solo a través de `composables/useNativo.js`. **Todo método es opcional y tiene alternativa web.**
 

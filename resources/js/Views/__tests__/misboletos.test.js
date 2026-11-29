@@ -129,6 +129,17 @@ describe('MisBoletos · pestañas, pendientes y resumen', () => {
         expect(w.findAll('[role="tab"]')[1].attributes('aria-selected')).toBe('true');
     });
 
+    it('móvil: control segmentado con las tres opciones fijas, aunque alguna esté en cero', async () => {
+        window.matchMedia = vi.fn(() => ({ matches: true }));
+        const w = await montar([orden(1)]);
+        delete window.matchMedia;
+        expect(w.find('[data-testid="segmentado"]').classes()).toContain('grid-cols-3');
+        expect(w.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Próximos (1)', 'Pasados (0)', 'Pendientes (0)']);
+        await w.findAll('[role="tab"]')[2].trigger('click');
+        expect(w.findAll('[role="tab"]')[2].attributes('aria-selected')).toBe('true');
+        expect(w.find('[data-testid="vacio"]').exists()).toBe(true);
+    });
+
     it('una orden OXXO pendiente aparece en «Pendientes de pago» con cuenta regresiva y enlace a su ficha, sin QR', async () => {
         const w = await montar([PENDIENTE()]);
         expect(w.findAll('[role="tab"]').map((t) => t.text())).toContain('Pendientes de pago 1');

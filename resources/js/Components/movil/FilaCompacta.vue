@@ -44,6 +44,7 @@ const TONOS = {
       <span class="min-w-0 flex-1">
         <span class="block truncate text-sm font-bold text-ink">{{ titulo }}</span>
         <span v-if="subtitulo" class="block truncate text-xs text-ink-muted">{{ subtitulo }}</span>
+        <span v-if="$slots.pie" class="mt-1.5 block"><slot name="pie" /></span>
         <span v-if="$slots.insignias" class="mt-1 flex flex-wrap items-center gap-1.5"><slot name="insignias" /></span>
       </span>
       <span v-if="$slots.valor" class="shrink-0 text-right text-sm font-bold text-ink"><slot name="valor" /></span>

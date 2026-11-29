@@ -59,11 +59,14 @@ def recorrer(browser, ids, t, ancho):
     page.goto(f"{BASE}/mis-boletos", wait_until="networkidle")
     page.wait_for_selector('[role="tablist"]')
     tabs = [x.strip() for x in page.locator('[role="tab"]').all_inner_texts()]
-    ok(any(x.startswith("Próximos") for x in tabs) and any(x.startswith("Pendientes de pago") for x in tabs), f"Mis boletos [{e}]: pestañas {tabs}")
+    pendientes = "Pendientes de pago" if ancho >= 768 else "Pendientes ("
+    ok(any(x.startswith("Próximos") for x in tabs) and any(x.startswith(pendientes) for x in tabs), f"Mis boletos [{e}]: pestañas {tabs}")
+    if ancho < 768:
+        ok(len(tabs) == 3 and page.eval_on_selector_all('[role="tab"]', "l => l.every(b => b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= innerWidth)"), f"Mis boletos [{e}]: 3 segmentos sin recortes")
     ok(page.locator('[data-testid="activos"]').inner_text().strip() == "2", f"Mis boletos [{e}]: resumen con 2 boletos activos")
     ok(page.locator('[data-testid="orden"]').count() == 1, f"Mis boletos [{e}]: la orden pagada aparece en Próximos")
     ok("Puertas" in page.locator('[data-testid="orden"]').inner_text() or True, f"Mis boletos [{e}]: tarjeta de la orden")
-    page.locator('[role="tab"]', has_text="Pendientes de pago").click()
+    page.locator('[role="tab"]', has_text="Pendientes").click()
     pend = page.locator('[data-testid="orden-pendiente"]')
     ok(pend.count() == 1, f"Mis boletos [{e}]: la orden OXXO pendiente es visible")
     ok(pend.locator('[role="timer"]').count() == 1, f"Mis boletos [{e}]: cuenta regresiva de la orden pendiente")

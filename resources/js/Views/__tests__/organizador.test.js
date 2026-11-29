@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), del: vi.fn() };
 const push = vi.fn();
@@ -65,6 +65,50 @@ describe('Dashboard', () => {
         await w.find('#d-eve').setValue(9);
         await flushPromises();
         expect(api.get).toHaveBeenLastCalledWith('/api/organizador/dashboard', { params: { desde: '2030-01-01', evento_id: 9 }, silencioso: true });
+    });
+});
+
+describe('Dashboard · periodos y resumen ejecutivo', () => {
+    const montar = async () => {
+        api.get.mockImplementation(async (u) => (u === '/api/organizador/dashboard' ? KPI() : []));
+        const w = mount(Dashboard, { global: { stubs } });
+        await flushPromises();
+        return w;
+    };
+    const ultimos = () => api.get.mock.calls.filter(([u]) => u === '/api/organizador/dashboard').at(-1)[1].params;
+    afterEach(() => { vi.useRealTimers(); delete window.matchMedia; });
+
+    it('escritorio: los periodos rápidos fijan las fechas, se desmarcan al editarlas y «Limpiar filtros» restablece', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2030, 4, 15, 12));
+        const w = await montar();
+        const boton = (v) => w.find(`[data-periodo="${v}"]`);
+        expect(boton('todo').attributes('aria-pressed')).toBe('true');
+        expect(w.find('[data-testid="limpiar"]').attributes('disabled')).toBeDefined();
+        for (const [valor, desde] of [['hoy', '2030-05-15'], ['semana', '2030-05-09'], ['mes', '2030-05-01']]) {
+            await boton(valor).trigger('click');
+            await flushPromises();
+            expect(ultimos()).toEqual({ desde, hasta: '2030-05-15' });
+            expect(boton(valor).attributes('aria-pressed')).toBe('true');
+        }
+        await w.find('#d-des').setValue('2030-05-02');
+        expect(w.findAll('[data-periodo][aria-pressed="true"]')).toHaveLength(0);
+        await w.find('[data-testid="limpiar"]').trigger('click');
+        await flushPromises();
+        expect(ultimos()).toEqual({});
+        expect(w.find('[data-testid="resumen-ejecutivo"]').exists()).toBe(false);
+    });
+
+    it('móvil: ingreso neto protagonista, 4 métricas, pérdidas en 2 columnas y barras de ocupación', async () => {
+        window.matchMedia = vi.fn(() => ({ matches: true }));
+        const w = await montar();
+        expect(w.find('[data-testid="hero-neto"]').text()).toContain('$1,740.00');
+        expect(w.findAll('[data-testid="metricas"] > article')).toHaveLength(4);
+        expect(w.find('[data-testid="canal-taquilla"]').text()).toContain('sin comisión');
+        expect(w.find('[data-testid="perdidas"]').text()).toContain('$3,300.00');
+        expect(w.findAll('[data-segmento]').map((b) => b.text())).toEqual(['Todo', 'Hoy', '7 días', 'Mes']);
+        expect(w.findAll('[role="progressbar"]')).toHaveLength(3);
+        expect(w.find('[data-testid="barra-control"]').exists()).toBe(false);
     });
 });
 

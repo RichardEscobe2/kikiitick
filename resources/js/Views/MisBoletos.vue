@@ -6,6 +6,7 @@ import OrdenCard from '../Components/boletos/OrdenCard.vue';
 import OrdenPendienteCard from '../Components/boletos/OrdenPendienteCard.vue';
 import QrBoleto from '../Components/QrBoleto.vue';
 import BotonCopiar from '../Components/ui/BotonCopiar.vue';
+import ControlSegmentado from '../Components/ui/ControlSegmentado.vue';
 import EmptyState from '../Components/ui/EmptyState.vue';
 import ModalBase from '../Components/ui/ModalBase.vue';
 import { useApi } from '../composables/useApi';
@@ -36,6 +37,12 @@ const PESTANAS = computed(() => [
   { id: 'proximos', etiqueta: 'Próximos', n: grupos.value.proximas.length },
   { id: 'pasados', etiqueta: 'Pasados', n: grupos.value.pasadas.length },
   ...(grupos.value.pendientes.length ? [{ id: 'pendientes', etiqueta: 'Pendientes de pago', n: grupos.value.pendientes.length }] : []),
+]);
+// Móvil: tres columnas fijas con etiquetas cortas (sin carrusel).
+const SEGMENTOS = computed(() => [
+  { valor: 'proximos', etiqueta: `Próximos (${grupos.value.proximas.length})` },
+  { valor: 'pasados', etiqueta: `Pasados (${grupos.value.pasadas.length})` },
+  { valor: 'pendientes', etiqueta: `Pendientes (${grupos.value.pendientes.length})` },
 ]);
 const visibles = computed(() => ({ proximos: grupos.value.proximas, pasados: grupos.value.pasadas, pendientes: grupos.value.pendientes })[pestana.value] ?? []);
 
@@ -91,12 +98,12 @@ onMounted(cargar);
         <h1 class="titulo-pagina text-3xl font-black tracking-tight text-ink">Mis boletos</h1>
         <p class="titulo-pagina mt-1 text-sm text-ink-muted">Presenta el código QR de cada boleto en el acceso al evento.</p>
       </div>
-      <dl v-if="!cargando && !error && ordenes.length" class="flex gap-3" data-testid="resumen">
+      <dl v-if="!cargando && !error && ordenes.length" class="flex w-full min-w-0 gap-3 escritorio:w-auto" data-testid="resumen">
         <div class="rounded-2xl border border-line bg-surface px-4 py-2.5">
           <dt class="text-xs font-semibold text-ink-muted">Boletos activos</dt>
           <dd class="flex items-center gap-1.5 text-xl font-black text-ink" data-testid="activos"><Ticket class="size-5 text-brand-text" aria-hidden="true" />{{ resumen.activos }}</dd>
         </div>
-        <div v-if="resumen.proximo" class="max-w-56 rounded-2xl border border-line bg-surface px-4 py-2.5">
+        <div v-if="resumen.proximo" class="min-w-0 flex-1 escritorio:max-w-56 escritorio:flex-none rounded-2xl border border-line bg-surface px-4 py-2.5">
           <dt class="text-xs font-semibold text-ink-muted">Próximo evento</dt>
           <dd class="truncate text-sm font-black text-ink" data-testid="proximo">{{ resumen.proximo.titulo }}</dd>
           <dd class="text-xs text-ink-muted">{{ formatFechaHora(resumen.proximo.fecha_hora) }}</dd>
@@ -119,7 +126,8 @@ onMounted(cargar);
     </div>
 
     <template v-else>
-      <div role="tablist" aria-label="Mis órdenes" class="mb-6 flex gap-2 overflow-x-auto">
+      <ControlSegmentado v-if="esMovil" v-model="pestana" rol="tablist" etiqueta="Mis órdenes" :opciones="SEGMENTOS" class="mb-4" />
+      <div v-else role="tablist" aria-label="Mis órdenes" class="mb-6 flex gap-2 overflow-x-auto">
         <button
           v-for="p in PESTANAS"
           :id="`tab-${p.id}`"
