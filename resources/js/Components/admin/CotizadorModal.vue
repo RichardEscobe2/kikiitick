@@ -39,6 +39,21 @@ const errores = ref({});
 const enviando = ref(false);
 const intento = ref(false);
 
+/** Valores de partida: lo ya cotizado o, si no, las reglas y la cuenta de la plataforma. */
+function valoresIniciales() {
+  const s = props.solicitud;
+  const pct = s.comision_porcentaje ?? reglas.value.comision_defecto;
+  const meses = s.meses_contrato ?? reglas.value.contrato_meses_defecto;
+  const cuenta = s.datos_bancarios ?? reglas.value.pago ?? {};
+
+  return {
+    comisionOpcion: COMISIONES.includes(Number(pct)) ? String(pct) : 'otro', comisionOtro: COMISIONES.includes(Number(pct)) ? '' : String(pct),
+    mesesOpcion: MESES.includes(Number(meses)) ? String(meses) : 'otra', mesesOtro: MESES.includes(Number(meses)) ? '' : String(meses),
+    vigencia: 15, notas: s.notas_cotizacion ?? '',
+    banco: cuenta.banco ?? '', beneficiario: cuenta.beneficiario ?? '', clabe: formatearClabe(cuenta.clabe ?? ''),
+  };
+}
+
 watch(() => props.modelValue, async (abierto) => {
   if (!abierto) return;
   intento.value = false;
@@ -47,22 +62,16 @@ watch(() => props.modelValue, async (abierto) => {
   for (const k of Object.keys(rentas)) delete rentas[k];
   for (const r of recintos.value) rentas[r.id] = r.renta_anual_cotizada ?? null;
 
+  // El formulario queda listo al abrir; al llegar los catálogos solo se actualiza lo que la persona NO haya tocado.
+  Object.assign(f, valoresIniciales());
+  const antes = { ...f };
   try {
     const c = await api.get('/api/catalogos', { silencioso: true });
     reglas.value = { ...reglas.value, ...(c.reglas ?? {}) };
     bancos.value = c.bancos ?? [];
   } catch { /* se usan los valores por defecto del servidor al enviar */ }
 
-  const s = props.solicitud;
-  const pct = s.comision_porcentaje ?? reglas.value.comision_defecto;
-  const meses = s.meses_contrato ?? reglas.value.contrato_meses_defecto;
-  const cuenta = s.datos_bancarios ?? reglas.value.pago ?? {};
-  Object.assign(f, {
-    comisionOpcion: COMISIONES.includes(Number(pct)) ? String(pct) : 'otro', comisionOtro: COMISIONES.includes(Number(pct)) ? '' : String(pct),
-    mesesOpcion: MESES.includes(Number(meses)) ? String(meses) : 'otra', mesesOtro: MESES.includes(Number(meses)) ? '' : String(meses),
-    vigencia: 15, notas: s.notas_cotizacion ?? '',
-    banco: cuenta.banco ?? '', beneficiario: cuenta.beneficiario ?? '', clabe: formatearClabe(cuenta.clabe ?? ''),
-  });
+  for (const [campo, valor] of Object.entries(valoresIniciales())) if (f[campo] === antes[campo]) f[campo] = valor;
 });
 
 const comision = computed(() => (f.comisionOpcion === 'otro' ? (f.comisionOtro === '' ? null : Number(f.comisionOtro)) : Number(f.comisionOpcion)));
@@ -85,7 +94,8 @@ const clabeValida = computed(() => esClabeValida(f.clabe));
 const errorClabe = computed(() => (clabeValida.value ? '' : 'La CLABE debe tener 18 dígitos y un dígito verificador válido.'));
 
 // Al teclear la CLABE se sugiere el banco por sus 3 primeros dígitos (sin pisar uno ya escrito a mano).
-watch(() => f.clabe, (v) => {
+// El banco se deduce de la CLABE, aunque la lista de bancos llegue después de escribirla.
+watch([() => f.clabe, bancos], ([v]) => {
   const sugerido = bancoPorClabe(v, bancos.value);
   if (sugerido && (!f.banco || bancos.value.some((b) => b.descripcion === f.banco))) f.banco = sugerido;
 });

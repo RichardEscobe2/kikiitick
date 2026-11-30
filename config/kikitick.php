@@ -101,7 +101,7 @@ return [
 
     // Nombres de host adicionales al de APP_URL que se aceptan en producción (separados por comas).
     'hosts_adicionales' => env('KIKITICK_HOSTS', ''),
-    'api_autenticada_por_minuto' => (int) env('API_AUTENTICADA_POR_MINUTO', 300),
+    'api_autenticada_por_minuto' => (int) env('API_AUTENTICADA_POR_MINUTO', 600),
 
     // Peticiones por minuto del límite estándar de la API (por usuario, o por IP sin sesión). Las pruebas E2E lo suben.
     'api_throttle_por_minuto' => (int) env('API_THROTTLE_POR_MINUTO', 120),   // API general autenticada

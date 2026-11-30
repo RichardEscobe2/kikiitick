@@ -70,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
             ->by('api:'.($request->user()?->id ?? $request->ip())));
 
         // Resto de rutas con sesión: tope amplio por persona (las pantallas hacen varias consultas a la vez).
-        RateLimiter::for('api-autenticada', fn (Request $request) => Limit::perMinute((int) config('kikitick.api_autenticada_por_minuto', 300))
+        RateLimiter::for('api-autenticada', fn (Request $request) => Limit::perMinute((int) config('kikitick.api_autenticada_por_minuto', 600))
             ->by('sesion:'.($request->user()?->id ?? $request->ip())));
 
         // RF-22: en producción, una advertencia al arrancar si faltan credenciales de Mercado Pago (sin el secreto del webhook

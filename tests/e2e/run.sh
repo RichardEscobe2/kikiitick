@@ -10,7 +10,7 @@ pkill -f -- "-S 127.0.0.1:801[1]" 2>/dev/null; sleep 0.5
 # córrelo solo (tests/e2e/run.sh fase21) o fuerza el valor con E2E_MP_TOKEN=.
 TOKEN_DEFECTO="TEST-e2e-sin-red"; [ "$*" = "fase21" ] && TOKEN_DEFECTO=""
 export MERCADOPAGO_ACCESS_TOKEN="${E2E_MP_TOKEN-$TOKEN_DEFECTO}"
-export QUEUE_CONNECTION=sync API_THROTTLE_POR_MINUTO=2000 AUTH_THROTTLE_POR_MINUTO=2000 CHECKOUT_THROTTLE_POR_MINUTO=2000 ACCESO_THROTTLE_POR_MINUTO=2000 DB_DATABASE=/tmp/kikitick-e2e.sqlite MAIL_MAILER=log KIKITICK_VERIFICAR_MX=false CACHE_STORE=file SESSION_DRIVER=file
+export QUEUE_CONNECTION=sync API_THROTTLE_POR_MINUTO=2000 API_AUTENTICADA_POR_MINUTO=5000 AUTH_THROTTLE_POR_MINUTO=2000 CHECKOUT_THROTTLE_POR_MINUTO=2000 ACCESO_THROTTLE_POR_MINUTO=2000 DB_DATABASE=/tmp/kikitick-e2e.sqlite MAIL_MAILER=log KIKITICK_VERIFICAR_MX=false CACHE_STORE=file SESSION_DRIVER=file
 # Contraseña de las cuentas sembradas: aleatoria en cada corrida (o la que ya venga en el entorno).
 export KIKITICK_CLAVE_INICIAL="${KIKITICK_CLAVE_INICIAL:-E2e#$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')7a}"
 rm -f "$DB_DATABASE"; touch "$DB_DATABASE"
