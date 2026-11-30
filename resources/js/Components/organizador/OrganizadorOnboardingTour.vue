@@ -22,23 +22,41 @@ const pasoActual = computed(() => tour.pasos[tour.estado.paso]);
 function medir() {
   const el = pasoActual.value ? document.querySelector(pasoActual.value.selector) : null;
   if (el) {
-    el.scrollIntoView({ block: 'center' });
     rect.value = el.getBoundingClientRect();
   } else {
     rect.value = null;
   }
 }
 
+/**
+ * Antes de revelar el aro/tarjeta en la nueva posición, se desplaza con scroll suave y se espera a que la vista
+ * se estabilice (la ruta cambia antes de que el elemento real termine de pintarse): así la interpolación del
+ * aro nunca "salta" a medio scroll.
+ */
+function medirTrasEstabilizar(el) {
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  requestAnimationFrame(() => {
+    setTimeout(() => { rect.value = el.getBoundingClientRect(); }, 120);
+  });
+}
+
 /** La vista destino puede tardar en cargar sus datos antes de pintar el elemento real: se reintenta unos segundos. */
 function sondear() {
   clearInterval(temporizador);
   let intentos = 0;
-  medir();
-  temporizador = setInterval(() => {
+  const intentar = () => {
     intentos += 1;
-    medir();
-    if (rect.value || intentos > 20) clearInterval(temporizador);
-  }, 150);
+    const el = pasoActual.value ? document.querySelector(pasoActual.value.selector) : null;
+    if (el) {
+      clearInterval(temporizador);
+      medirTrasEstabilizar(el);
+    } else if (intentos > 20) {
+      clearInterval(temporizador);
+      rect.value = null;
+    }
+  };
+  intentar();
+  temporizador = setInterval(intentar, 150);
 }
 
 watch(
@@ -62,7 +80,10 @@ const estiloAro = computed(() => rect.value && {
   left: `${rect.value.left - MARGEN}px`,
   width: `${rect.value.width + MARGEN * 2}px`,
   height: `${rect.value.height + MARGEN * 2}px`,
+  borderRadius: `${Math.min(20, Math.min(rect.value.width, rect.value.height) / 4)}px`,
 });
+
+const progreso = computed(() => ((tour.estado.paso + 1) / tour.pasos.length) * 100);
 
 // La tarjeta va debajo del elemento si cabe; si no, arriba. Siempre dentro del viewport, también a 360 px.
 const ANCHO_TARJETA = 300;
@@ -88,22 +109,36 @@ const omitir = () => tour.cerrar(user.value?.id);
   <Teleport to="body">
     <div v-if="tour.estado.activo" class="pointer-events-none fixed inset-0 z-[70]">
       <!-- Atenuado: sin elemento que resaltar (vista aún cargando) cubre toda la pantalla; con elemento, el aro deja ver el real a través del hueco. -->
-      <div v-if="!rect" class="pointer-events-none absolute inset-0 bg-ink/40" aria-hidden="true" />
+      <div
+        v-if="!rect"
+        class="pointer-events-none absolute inset-0 transition-opacity duration-200"
+        style="background: rgba(5, 7, 15, 0.82)"
+        aria-hidden="true"
+      />
       <div
         v-else
-        class="pointer-events-none absolute rounded-xl ring-2 ring-brand transition-[top,left,width,height] duration-200"
-        :style="estiloAro"
-        style="box-shadow: 0 0 0 9999px rgba(17, 19, 34, 0.45)"
+        class="pointer-events-none absolute ring-2 ring-indigo-400 shadow-[0_0_28px_rgba(99,102,241,0.55)]"
+        :style="{
+          ...estiloAro,
+          boxShadow: '0 0 0 9999px rgba(5, 7, 15, 0.82), 0 0 28px rgba(99,102,241,0.55)',
+          transition: 'top 320ms cubic-bezier(0.22, 1, 0.36, 1), left 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease',
+        }"
         aria-hidden="true"
       />
 
       <div
-        class="pointer-events-auto absolute max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line bg-surface p-4 shadow-pop"
-        :style="estiloTarjeta"
+        class="pointer-events-auto absolute max-w-[calc(100vw-1.5rem)] rounded-2xl border p-4 backdrop-blur-md bg-white border-indigo-300 shadow-2xl dark:bg-[#161929]/95 dark:border-indigo-400/50 dark:shadow-[0_20px_50px_rgba(0,0,0,0.75)]"
+        :style="{
+          ...estiloTarjeta,
+          transition: 'top 320ms cubic-bezier(0.22, 1, 0.36, 1), left 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease',
+        }"
         role="dialog"
         aria-label="Guía rápida del panel de organizador"
         data-testid="tour-organizador"
       >
+        <div class="mb-2 h-1 w-full overflow-hidden rounded-full bg-ink/10 dark:bg-white/10">
+          <div class="h-full rounded-full bg-indigo-500 transition-all duration-300" :style="{ width: `${progreso}%` }" />
+        </div>
         <div class="mb-2 flex items-center justify-between gap-2">
           <span class="text-xs font-bold uppercase tracking-wide text-brand-text">Paso {{ tour.estado.paso + 1 }}/{{ tour.pasos.length }}</span>
           <button type="button" class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface-low" aria-label="Cerrar guía" @click="omitir">
