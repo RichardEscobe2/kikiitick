@@ -7,6 +7,7 @@ use App\Models\SolicitudOrganizador;
 use App\Models\Suscripcion;
 use App\Models\Teatro;
 use App\Models\User;
+use App\Support\ClaveDeSiembra;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -71,7 +72,7 @@ class SiembraRefactorizacionTest extends TestCase
             User::orderBy('rol')->pluck('correo', 'rol')->sortKeys()->all(),
         );
         $this->assertSame(0, User::whereNull('correo_verificado_at')->count());
-        $this->assertTrue(Hash::check(DatabaseSeeder::CONTRASENA_BASE, User::where('rol', 'admin')->value('contrasena')));
+        $this->assertTrue(Hash::check(ClaveDeSiembra::para('admin'), User::where('rol', 'admin')->value('contrasena')));
 
         $org = User::where('rol', 'organizador')->firstOrFail();
         $cajero = User::where('rol', 'vendedor')->firstOrFail();

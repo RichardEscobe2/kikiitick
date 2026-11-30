@@ -12,6 +12,7 @@ use App\Models\Teatro;
 use App\Models\User;
 use App\Services\EventoComercialService;
 use App\Services\LayoutRecintoService;
+use App\Support\ClaveDeSiembra;
 use Dompdf\Dompdf;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -19,9 +20,6 @@ use Illuminate\Support\Facades\Storage;
 
 class DatabaseSeeder extends Seeder
 {
-    /** Contraseña de los usuarios base (cumple la política: 8+, mayúscula, número y símbolo). */
-    public const CONTRASENA_BASE = 'KikiiTick#2026';
-
     /** @var list<array{0: string, 1: string, 2: string}> [correo, nombre, rol] — orden: admin, organizador, vendedor, cliente, acceso */
     public const USUARIOS_BASE = [
         ['ricardoescobedopereda+admin@gmail.com', 'Administrador KikiiTick', 'admin'],
@@ -276,6 +274,9 @@ class DatabaseSeeder extends Seeder
      */
     private function crearUsuariosDelSistema(): array
     {
+        // Se resuelven antes de borrar nada: sin contraseñas en el entorno, la siembra no toca la base.
+        $claves = ClaveDeSiembra::paraCuentas(array_column(self::USUARIOS_BASE, 0));
+
         // Garantiza arranque limpio: solo existen los 5 usuarios base, uno por rol.
         User::query()->whereNotIn('correo', array_column(self::USUARIOS_BASE, 0))->delete();
 
@@ -283,7 +284,7 @@ class DatabaseSeeder extends Seeder
             ['correo' => self::USUARIOS_BASE[$i][0]],
             [
                 'nombre' => self::USUARIOS_BASE[$i][1],
-                'contrasena' => Hash::make(self::CONTRASENA_BASE),
+                'contrasena' => Hash::make($claves[self::USUARIOS_BASE[$i][0]]),
                 'rol' => self::USUARIOS_BASE[$i][2],
                 'correo_verificado_at' => now(),
             ] + $extra

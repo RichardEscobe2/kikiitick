@@ -17,7 +17,7 @@ import privacidad  # noqa: F401  (consentimiento ya dado)
 BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8011")
 OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-e2e-fase5")
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PASSWORD = "KikiiTick#2026"
+PASSWORD = os.environ["KIKITICK_CLAVE_INICIAL"]  # la genera tests/e2e/run.sh; nunca está en Git
 RUIDO = ("401", "Unauthorized", "Failed to load resource", "net::ERR", "404 (Not Found)", "403 (Forbidden)", "422", "502", "409")
 os.makedirs(OUT, exist_ok=True)
 

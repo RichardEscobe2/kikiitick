@@ -21,7 +21,7 @@ import privacidad  # noqa: F401  (consentimiento ya dado)
 BASE = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8000")
 OUT = os.environ.get("E2E_OUT", "/tmp/kikitick-visual")
 os.makedirs(OUT, exist_ok=True)
-PASSWORD = "KikiiTick#2026"
+PASSWORD = os.environ["KIKITICK_CLAVE_INICIAL"]  # la genera tests/e2e/run.sh; nunca está en Git
 USUARIOS = {"admin": "ricardoescobedopereda+admin@gmail.com", "organizador": "ricardoescobedopereda+organizador@gmail.com", "vendedor": "ricardoescobedopereda+taquilla@gmail.com",
             "acceso": "ricardoescobedopereda+acceso@gmail.com", "cliente": "ricardoescobedopereda+cliente@gmail.com"}
 

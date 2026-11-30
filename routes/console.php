@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\ActualizarSuscripciones;
+use App\Console\Commands\ArchivosHuerfanos;
 use App\Console\Commands\CancelarVentasPendientesExpiradas;
 use App\Console\Commands\ReconciliarPagosPendientes;
 use Illuminate\Foundation\Inspiring;
@@ -30,4 +31,9 @@ Schedule::command(CancelarVentasPendientesExpiradas::class)
 // 📅 Vigencia de las suscripciones anuales (SaaS): una vez al día basta, la granularidad es de días.
 Schedule::command(ActualizarSuscripciones::class)
     ->dailyAt('00:10')
+    ->withoutOverlapping();
+
+// 🧹 Higiene del almacenamiento: informe semanal de archivos privados sin registro (borrar es una decisión manual).
+Schedule::command(ArchivosHuerfanos::class)
+    ->weeklyOn(1, '09:30')
     ->withoutOverlapping();

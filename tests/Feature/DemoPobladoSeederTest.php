@@ -49,6 +49,8 @@ class DemoPobladoSeederTest extends TestCase
     public function test_el_segundo_organizador_queda_poblado_y_coherente(): void
     {
         $this->seed(DemoPobladoSeeder::class);
+        // El sembrador devuelve el reloj a la hora real; sin esto la prueba fallaba al ejecutarse antes de las 18:00 UTC.
+        $this->travelTo(now()->setTime(18, 0));
         $org = User::where('correo', DemoPobladoSeeder::ORGANIZADOR)->firstOrFail();
         $recintos = Teatro::where('usuario_id', $org->id)->pluck('id');
         $eventos = Evento::whereIn('teatro_id', $recintos)->get();

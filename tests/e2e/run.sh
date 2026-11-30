@@ -11,8 +11,10 @@ pkill -f -- "-S 127.0.0.1:801[1]" 2>/dev/null; sleep 0.5
 TOKEN_DEFECTO="TEST-e2e-sin-red"; [ "$*" = "fase21" ] && TOKEN_DEFECTO=""
 export MERCADOPAGO_ACCESS_TOKEN="${E2E_MP_TOKEN-$TOKEN_DEFECTO}"
 export QUEUE_CONNECTION=sync API_THROTTLE_POR_MINUTO=2000 AUTH_THROTTLE_POR_MINUTO=2000 CHECKOUT_THROTTLE_POR_MINUTO=2000 ACCESO_THROTTLE_POR_MINUTO=2000 DB_DATABASE=/tmp/kikitick-e2e.sqlite MAIL_MAILER=log KIKITICK_VERIFICAR_MX=false CACHE_STORE=file SESSION_DRIVER=file
+# Contraseña de las cuentas sembradas: aleatoria en cada corrida (o la que ya venga en el entorno).
+export KIKITICK_CLAVE_INICIAL="${KIKITICK_CLAVE_INICIAL:-E2e#$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')7a}"
 rm -f "$DB_DATABASE"; touch "$DB_DATABASE"
-php artisan migrate:fresh --seed --force >/dev/null 2>&1
+php artisan migrate:fresh --seed --force >/dev/null 2>&1 || { echo "La siembra de la base desechable falló."; exit 1; }
 (cd public && PHP_CLI_SERVER_WORKERS=4 php $(sed -n 's/^\([a-z_]*\) *= *\([^ ]*\)$/-d \1=\2/p' ../docker/php/uploads.ini) -S 127.0.0.1:8011 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php >/tmp/e2e-server.log 2>&1 & echo $! > /tmp/e2e-server.pid)
 sleep 2
 export E2E_BASE_URL=http://127.0.0.1:8011 PYTHONPATH=tests/e2e

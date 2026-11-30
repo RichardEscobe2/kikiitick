@@ -10,6 +10,15 @@ return [
     /*
     | Exigir que el dominio de cada correo capturado tenga registro MX (consulta DNS). En `testing` no se usa la red.
     */
+    // Contraseñas de las cuentas que crean los sembradores (App\Support\ClaveDeSiembra). Nunca en Git.
+    'siembra' => [
+        'clave_inicial' => env('KIKITICK_CLAVE_INICIAL'), // se ignora en producción
+        'claves' => array_combine(
+            $cuentas = ['admin', 'organizador', 'taquilla', 'cliente', 'acceso', 'organizador2', 'taquilla2', 'taquilla3', 'acceso2'],
+            array_map(fn (string $c) => env('KIKITICK_CLAVE_'.strtoupper($c)), $cuentas),
+        ),
+    ],
+
     'verificar_mx' => filter_var(env('KIKITICK_VERIFICAR_MX', env('APP_ENV') !== 'testing'), FILTER_VALIDATE_BOOL),
 
     /*

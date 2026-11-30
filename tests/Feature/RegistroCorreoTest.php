@@ -13,7 +13,7 @@ class RegistroCorreoTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const CLAVE = 'KikiiTick#2026';
+    private const CLAVE = 'Fixture#Registro2026';
 
     protected function setUp(): void
     {

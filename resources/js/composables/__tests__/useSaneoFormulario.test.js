@@ -16,10 +16,10 @@ describe('requisitosContrasena', () => {
     const cumplidos = (c) => requisitosContrasena(c).filter((r) => r.cumplido).map((r) => r.clave);
 
     it('una contraseña completa cumple los 5 requisitos', () => {
-        expect(cumplidos('KikiiTick#2026')).toEqual(['longitud', 'mayuscula', 'minuscula', 'numero', 'especial']);
+        expect(cumplidos('Fixture#Formulario1')).toEqual(['longitud', 'mayuscula', 'minuscula', 'numero', 'especial']);
     });
 
-    it.each([['Ab#1', ['mayuscula', 'minuscula', 'numero', 'especial']], ['kikiitick#2026', ['longitud', 'minuscula', 'numero', 'especial']], ['KikiiTick2026', ['longitud', 'mayuscula', 'minuscula', 'numero']]])('%s', (clave, esperados) => {
+    it.each([['Ab#1', ['mayuscula', 'minuscula', 'numero', 'especial']], ['fixture#formulario1', ['longitud', 'minuscula', 'numero', 'especial']], ['FixtureFormulario1', ['longitud', 'mayuscula', 'minuscula', 'numero']]])('%s', (clave, esperados) => {
         expect(cumplidos(clave)).toEqual(esperados);
     });
 

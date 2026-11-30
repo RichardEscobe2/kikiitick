@@ -10,13 +10,15 @@ Local (no Docker; `.env` from `.env.example` uses SQLite):
 
 ```bash
 composer setup                      # install, .env, key, migrate, npm install, build
-php artisan migrate --seed          # exactly 5 verified users, one per role, all with password `KikiiTick#2026`: Gmail aliases `…+admin`, `…+organizador`, `…+taquilla` (box-office cashier, tied to the organizer's taquilla), `…+acceso`, `…+cliente` (see `DatabaseSeeder::USUARIOS_BASE`) (+ 3 venues, one an arena 360°, 7 published events, and the organizer's approved file with demo documents). The seeder deletes every other user
+php artisan migrate --seed          # exactly 5 verified users, one per role, with passwords taken from the environment (never written in Git; `App\\Support\\ClaveDeSiembra`: `KIKITICK_CLAVE_INICIAL` outside production, one distinct `KIKITICK_CLAVE_<ALIAS>` per account in production, random under `APP_ENV=testing`): Gmail aliases `…+admin`, `…+organizador`, `…+taquilla` (box-office cashier, tied to the organizer's taquilla), `…+acceso`, `…+cliente` (see `DatabaseSeeder::USUARIOS_BASE`) (+ 3 venues, one an arena 360°, 7 published events, and the organizer's approved file with demo documents). The seeder deletes every other user
 php artisan serve                   # API + SPA shell on :8000
 npm run dev                         # Vite HMR (needed when editing resources/js)
 npm run build                       # required after JS/Vue changes if not running `npm run dev`
 composer dev                        # serve + queue:listen + pail + vite together
 
 php artisan db:seed --class=DemoPobladoSeeder   # optional, additive demo data: second organizer (`…+organizador2`), 2 venues, past/upcoming events, online and box-office sales, gate scans and cash cuts (nothing is deleted; no payments or e-mails)
+php artisan kikiitick:rotar-contrasenas --confirmar < claves.json   # JSON {"correo":"clave"}: all-or-nothing, closes every session (without --confirmar only validates)
+php artisan kikiitick:archivos-huerfanos        # private files no row references (report; `--depurar --confirmar` deletes; weekly report scheduled). New tables storing private files must be added to ArchivosPrivadosService
 php artisan kikiitick:pagos-diagnostico   # checks Mercado Pago config (never prints secrets); --sin-red skips the token check
 php artisan kikiitick:simular-pago {venta} --confirm   # marks a pending sale as paid (card/OXXO QA); blocked in production
 
@@ -31,6 +33,8 @@ CI (`.github/workflows/ci.yml`, on `main` and `kikitiick_9no`) runs PHPStan and 
 Docker (`docker compose --env-file .env.docker up -d --build`, plantilla `.env.docker.example`) runs **3 containers**: `db` (MariaDB 12.3, volume `mariadb_data`, 3306 only on `127.0.0.1:3307`), `backend` (PHP-FPM + `queue:work` + `schedule:work` under supervisord; `entrypoint.sh` waits for the DB, runs `migrate --force` and caches config in production) and `frontend` (Nginx with the compiled Vue assets, `/storage/*` and FastCGI proxy to `backend:9000`, security rules in `docker/nginx/default.conf`). One `Dockerfile` with two targets (`backend`, `frontend`); code is **baked into the image**, so changes need `docker compose --env-file .env.docker up -d --build`. App on http://localhost:8080. Seed: `docker compose --env-file .env.docker exec backend php artisan migrate:fresh --seed --force`. The `app` image is a `--no-dev` build, so it has no PHPUnit.
 
 Mail: the Docker stack has no mail container (`MAIL_MAILER=log` in `.env.docker.example`); production sends through Gmail SMTP (`MAIL_SCHEME=smtp`, port 587, app password only in `.env.docker`) and logs the server's `250 2.0.0` acceptance (`RegistrarEnvioSmtp`). Local dev uses the `log` mailer by default (`.env.example`). Every captured e-mail must belong to a domain with an MX record (`CorreoConDominio` + `VerificadorDominioCorreo`, `KIKITICK_VERIFICAR_MX`, off in tests). Changing one's own password **always** requires a one-time code (`OtpService`: 6 digits, hashed in cache, 10 min, 5 attempts, 60 s between resends), sent by mail (and Telegram if linked) via `POST /api/perfil/codigo`; in production a `log` mailer does not count as delivery (503 `otp_sin_canal`), so real or sandbox SMTP is required.
+
+Backups (`deploy/respaldo/`, see its README): daily encrypted backup on EC2 via cron (public key only on the server); `probar_restauracion.sh` restores into a throwaway MariaDB and must pass.
 
 ## Architecture
 

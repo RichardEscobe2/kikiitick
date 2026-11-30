@@ -14,6 +14,7 @@ use App\Models\Venta;
 use App\Services\ArqueoTaquillaService;
 use App\Services\CompraService;
 use App\Services\PrefacturaService;
+use App\Support\ClaveDeSiembra;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -36,7 +37,7 @@ class DemoPobladoSeeder extends DatabaseSeeder
 {
     public const ORGANIZADOR = 'ricardoescobedopereda+organizador2@gmail.com';
 
-    /** Personal del segundo organizador: entran con la misma contraseña base. */
+    /** Personal del segundo organizador: cada cuenta toma su contraseña del entorno (App\Support\ClaveDeSiembra). */
     public const CAJEROS = ['ricardoescobedopereda+taquilla2@gmail.com', 'ricardoescobedopereda+taquilla3@gmail.com'];
 
     public const PUERTA = 'ricardoescobedopereda+acceso2@gmail.com';
@@ -56,6 +57,8 @@ class DemoPobladoSeeder extends DatabaseSeeder
         if (! $admin || ! $cliente) {
             throw new RuntimeException('Ejecuta primero la siembra base (`php artisan db:seed`).');
         }
+
+        ClaveDeSiembra::paraCuentas([self::ORGANIZADOR, ...self::CAJEROS, self::PUERTA]); // falla antes de escribir
 
         $hoy = Carbon::now();
         mt_srand(2026);   // reproducible
@@ -153,7 +156,8 @@ class DemoPobladoSeeder extends DatabaseSeeder
     private function cuenta(string $correo, string $nombre, string $rol, array $extra = []): User
     {
         return User::create($extra + [
-            'correo' => $correo, 'nombre' => $nombre, 'rol' => $rol, 'contrasena' => Hash::make(self::CONTRASENA_BASE), 'correo_verificado_at' => now(),
+            'correo' => $correo, 'nombre' => $nombre, 'rol' => $rol, 'correo_verificado_at' => now(),
+            'contrasena' => $extra['contrasena'] ?? Hash::make(ClaveDeSiembra::para(ClaveDeSiembra::alias($correo))),
         ]);
     }
 

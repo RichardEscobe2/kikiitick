@@ -45,7 +45,7 @@ docker compose --env-file .env.docker run --rm --no-deps --entrypoint "php artis
 # 3. Levantar (build + arranque; el backend espera a la BD y migra solo)
 docker compose --env-file .env.docker up -d --build
 
-# 4. Datos de ejemplo (5 usuarios, contraseña KikiiTick#2026, recintos y eventos)
+# 4. Datos de ejemplo (5 usuarios, recintos y eventos). Antes define KIKITICK_CLAVE_INICIAL en .env (16+ caracteres)
 docker compose --env-file .env.docker exec backend php artisan migrate:fresh --seed --force
 ```
 
