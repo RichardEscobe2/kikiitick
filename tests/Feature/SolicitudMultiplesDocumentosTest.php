@@ -87,7 +87,7 @@ class SolicitudMultiplesDocumentosTest extends TestCase
         $this->assertGreaterThan($porArchivo, $bytes($ini['upload_max_filesize']));
         $this->assertGreaterThan($bytes($ini['upload_max_filesize']), $bytes($ini['post_max_size']));
         $this->assertLessThanOrEqual($porPeticion, $bytes($ini['post_max_size']));
-        $this->assertMatchesRegularExpression('/client_max_body_size 12m;/', file_get_contents(base_path('docker/nginx/default.conf')));
+        $this->assertMatchesRegularExpression('/client_max_body_size 12m;/', file_get_contents(base_path('docker/nginx/kikiitick/sitio.conf')));
         $this->assertStringContainsString('docker/php/uploads.ini /usr/local/etc/php/conf.d/', file_get_contents(base_path('Dockerfile')));
     }
 }

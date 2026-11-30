@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "mx.edu.uptex.kikiitick",
-      "sha256_cert_fingerprints": ["4F:B9:C0:73:8A:48:04:76:F5:FA:CB:B7:6B:08:BE:D4:FB:DA:57:59:06:57:13:16:0B:D5:55:31:CF:5F:3E:18"]
+      "sha256_cert_fingerprints": ["48:06:B1:18:C9:D0:A2:5D:46:0C:3B:70:09:AB:D5:39:C9:E2:3A:DD:10:9F:77:E3:F1:DF:84:AC:10:B2:9B:D0"]
     }
   }
 ]

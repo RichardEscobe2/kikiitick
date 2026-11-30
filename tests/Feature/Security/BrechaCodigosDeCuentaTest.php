@@ -261,6 +261,6 @@ class BrechaCodigosDeCuentaTest extends TestCase
         $this->assertSame('mx.edu.uptex.kikiitick', $d[0]['target']['package_name']);
         $this->assertSame(['delegate_permission/common.handle_all_urls'], $d[0]['relation']);
         $this->assertMatchesRegularExpression('/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/', $d[0]['target']['sha256_cert_fingerprints'][0]);
-        $this->assertStringContainsString('location = /.well-known/assetlinks.json', (string) file_get_contents(base_path('docker/nginx/default.conf')));
+        $this->assertStringContainsString('location = /.well-known/assetlinks.json', (string) file_get_contents(base_path('docker/nginx/kikiitick/sitio.conf')));
     }
 }

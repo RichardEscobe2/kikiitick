@@ -121,3 +121,78 @@ jobs:
 
       - name: Build assets
         run: npm run build
+
+  dependencias:
+    name: Dependencias sin avisos altos
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Falla con avisos altos o críticos (y con los que no declaran severidad) en lo que va a producción.
+      - name: composer audit
+        run: composer audit --locked --no-dev --abandoned=report --ignore-severity=low --ignore-severity=medium
+
+      - name: npm audit
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, bcmath, gd, zip, fileinfo, intl
+          coverage: none
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          composer install --prefer-dist --no-progress --no-interaction
+          npm ci
+          pip install playwright==1.65.0
+          python -m playwright install --with-deps chromium
+
+      - name: Prepare application
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          npm run build
+
+      - name: Run end-to-end scripts
+        run: tests/e2e/todos.sh "$RUNNER_TEMP/e2e"
+
+      - name: Upload evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e
+          path: ${{ runner.temp }}/e2e
+          retention-days: 7

@@ -16,7 +16,7 @@ La web (Vue) es la interfaz; la app aporta lo nativo. El contrato con la web est
 ## 1. WebView inmersivo
 - `settings.userAgentString = settings.userAgentString + " KikiiTickAndroidApp"`.
 - `javaScriptEnabled = true`, `domStorageEnabled = true`, `mediaPlaybackRequiresUserGesture = false`.
-- Sesión Sanctum: `CookieManager.getInstance().setAcceptCookie(true)` y `setAcceptThirdPartyCookies(webView, true)`; `flush()` en `onPause`.
+- Sesión Sanctum: `CookieManager.getInstance().setAcceptCookie(true)` y `setAcceptThirdPartyCookies(webView, false)` (la sesión es del propio sitio); `flush()` en `onPause`.
 - Endurecimiento: `allowFileAccess = false`, `allowContentAccess = false`, `mixedContentMode = MIXED_CONTENT_NEVER_ALLOW`, sin `onReceivedSslError { proceed() }`, `WebView.setWebContentsDebuggingEnabled` solo en debug, `usesCleartextTraffic="false"`.
 - `enableEdgeToEdge()` y `WindowInsets`: aplicar los márgenes de barras de sistema, recorte y teclado al contenedor para que no tapen la interfaz (no duplicarlos con `env(safe-area-inset-*)`: si el contenedor ya los consume, la web recibe 0).
 - La URL base sale de `BuildConfig` (hoy `https://3.23.60.142.sslip.io`); nunca repetida por el código.
@@ -53,11 +53,12 @@ La web (Vue) es la interfaz; la app aporta lo nativo. El contrato con la web est
 
 ## 4.3 Bienvenida de primera apertura (obligatorio)
 - Se muestra una sola vez (`SharedPreferences` `kikiitick_onboarding_v1_done`) como capa **sobre el WebView ya cargando**, y se retira con un fundido.
-- Orden: aviso de privacidad (aceptar todas / solo esenciales / configurar) → 3 diapositivas en `ViewPager2` con «Saltar» y puntos → notificaciones → ubicación. En privacidad y permisos no se avanza deslizando.
-- Cada permiso se explica **antes** del diálogo del sistema y ofrece una salida («Ahora no», «Elegir ciudad manualmente»). `POST_NOTIFICATIONS` solo en Android 13+.
+- Orden: aviso de privacidad (aceptar todas / solo esenciales / configurar) → 3 diapositivas en `ViewPager2` con «Saltar» y puntos → ubicación. En privacidad y permisos no se avanza deslizando.
+- Cada permiso se explica **antes** del diálogo del sistema y ofrece una salida («Ahora no», «Elegir ciudad manualmente»). La app no envía notificaciones: no declares ni pidas `POST_NOTIFICATIONS`.
 - Identidad propia de KikiiTick (índigo y violeta); ilustraciones vectoriales dibujadas en la app, animadas solo si el sistema tiene animaciones activas.
-- No prometas lo que no existe: hoy no hay envío de notificaciones, y la pantalla lo dice.
+- No prometas lo que no existe. En el paso de privacidad, la nota abre `/privacidad` en el navegador.
 - El consentimiento nativo es la fuente en la app: puente `consentimientoCookies()` / `guardarConsentimiento()`.
 
 ## 5. Antes de entregar
+La publicación usa `./gradlew assembleRelease` con la firma de `~/Documentos/kikiitick_credenciales/android_firma.properties` (fuera de Git); su huella es la de `assetlinks.json`.
 Compila `assembleDebug`, pasa `lint`, y prueba en emulador o equipo: inicio de sesión persistente, botón atrás, sin conexión, pago de prueba con retorno, cámara concedida y negada, y rotación.
