@@ -16,7 +16,7 @@ La web (Vue) es la interfaz; la app aporta lo nativo. El contrato con la web est
 ## 1. WebView inmersivo
 - `settings.userAgentString = settings.userAgentString + " KikiiTickAndroidApp"`.
 - `javaScriptEnabled = true`, `domStorageEnabled = true`, `mediaPlaybackRequiresUserGesture = false`.
-- Sesión Sanctum: `CookieManager.getInstance().setAcceptCookie(true)` y `setAcceptThirdPartyCookies(webView, false)` (la sesión es del propio sitio); `flush()` en `onPause`.
+- Sesión Sanctum: `CookieManager.getInstance().setAcceptCookie(true)` y `setAcceptThirdPartyCookies(webView, true)`; `flush()` en `onPause`. **Nunca `false`**: aunque el WebView nunca navega a otro origen (los pagos y enlaces externos se abren en una pestaña personalizada, nunca en un iframe), algunas versiones del WebView del sistema tratan la cookie de sesión que fija un `fetch`/XHR de la SPA como «de terceros» y la descartan con `false` — el login success pero cada petición siguiente responde 401 como invitado (regresión real del 2026-11-30, cubierta por `CookiesSesionTest.kt`).
 - Endurecimiento: `allowFileAccess = false`, `allowContentAccess = false`, `mixedContentMode = MIXED_CONTENT_NEVER_ALLOW`, sin `onReceivedSslError { proceed() }`, `WebView.setWebContentsDebuggingEnabled` solo en debug, `usesCleartextTraffic="false"`.
 - `enableEdgeToEdge()` y `WindowInsets`: aplicar los márgenes de barras de sistema, recorte y teclado al contenedor para que no tapen la interfaz (no duplicarlos con `env(safe-area-inset-*)`: si el contenedor ya los consume, la web recibe 0).
 - La URL base sale de `BuildConfig` (hoy `https://3.23.60.142.sslip.io`); nunca repetida por el código.

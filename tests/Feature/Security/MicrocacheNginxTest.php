@@ -34,6 +34,15 @@ class MicrocacheNginxTest extends TestCase
         $this->assertStringNotContainsString('POST', preg_replace('/^#.*$/m', '', $c));
     }
 
+    /** Defensa en profundidad (2026-11-30): una petición con cookie o autorización nunca lee ni llena la caché compartida. */
+    public function test_una_peticion_con_cookie_o_autorizacion_nunca_usa_la_cache_compartida(): void
+    {
+        $c = $this->config('microcache.conf');
+
+        $this->assertStringContainsString('fastcgi_cache_bypass $http_cookie $http_authorization;', $c);
+        $this->assertStringContainsString('fastcgi_no_cache $http_cookie $http_authorization;', $c);
+    }
+
     /** Si una ruta pública empezara a depender de quién pregunta, cachearla filtraría datos: se vigila aquí. */
     public function test_las_rutas_cacheadas_no_exigen_sesion(): void
     {
