@@ -28,7 +28,7 @@ class AltaPersonalAccesoRequest extends FormRequest
             'nombre' => ['required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE],
             'correo' => ['bail', 'required', 'string', 'max:255', new CorreoConDominio, 'unique:usuarios,correo'],
             // Un admin da de alta a nombre de un organizador; el organizador lo hace a su propio nombre.
-            'organizador_id' => [Rule::requiredIf(fn () => $this->user()?->esAdmin()), 'nullable', Rule::exists('usuarios', 'id')->where('rol', 'organizador')],
+            'organizador_id' => ['bail', Rule::requiredIf(fn () => $this->user()?->esAdmin()), 'nullable', 'integer', Rule::exists('usuarios', 'id')->where('rol', 'organizador')],
         ];
     }
 

@@ -33,10 +33,10 @@ const routes = [
         children: [
             { path: '/', name: 'Home', component: () => import('../Views/Home.vue'), meta: {} },
             { path: '/evento/:id', name: 'EventoLanding', component: () => import('../Views/EventoLanding.vue'), meta: { sinBarra: true, pantallaFija: true, tituloMovil: 'Evento'} },
-            { path: '/login', name: 'Login', component: () => import('../Views/Login.vue'), meta: { tituloMovil: 'Iniciar sesión', guestOnly: true } },
-            { path: '/registro', name: 'Register', component: () => import('../Views/Register.vue'), meta: { tituloMovil: 'Crear cuenta', guestOnly: true } },
+            { path: '/login', name: 'Login', component: () => import('../Views/Login.vue'), meta: { tituloMovil: 'Iniciar sesión', avisoEnTarjeta: true, guestOnly: true } },
+            { path: '/registro', name: 'Register', component: () => import('../Views/Register.vue'), meta: { tituloMovil: 'Crear cuenta', avisoEnTarjeta: true, guestOnly: true } },
             { path: '/verificar-codigo', name: 'VerificarCodigo', component: () => import('../Views/VerifyCode.vue'), meta: { guestOnly: true } },
-            { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { guestOnly: true } },
+            { path: '/forgot-password', name: 'forgot-password', component: () => import('../Views/ForgotPasswordView.vue'), meta: { avisoEnTarjeta: true, guestOnly: true } },
             { path: '/reset-password', name: 'reset-password', component: () => import('../Views/ResetPasswordView.vue'), meta: { guestOnly: true } },
             ...rutasPerfil(() => import('../Views/Perfil.vue')),
             // Textos legales públicos (se abren en pestaña nueva desde los formularios).

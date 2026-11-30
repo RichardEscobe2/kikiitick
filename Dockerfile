@@ -36,7 +36,10 @@ RUN apk add --no-cache libzip libpng libjpeg-turbo libwebp icu-libs netcat-openb
         libzip-dev libpng-dev libjpeg-turbo-dev libwebp-dev icu-dev oniguruma-dev \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" pdo_mysql fileinfo zip bcmath gd intl opcache pcntl \
-    && apk del --no-cache libzip-dev libpng-dev libjpeg-turbo-dev libwebp-dev icu-dev oniguruma-dev
+    && apk add --no-cache --virtual .pecl $PHPIZE_DEPS \
+    && pecl install apcu-5.1.28 > /dev/null && docker-php-ext-enable apcu \
+    && apk del --no-cache .pecl libzip-dev libpng-dev libjpeg-turbo-dev libwebp-dev icu-dev oniguruma-dev \
+    && rm -rf /tmp/pear
 
 # Composer disponible dentro del contenedor (diagnóstico y `composer audit`); la app ya trae su vendor optimizado.
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

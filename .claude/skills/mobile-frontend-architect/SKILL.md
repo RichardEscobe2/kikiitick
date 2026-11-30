@@ -125,7 +125,7 @@ Solo móvil y app; escritorio no cambia.
 
 ### 5.14 Consentimiento de privacidad y cookies (escritorio, móvil y app)
 - Fuente única `composables/useConsentimiento.js` (clave `kikiitick_cookie_consent`): `esenciales` siempre activas, `preferencias` (ciudad y vista elegidas) y `analitica`.
-- `privacidad/CookieConsentBanner.vue`: tarjeta no bloqueante con «Aceptar todas», «Solo esenciales» y «Configurar» (interruptores y «Guardar selección»). Abajo y sobre la barra inferior; en pantallas con barra de acción propia, arriba, para no tapar «Pagar».
+- `privacidad/CookieConsentBanner.vue`: tarjeta no bloqueante con «Aceptar todas», «Solo esenciales» y «Configurar» (interruptores y «Guardar selección»). Abajo y sobre la barra inferior; en pantallas con barra de acción propia, arriba, para no tapar «Pagar»; en acceso, registro y recuperación desde el teléfono va dentro de la página, debajo de la tarjeta (`meta.avisoEnTarjeta`), nunca flotando sobre el formulario.
 - La elección **se cumple**: sin `preferencias` no se guarda la ciudad ni la vista (y se borran las guardadas). No afirmes que hay analítica: hoy no existe.
 - Reabrible desde «Preferencias de cookies» (pie de escritorio, «Mi perfil» y acceso).
 - En la app manda el consentimiento nativo (`consentimientoCookies()`): la web **no** vuelve a preguntar y devuelve los cambios con `guardarConsentimiento()`.

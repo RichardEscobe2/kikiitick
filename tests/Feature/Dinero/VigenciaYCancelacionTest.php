@@ -175,7 +175,7 @@ class VigenciaYCancelacionTest extends TestCase
 
         $this->assertSame('cancelado', $this->evento->fresh()->estatus);
         $this->assertSame(['reembolsado', 'reembolso_pendiente', 'cancelado'], [$enLinea->fresh()->estatus_pago, $mostrador->fresh()->estatus_pago, $pendiente->fresh()->estatus_pago]);
-        $this->assertSame([['555', 'kt-reembolso-'.Reembolso::where('venta_id', $enLinea->id)->value('id')]], $this->reembolsosMp);
+        $this->assertSame([['555', 'kt-reembolso-'.Reembolso::where('venta_id', $enLinea->id)->value('id').'-555']], $this->reembolsosMp);
         $this->assertSame(['taquilla', 'manual'], [Reembolso::where('venta_id', $mostrador->id)->value('metodo'), Reembolso::where('venta_id', $mostrador->id)->value('estado')]);
         $this->assertSame(0, Acceso::where('estatus', '!=', 'revocado')->count());
         $this->assertSame(0, AsientoEvento::where('estado', '!=', 'disponible')->count());

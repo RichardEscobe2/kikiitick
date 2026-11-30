@@ -18,6 +18,13 @@ return [
     'default' => env('CACHE_STORE', 'database'),
 
     /*
+    | Almacén de los límites de peticiones. En el contenedor es `apc` (memoria compartida de PHP-FPM): sus contadores son
+    | atómicos y no cuestan varias escrituras en la base por petición. Se reinician al recrear el contenedor. Sin definir
+    | usa el almacén por defecto. Los bloqueos de cuenta y los códigos siguen en la base.
+    */
+    'limiter' => env('CACHE_LIMITER'),
+
+    /*
     |--------------------------------------------------------------------------
     | Cache Stores
     |--------------------------------------------------------------------------
@@ -33,6 +40,10 @@ return [
     */
 
     'stores' => [
+
+        'apc' => [
+            'driver' => 'apc',
+        ],
 
         'array' => [
             'driver' => 'array',

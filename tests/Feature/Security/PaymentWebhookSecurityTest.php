@@ -10,6 +10,8 @@ use App\Models\Venta;
 use App\Services\MercadoPagoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use MercadoPago\Exceptions\MPApiException;
+use MercadoPago\Net\MPResponse;
 use MercadoPago\Resources\Payment;
 use Mockery\MockInterface;
 use Tests\Concerns\CreaEventosModeloNuevo;
@@ -158,6 +160,23 @@ class PaymentWebhookSecurityTest extends TestCase
         // El payment_id de la URL es de otra orden (external_reference distinto).
         $this->pago((float) $this->venta->monto_total, ref: 99999);
         $this->actingAs($dueno)->getJson("/api/ventas/{$this->venta->id}?payment_id=555")->assertOk();
+        $this->assertSame('pendiente', $this->venta->fresh()->estatus_pago);
+    }
+
+    /** Ola 3 · un contracargo avisado mientras Mercado Pago no responde no se pierde: se pide el reintento. */
+    public function test_si_no_se_puede_consultar_el_pago_se_pide_reintento_con_503(): void
+    {
+        $this->mp->shouldReceive('obtenerPago')->once()->andThrow(new \RuntimeException('sin respuesta'));
+        $this->notificar($this->firma('555'))->assertStatus(503)->assertHeader('Retry-After', '60');
+        $this->mp->shouldReceive('obtenerPago')->once()->andThrow(new MPApiException('error', new MPResponse(500, [])));
+        $this->notificar($this->firma('555'))->assertStatus(503);
+        $this->assertSame('pendiente', $this->venta->fresh()->estatus_pago);
+    }
+
+    public function test_un_pago_que_mercado_pago_no_tiene_se_acusa_y_no_se_reintenta(): void
+    {
+        $this->mp->shouldReceive('obtenerPago')->once()->andThrow(new MPApiException('not found', new MPResponse(404, [])));
+        $this->notificar($this->firma('555'))->assertOk();
         $this->assertSame('pendiente', $this->venta->fresh()->estatus_pago);
     }
 }

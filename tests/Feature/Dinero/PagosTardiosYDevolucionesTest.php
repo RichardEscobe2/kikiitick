@@ -135,7 +135,7 @@ class PagosTardiosYDevolucionesTest extends TestCase
         $this->avisarWebhook(555)->assertOk(); // Mercado Pago repite avisos
 
         $this->assertSame('reembolsado', $venta->fresh()->estatus_pago);
-        $this->assertSame([['555', 'kt-reembolso-'.Reembolso::firstOrFail()->id]], $this->reembolsosMp);
+        $this->assertSame([['555', 'kt-reembolso-'.Reembolso::firstOrFail()->id.'-555']], $this->reembolsosMp);
         $this->assertSame('completado', Reembolso::firstOrFail()->estado);
         $this->assertSame(0, Acceso::where('venta_id', $venta->id)->where('estatus', '!=', 'revocado')->count());
         $this->assertSame(0, AsientoEvento::where('venta_id', $venta->id)->count(), 'ni siquiera conserva la butaca que seguía libre');

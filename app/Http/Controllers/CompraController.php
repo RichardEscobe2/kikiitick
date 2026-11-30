@@ -279,9 +279,9 @@ class CompraController extends Controller
     public function reservarAsientos(Request $request)
     {
         $validated = $request->validate([
-            'evento_id' => 'required|exists:eventos,id',
+            'evento_id' => 'bail|required|integer|exists:eventos,id',
             'asiento_ids' => 'required|array|min:1|max:7', // máximo 7 boletos por orden en línea
-            'asiento_ids.*' => 'exists:asientos,id',
+            'asiento_ids.*' => 'bail|integer|exists:asientos,id',
         ]);
 
         try {
@@ -334,9 +334,9 @@ class CompraController extends Controller
     public function procesarCompra(Request $request)
     {
         $validated = $request->validate([
-            'evento_id' => 'required|exists:eventos,id',
+            'evento_id' => 'bail|required|integer|exists:eventos,id',
             'asiento_ids' => 'required|array|min:1|max:7',
-            'asiento_ids.*' => 'exists:asientos,id',
+            'asiento_ids.*' => 'bail|integer|exists:asientos,id',
             'metodo_pago' => 'nullable|in:tarjeta,oxxo',
             'requiere_factura' => 'nullable|boolean',
         ]);
@@ -476,9 +476,13 @@ class CompraController extends Controller
                 'exception' => $e,
             ]);
 
-            // 200 para que Mercado Pago no reintente indefinidamente por un fallo
-            // transitorio de nuestro lado; el incidente queda registrado en logs.
-            return response()->json(['received' => true], 200);
+            // Un pago que Mercado Pago dice no tener nunca aparecerá: se acusa recibo. Cualquier otro fallo es pasajero y
+            // el aviso puede ser un contracargo: se responde 503 para que Mercado Pago lo reintente en lugar de perderlo.
+            if ($e instanceof MPApiException && $e->getStatusCode() === 404) {
+                return response()->json(['received' => true], 200);
+            }
+
+            return response()->json(['message' => 'No se pudo consultar el pago. Reintenta más tarde.'], 503, ['Retry-After' => '60']);
         }
 
         $venta = $pago->external_reference ? $this->mercadoPago->ventaDeReferencia((string) $pago->external_reference) : null;
@@ -507,9 +511,9 @@ class CompraController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'evento_id' => 'required|exists:eventos,id',
+            'evento_id' => 'bail|required|integer|exists:eventos,id',
             'asiento_ids' => 'required|array|min:1|max:'.CompraService::MAX_BOLETOS_POR_ORDEN, // el evento puede fijar menos
-            'asiento_ids.*' => 'exists:asientos,id',
+            'asiento_ids.*' => 'bail|integer|exists:asientos,id',
             'metodo_pago' => 'required|in:efectivo,tarjeta_fisica',
             // 🛡️ El comprador de mostrador no tiene cuenta ni perfil en KikiiTick (la
             // Venta se crea con usuario_id = $vendedor->id, no el cliente) — el correo

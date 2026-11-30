@@ -32,7 +32,9 @@ class UpdatePerfilRequest extends FormRequest
     {
         $this->merge([
             // Se compara y se guarda normalizado (E.164); si no se entiende, la regla lo rechaza tal cual.
-            'telefono' => $this->filled('telefono') ? (Telefono::normalizar((string) $this->input('telefono')) ?? $this->input('telefono')) : null,
+            'telefono' => is_string($this->input('telefono')) && $this->filled('telefono')
+                ? (Telefono::normalizar($this->input('telefono')) ?? $this->input('telefono'))
+                : ($this->filled('telefono') ? $this->input('telefono') : null),
         ]);
     }
 

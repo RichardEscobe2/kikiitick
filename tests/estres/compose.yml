@@ -1,0 +1,84 @@
+# Entorno aislado y efímero de la Ola 3. Se superpone a la arquitectura real (docker-compose.yml + deploy/produccion/compose.yml):
+# mismas imágenes y mismos topes de CPU y memoria que producción, en un proyecto aparte y en una red SIN salida a internet.
+# No usar directamente: ver tests/estres/ola3.sh
+name: kikiitick_ola3
+
+x-aislado: &aislado
+  # Los tres servicios comparten 2 CPU, como la instancia de producción (2 vCPU).
+  cpuset: "${OLA3_CPUS:-0,1}"
+
+services:
+  db:
+    <<: *aislado
+    container_name: ola3-db
+    ports: !reset []
+
+  backend:
+    <<: *aislado
+    image: ola3-backend
+    container_name: ola3-backend
+    security_opt:
+      - label=disable   # montajes de la prueba en equipos con SELinux
+    env_file: !override
+      - ${OLA3_TMP:?}/env
+    depends_on:
+      db:
+        condition: service_healthy
+      mpfalso:
+        condition: service_started
+      correo:
+        condition: service_started
+    volumes:
+      - ${OLA3_TMP}/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro
+
+  frontend:
+    <<: *aislado
+    image: ola3-frontend
+    container_name: ola3-frontend
+    security_opt:
+      - label=disable   # montajes de la prueba en equipos con SELinux
+    ports: !reset []
+    volumes: !override
+      - ./docker/nginx/produccion.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${OLA3_TMP}/letsencrypt:/etc/letsencrypt:ro
+      - backend_storage:/var/www/html/storage:ro
+    networks: !override
+      interna:
+        aliases: [ola3.kikiitick.test]
+
+  # Mercado Pago simulado: responde en su nombre dentro de la red aislada (certificado de una CA propia de la prueba).
+  mpfalso:
+    image: python:3.13-alpine
+    container_name: ola3-mp
+    security_opt:
+      - label=disable
+    cpuset: "${OLA3_CPUS_APOYO:-2,3}"
+    command: ["python", "-u", "/arnes/mp_falso.py"]
+    volumes:
+      - ./tests/estres:/arnes:ro
+      - ${OLA3_TMP}/mp:/certs:ro
+    networks:
+      interna:
+        aliases: [api.mercadopago.com]
+
+  correo:
+    image: axllent/mailpit:latest
+    container_name: ola3-correo
+    security_opt:
+      - label=disable
+    cpuset: "${OLA3_CPUS_APOYO:-2,3}"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_MAX_MESSAGES: "5000"
+    networks:
+      interna:
+        aliases: [correo]
+
+networks:
+  interna: !override
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.0.0/16
+          ip_range: 172.31.0.0/24

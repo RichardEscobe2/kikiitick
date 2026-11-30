@@ -8,14 +8,14 @@ const CLAVE = 'kikiitick_cookie_consent';
 let montado = null;
 
 /** El estado es de módulo: cada prueba lo carga de nuevo con su propio almacenamiento y puente. */
-async function cargar({ guardado = null, puente } = {}) {
+async function cargar({ guardado = null, puente, props = {} } = {}) {
     vi.resetModules();
     if (guardado) localStorage.setItem(CLAVE, JSON.stringify(guardado));
     if (puente) window.KikiiTickNative = puente;
     const c = await import('../../composables/useConsentimiento');
     const Banner = (await import('../privacidad/CookieConsentBanner.vue')).default;
     c.sincronizarConApp();
-    montado = mount(Banner, { attachTo: document.body });
+    montado = mount(Banner, { props, attachTo: document.body, global: { stubs: { 'router-link': true } } });
     await flushPromises();
 
     return { c, w: montado, guardado: () => JSON.parse(localStorage.getItem(CLAVE)) };
@@ -74,6 +74,27 @@ describe('Consentimiento de privacidad y cookies', () => {
         ruta.meta = { sinBarra: true };
         ({ w } = await cargar());
         expect(w.find('[data-testid="aviso-cookies"]').classes()).toContain('top-16');
+    });
+
+    it('en acceso y registro desde el teléfono no flota: la tarjeta lo pinta debajo y la global cede su sitio', async () => {
+        window.matchMedia = vi.fn(() => ({ matches: true }));
+        ruta.meta = { avisoEnTarjeta: true };
+        let { w } = await cargar();
+        expect(w.find('[data-testid="aviso-cookies"]').exists()).toBe(false);
+        montado.unmount();
+        ({ w } = await cargar({ props: { enTarjeta: true } }));
+        const clases = w.find('[data-testid="aviso-cookies"]').classes();
+        expect(clases).not.toContain('fixed');
+        expect(clases).toContain('mt-4');
+    });
+
+    it('en escritorio la tarjeta no lo duplica: sigue la tarjeta flotante', async () => {
+        ruta.meta = { avisoEnTarjeta: true };
+        let { w } = await cargar({ props: { enTarjeta: true } });
+        expect(w.find('[data-testid="aviso-cookies"]').exists()).toBe(false);
+        montado.unmount();
+        ({ w } = await cargar());
+        expect(w.find('[data-testid="aviso-cookies"]').classes()).toContain('fixed');
     });
 
     it('sin permiso de preferencias no se recuerda la ciudad y se borra la guardada', async () => {

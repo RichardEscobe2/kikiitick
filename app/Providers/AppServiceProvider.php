@@ -43,12 +43,12 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 Limit::perMinute($maxAttempts)->by($request->ip()),
-                Limit::perMinute($maxAttempts)->by('auth:'.$request->ip().'|'.strtolower((string) $request->input('correo'))),
+                Limit::perMinute($maxAttempts)->by('auth:'.$request->ip().'|'.self::correoDe($request)),
             ];
         });
 
         // Envío de códigos por correo y recuperación de contraseña: 3/min por IP+correo (evita el spam de correos a un tercero).
-        RateLimiter::for('correo-codigos', fn (Request $request) => Limit::perMinute(3)->by('codigos:'.$request->ip().'|'.strtolower((string) $request->input('correo'))));
+        RateLimiter::for('correo-codigos', fn (Request $request) => Limit::perMinute(3)->by('codigos:'.$request->ip().'|'.self::correoDe($request)));
 
         // Reserva y compra (online y POS): contador propio por usuario, para que un script no acapare butacas ni pruebe órdenes.
         RateLimiter::for('checkout', fn (Request $request) => Limit::perMinute((int) config('kikitick.checkout_throttle_por_minuto', 30))
@@ -89,7 +89,7 @@ class AppServiceProvider extends ServiceProvider
         // comparte contador con todo el tráfico `throttle:N,1` sin nombre de la misma IP (cartelera, catálogos…) y el usuario
         // recién registrado recibía «Too Many Attempts» al validar su código. El tope por IP frena el barrido de correos.
         RateLimiter::for('otp-throttle', fn (Request $request) => [
-            Limit::perMinute(5)->by('otp:'.$request->ip().'|'.strtolower((string) $request->input('correo'))),
+            Limit::perMinute(5)->by('otp:'.$request->ip().'|'.self::correoDe($request)),
             Limit::perMinute(30)->by('otp-ip:'.$request->ip()),
         ]);
 
@@ -99,5 +99,13 @@ class AppServiceProvider extends ServiceProvider
         // Cambio de contraseña: 5 intentos por minuto POR USUARIO con contador propio. Un `throttle:5,1` sin nombre compartiría
         // el contador con todas las demás rutas limitadas del mismo usuario y lo bloquearía tras unas cuantas peticiones normales.
         RateLimiter::for('cambio-contrasena', fn (Request $request) => Limit::perMinute(5)->by('contrasena:'.($request->user()?->id ?? $request->ip())));
+    }
+
+    /** Correo para la llave de un límite. Lo manda el cliente: si no es texto (arreglo, objeto) cuenta como vacío. */
+    private static function correoDe(Request $request): string
+    {
+        $correo = $request->input('correo');
+
+        return is_string($correo) ? strtolower($correo) : '';
     }
 }

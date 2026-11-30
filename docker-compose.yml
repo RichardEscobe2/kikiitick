@@ -60,7 +60,8 @@ services:
     <<: *endurecido
     cap_drop: [ALL]
     mem_limit: ${BACKEND_MEMORIA:-768m}
-    cpus: ${BACKEND_CPUS:-1.5}
+    # Puede usar las dos CPU del servidor cuando la base está ociosa (medido en la Ola 3: la preventa la limita la CPU de PHP).
+    cpus: ${BACKEND_CPUS:-2.0}
     pids_limit: 200
     build:
       context: .
@@ -71,6 +72,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env.docker
+    environment:
+      CACHE_LIMITER: ${CACHE_LIMITER:-apc}
     depends_on:
       db:
         condition: service_healthy

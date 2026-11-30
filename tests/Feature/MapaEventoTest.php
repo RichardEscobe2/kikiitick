@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\EventoComercialService;
 use App\Services\LayoutRecintoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\TestCase;
 
@@ -78,5 +79,36 @@ class MapaEventoTest extends TestCase
 
         $this->getJson("/api/eventos/{$evento->id}/mapa")->assertNotFound();
         $this->getJson('/api/eventos/999999/mapa')->assertNotFound();
+    }
+
+    /** Ola 3 · el mapa se arma con filas planas: mismos tipos en la respuesta y el apartado vencido cuenta como libre. */
+    public function test_el_estado_de_cada_butaca_y_los_tipos_del_contrato(): void
+    {
+        $evento = $this->eventoConPasillos();
+        [$vencida, $vigente, $vendida] = AsientoEvento::where('evento_id', $evento->id)->orderBy('asiento_id')->take(3)->get()->all();
+        $vencida->update(['estado' => 'reservado', 'reservado_hasta' => now()->subSecond()]);
+        $vigente->update(['estado' => 'reservado', 'reservado_hasta' => now()->addMinute()]);
+        $vendida->update(['estado' => 'vendido', 'reservado_hasta' => null]);
+
+        $res = $this->getJson("/api/eventos/{$evento->id}/mapa")->assertOk();
+        $celdas = collect($res->json('asientos'))->keyBy('id');
+
+        $this->assertSame('disponible', $celdas[$vencida->asiento_id]['estatus']);
+        $this->assertSame('reservado', $celdas[$vigente->asiento_id]['estatus']);
+        $this->assertSame('vendido', $celdas[$vendida->asiento_id]['estatus']);
+        $butaca = $celdas[$vendida->asiento_id];
+        $this->assertIsInt($butaca['id']);
+        $this->assertIsInt($butaca['numero']);
+        $this->assertIsString($butaca['etiqueta']);
+        $this->assertSame(12, $res->json('zonas.0.capacidad_asientos'));
+    }
+
+    public function test_el_mapa_no_consulta_la_base_por_cada_butaca(): void
+    {
+        $evento = $this->eventoConPasillos();
+        DB::enableQueryLog();
+        $this->getJson("/api/eventos/{$evento->id}/mapa")->assertOk();
+
+        $this->assertLessThanOrEqual(8, count(DB::getQueryLog()));
     }
 }

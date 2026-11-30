@@ -36,8 +36,9 @@ class TaquillaController extends Controller
      */
     private function normalizarCampoTexto(Request $request, string $campo): void
     {
-        if ($request->has($campo)) {
-            $request->merge([$campo => trim(strip_tags((string) $request->input($campo)))]);
+        // Solo texto: un arreglo u objeto se deja tal cual para que la regla `string` lo rechace con 422.
+        if (is_string($request->input($campo))) {
+            $request->merge([$campo => trim(strip_tags($request->input($campo)))]);
         }
     }
 
@@ -70,7 +71,7 @@ class TaquillaController extends Controller
         $this->normalizarCampoTexto($request, 'nombre');
 
         $validated = $request->validate([
-            'teatro_id' => 'required|exists:teatros,id',
+            'teatro_id' => 'bail|required|integer|exists:teatros,id',
             'nombre' => ['required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_CAJA],
             'ubicacion' => ['nullable', 'string', 'max:120'],
         ], [
@@ -166,7 +167,7 @@ class TaquillaController extends Controller
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_PERSONA],
             'correo' => ['bail', 'required', 'string', 'max:255', new CorreoConDominio, 'unique:usuarios,correo'],
-            'taquilla_id' => 'nullable|exists:taquillas,id',
+            'taquilla_id' => 'bail|nullable|integer|exists:taquillas,id',
         ], [
             'nombre.regex' => self::MSG_NOMBRE_PERSONA,
         ]);
@@ -243,7 +244,7 @@ class TaquillaController extends Controller
         $validated = $request->validate([
             'nombre' => ['sometimes', 'required', 'string', 'max:255', 'regex:'.self::REGEX_NOMBRE_PERSONA],
             'correo' => ['bail', 'sometimes', 'required', 'string', 'max:255', new CorreoConDominio, 'unique:usuarios,correo,'.$cajero->id],
-            'taquilla_id' => 'nullable|exists:taquillas,id',
+            'taquilla_id' => 'bail|nullable|integer|exists:taquillas,id',
         ], [
             'nombre.regex' => self::MSG_NOMBRE_PERSONA,
         ]);

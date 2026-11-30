@@ -13,6 +13,9 @@ until php -r '
     sleep 2
 done
 
+# Un volumen de almacenamiento nuevo o vaciado puede llegar sin las carpetas que Laravel da por hechas.
+mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
+
 # 2) Migraciones (idempotentes). Si algún día escalas `backend` a varias réplicas, migra como paso aparte.
 php artisan migrate --force
 

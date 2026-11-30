@@ -26,13 +26,13 @@ class GuardarEventoRequest extends FormRequest
         $crea = $this->isMethod('POST');
 
         return [
-            'teatro_id' => 'required|exists:teatros,id',
+            'teatro_id' => 'bail|required|integer|exists:teatros,id',
             'titulo' => 'required|string|max:255',
             'subtitulo' => 'nullable|string|max:160',
             'descripcion' => 'nullable|string|max:2000',
             // MIME REAL del contenido (no la extensión): un .php renombrado a .jpg se rechaza; el SVG no está permitido.
             'imagen' => ['nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:'.self::MAX_IMAGEN_KB],
-            'imagen_url' => ['nullable', 'string', 'max:500', 'prohibits:imagen', function (string $atributo, mixed $valor, \Closure $fallar) {
+            'imagen_url' => ['bail', 'nullable', 'string', 'max:500', 'prohibits:imagen', function (string $atributo, mixed $valor, \Closure $fallar) {
                 if ($valor === null || $valor === '' || ImagenEventoService::esRutaInterna((string) $valor)) {
                     return;
                 }

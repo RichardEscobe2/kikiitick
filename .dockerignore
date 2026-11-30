@@ -39,6 +39,12 @@ public/storage
 # cuyo padre ya fue excluido (limitación conocida y documentada de Docker). Por
 # eso storage/app/ NO se toca aquí: solo se excluyen archivos puntuales
 # regenerables en runtime, sin patrones anidados con negación.
+# 🛡️ Documentos de personas, portadas y registros locales nunca entran en una imagen (el contenedor crea las carpetas y
+# los datos viven en el volumen `backend_storage`). Solo exclusiones: sin reincluir con «!» (ver la nota de abajo).
+storage/app/private
+storage/app/public
+storage/logs/**
+
 storage/*.key
 storage/framework/cache/data/*
 storage/framework/sessions/*

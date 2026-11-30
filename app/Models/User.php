@@ -65,6 +65,12 @@ class User extends Authenticatable
         return $this->contrasena;
     }
 
+    /** La columna del correo se llama `correo`: sin esto el canal de correo de las notificaciones no envía nada. */
+    public function routeNotificationForMail(): ?string
+    {
+        return $this->correo;
+    }
+
     /** Nombre real de la columna de contraseña (la usa `Auth::logoutOtherDevices()` para volver a cifrarla). */
     public function getAuthPasswordName(): string
     {

@@ -331,12 +331,14 @@ class EventoController extends Controller
         $teatro = Teatro::findOrFail($evento->teatro_id);
         $zonas = ZonaEvento::where('evento_id', $evento->id)->orderBy('orden')->get();
         $zonasById = $zonas->keyBy('id');
-        $inventario = AsientoEvento::where('evento_id', $evento->id)->get(['asiento_id', 'zona_evento_id', 'estado', 'reservado_hasta'])->keyBy('asiento_id');
-        $capacidad = $inventario->groupBy('zona_evento_id')->map->count();
+        // Filas planas, sin modelos: es la consulta más pedida en una preventa y un recinto grande trae miles de filas.
+        $inventario = AsientoEvento::where('evento_id', $evento->id)->toBase()->get(['asiento_id', 'zona_evento_id', 'estado', 'reservado_hasta'])->keyBy('asiento_id');
+        $capacidad = $inventario->countBy(fn ($i) => (string) $i->zona_evento_id);
 
-        $celdas = Asiento::where('layout_id', $evento->layout_id)->orderBy('fila_idx')->orderBy('col_idx')->get();
+        $celdas = Asiento::where('layout_id', $evento->layout_id)->orderBy('fila_idx')->orderBy('col_idx')->toBase()->get(['id', 'tipo', 'fila', 'numero', 'codigo']);
 
-        $ahora = now();
+        // Los instantes se guardan en UTC con el formato de la conexión: se comparan como texto.
+        $ahora = now()->format((new AsientoEvento)->getDateFormat());
         $asientos = $celdas->map(function ($a) use ($inventario, $zonasById, $ahora) {
             if ($a->tipo !== 'asiento') {
                 return [
@@ -357,7 +359,7 @@ class EventoController extends Controller
                 'etiqueta' => $a->codigo, 'tipo' => 'asiento', 'es_pasillo' => false,
                 // Una reserva vencida cuenta como libre aunque la limpieza programada aún no haya corrido.
                 'estatus' => ! $vendible ? 'no_disponible'
-                    : (($inv->estado === 'reservado' && $inv->reservado_hasta && $inv->reservado_hasta->lt($ahora)) ? 'disponible' : $inv->estado),
+                    : (($inv->estado === 'reservado' && $inv->reservado_hasta && $inv->reservado_hasta < $ahora) ? 'disponible' : $inv->estado),
             ];
         })->values();
 

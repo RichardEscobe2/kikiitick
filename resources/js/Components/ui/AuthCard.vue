@@ -1,5 +1,6 @@
 <script setup>
 import BrandLogo from './BrandLogo.vue';
+import CookieConsentBanner from '../privacidad/CookieConsentBanner.vue';
 
 defineProps({
   titulo: { type: String, required: true },
@@ -10,7 +11,7 @@ defineProps({
 </script>
 
 <template>
-  <div class="flex flex-1 items-center justify-center px-4 py-10">
+  <div class="flex flex-1 flex-col items-center justify-center px-4 py-10">
     <div class="card w-full max-w-md p-8">
       <header class="mb-6 text-center">
         <BrandLogo class="justify-center" aria-hidden="true" />
@@ -24,5 +25,6 @@ defineProps({
 
       <footer v-if="$slots.pie" class="mt-6 text-center text-sm text-ink-muted"><slot name="pie" /></footer>
     </div>
+    <CookieConsentBanner en-tarjeta />
   </div>
 </template>

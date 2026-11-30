@@ -117,7 +117,8 @@ class ReembolsoService
                 }
             }
 
-            $respuesta = $this->mercadoPago->reembolsar($pagoId, 'kt-reembolso-'.$r->id);
+            // La clave lleva el pago: una base restaurada repite ids y Mercado Pago devolvería la respuesta de otro reembolso.
+            $respuesta = $this->mercadoPago->reembolsar($pagoId, "kt-reembolso-{$r->id}-{$pagoId}");
             $r->update(['referencia_externa' => (string) ($respuesta->id ?? '')]);
             $this->completar($r);
         } catch (\Throwable $e) {
