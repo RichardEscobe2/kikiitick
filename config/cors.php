@@ -27,7 +27,8 @@ return [
         env('APP_ENV') === 'production' ? [] : [
             'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:8000', 'http://127.0.0.1:8000',
         ],
-        ['https://kikiitick.com.mx', env('APP_URL')],
+        // Solo dominios que realmente son nuestros: un nombre que no se posee no se autoriza.
+        [env('APP_URL')],
         array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', ''))),
     )))),
 

@@ -122,7 +122,7 @@ Route::prefix('api')->group(function () {
     });
 
     // 🔑 RUTAS AUTENTICADAS CON SANCTUM (cualquier usuario autenticado, sin restricción de rol)
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'throttle:api-autenticada'])->group(function () {
         // 🏧 load('taquilla') es aditivo: solo agrega una clave anidada 'taquilla' al
         // JSON de siempre, para que Navbar.vue pueda mostrar "Caja: {nombre}" en el
         // badge de cajero sin una petición aparte. No afecta a ningún otro consumidor
@@ -209,7 +209,7 @@ Route::prefix('api')->group(function () {
     });
 
     // 🏛️ RUTAS DE ORGANIZADOR (RN-02: requieren sesión Sanctum + rol 'organizador' aprobado, o admin)
-    Route::middleware(['auth:sanctum', 'rol:organizador,admin'])->group(function () {
+    Route::middleware(['auth:sanctum', 'rol:organizador,admin', 'throttle:api-autenticada'])->group(function () {
         Route::get('/suscripcion', [SuscripcionController::class, 'show']);
         Route::get('/organizador/teatros', [TeatroController::class, 'index']);
         Route::post('/organizador/teatros', [TeatroController::class, 'store']);

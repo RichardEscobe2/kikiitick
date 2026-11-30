@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnforcePayloadLimits;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\ForzarHttps;
+use App\Http\Middleware\HostPermitido;
 use App\Http\Middleware\InvalidarSesionSiCambiaContrasena;
 use App\Http\Middleware\SanitizeStrings;
 use App\Http\Middleware\SecureHeaders;
@@ -20,28 +21,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // 🌐 Resolución dinámica de host/esquema (localhost ↔ túnel ngrok): Nginx
-        // reenvía X-Forwarded-Proto/Host a PHP-FPM automáticamente (el protocolo
-        // FastCGI pasa cualquier header del cliente como HTTP_*), pero Laravel
-        // los ignora por defecto hasta que se declara el proxy como confiable.
-        // 'at: *' es seguro aquí porque PHP-FPM (puerto 9000) nunca se expone al
-        // host ni a internet — solo el contenedor `web` (nuestro propio Nginx)
-        // puede alcanzarlo dentro de la red de docker-compose, así que "cualquier
-        // IP que llegue a FastCGI" ya es, por construcción, nuestro propio proxy
-        // de confianza. Con esto, request()->isSecure() (AppServiceProvider) y
-        // request()->getHost() (usado por asset()/url() al quedar ASSET_URL
-        // vacío) reflejan correctamente si el acceso real fue por
-        // http://localhost o por https://*.ngrok-free.dev, sin tocar .env.
         // 🔐 Proxies de confianza (balanceador / Nginx / Cloudflare): `TRUSTED_PROXIES` admite una lista de IP/CIDR separada por
-        // comas. Solo esos proxies pueden fijar `X-Forwarded-For/Proto/Host`; con una IP cualquiera el cliente NO puede falsear
+        // comas. Solo esos proxies pueden fijar `X-Forwarded-For/Proto`; con una IP cualquiera el cliente NO puede falsear
         // su dirección (y con ella el RateLimiter y la bitácora). `*` solo es válido si PHP-FPM únicamente es alcanzable por
         // nuestro propio Nginx y este SOBRESCRIBE `X-Forwarded-For` con `$remote_addr` (ver nota de la Fase 3).
         $proxies = trim((string) env('TRUSTED_PROXIES', '*'));
         $middleware->trustProxies(
             at: $proxies === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', $proxies)))),
+            // `X-Forwarded-Host` y `-Port` NO se aceptan: el nombre lo decide la petición real y HostPermitido lo valida.
             headers: Request::HEADER_X_FORWARDED_FOR
-                | Request::HEADER_X_FORWARDED_HOST
-                | Request::HEADER_X_FORWARDED_PORT
                 | Request::HEADER_X_FORWARDED_PROTO,
         );
 
@@ -57,7 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [InvalidarSesionSiCambiaContrasena::class, SanitizeStrings::class]);
 
         // 🛡️ Transporte y tamaño: HTTPS obligatorio en producción y tope de bytes por petición (413) antes de procesarla.
-        $middleware->prepend([ForzarHttps::class, EnforcePayloadLimits::class]);
+        $middleware->prepend([HostPermitido::class, ForzarHttps::class, EnforcePayloadLimits::class]);
 
         // 🛡️ Cabeceras de seguridad HTTP (OWASP A05) en todas las respuestas
         $middleware->append(SecureHeaders::class);
