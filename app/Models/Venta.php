@@ -75,7 +75,7 @@ class Venta extends Model
         return $this->belongsTo(Evento::class, 'evento_id')->withTrashed();
     }
 
-    public function usuario()
+    public function usuario(): BelongsTo
     {
         return $this->belongsTo(User::class, 'usuario_id');
     }
@@ -83,7 +83,7 @@ class Venta extends Model
     /**
      * Personal de taquilla que procesó la venta (null en compras en línea).
      */
-    public function vendidoPor()
+    public function vendidoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'vendido_por_usuario_id');
     }
@@ -98,13 +98,13 @@ class Venta extends Model
         return $this->hasMany(Acceso::class, 'venta_id');
     }
 
-    public function taquilla()
+    public function taquilla(): BelongsTo
     {
         return $this->belongsTo(Taquilla::class, 'taquilla_id');
     }
 
     /** Cajero que procesó la venta de taquilla (nulo en ventas en línea). */
-    public function vendedor()
+    public function vendedor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'vendido_por_usuario_id');
     }
