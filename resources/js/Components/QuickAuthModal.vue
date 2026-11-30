@@ -43,12 +43,12 @@
                 KikiiTick
               </h1>
               <p class="text-sm text-ink-muted mt-1">
-                {{ step === 'verify' ? 'Verifica tu correo para continuar' : 'Inicia sesión o crea una cuenta para continuar' }}
+                {{ step === 'segundo' ? 'Confirma que eres tú' : step === 'verify' ? 'Verifica tu correo para continuar' : 'Inicia sesión o crea una cuenta para continuar' }}
               </p>
             </div>
 
             <!-- Tabs -->
-            <div v-if="step !== 'verify'" class="grid grid-cols-2 gap-2 bg-surface-low p-1 rounded-xl mb-6">
+            <div v-if="step !== 'verify' && step !== 'segundo'" class="grid grid-cols-2 gap-2 bg-surface-low p-1 rounded-xl mb-6">
               <button
                 type="button"
                 @click="cambiarTab('login')"
@@ -77,7 +77,9 @@
             </div>
 
             <!-- LOGIN -->
-            <form v-if="step === 'login'" @submit.prevent="handleLogin" class="space-y-4">
+            <PasoSegundoFactor v-if="step === 'segundo'" :desafio="desafio" @listo="alConfirmarSegundoFactor" @volver="volverDelSegundoFactor" />
+
+            <form v-else-if="step === 'login'" @submit.prevent="handleLogin" class="space-y-4">
               <div>
                 <label class="block text-xs font-bold text-ink uppercase mb-1">Correo electrónico</label>
                 <input
@@ -187,6 +189,7 @@
 </template>
 
 <script setup>
+import PasoSegundoFactor from './auth/PasoSegundoFactor.vue';
 import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { useAuth, axios } from '../composables/useAuth';
 import { useAuthModal } from '../composables/useAuthModal';
@@ -231,11 +234,24 @@ const cambiarTab = (tab) => {
   errorMsg.value = '';
 };
 
+// Administrador u organizador: la sesión nace al confirmar el código, sin salir del modal ni perder la selección.
+const desafio = ref('');
+const pideSegundoFactor = (respuesta) => {
+  if (!respuesta?.data?.requiere_segundo_factor) return false;
+  desafio.value = respuesta.data.desafio;
+  step.value = 'segundo';
+
+  return true;
+};
+const alConfirmarSegundoFactor = async () => { await fetchUser(); handleSuccess(); };
+const volverDelSegundoFactor = (mensaje) => { desafio.value = ''; loginForm.value.contrasena = ''; step.value = 'login'; errorMsg.value = mensaje; };
+
 const handleLogin = async () => {
   cargando.value = true;
   errorMsg.value = '';
   try {
-    await axios.post('/api/login', loginForm.value);
+    const respuesta = await axios.post('/api/login', loginForm.value);
+    if (pideSegundoFactor(respuesta)) return;
     await fetchUser();
     handleSuccess();
   } catch (err) {
@@ -307,7 +323,8 @@ const entrarTrasVerificar = async () => {
   const origen = [loginForm.value, registerForm.value].find((f) => f.correo === correo && f.contrasena);
   try {
     if (!origen) throw new Error('sin credenciales');
-    await axios.post('/api/login', { correo, contrasena: origen.contrasena });
+    const respuesta = await axios.post('/api/login', { correo, contrasena: origen.contrasena });
+    if (pideSegundoFactor(respuesta)) return;
     await fetchUser();
     handleSuccess();
   } catch {

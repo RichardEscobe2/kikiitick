@@ -28,7 +28,7 @@ class OtpService
 
     private const INTENTOS = 5;
 
-    private const SIEMPRE = ['contrasena'];
+    private const SIEMPRE = ['contrasena', 'sesion'];
 
     public function __construct(private readonly TelegramBotService $telegram) {}
 
@@ -112,6 +112,12 @@ class OtpService
         }
 
         return $canales;
+    }
+
+    /** Permite pedir un código nuevo de inmediato (p. ej. tras usar el del inicio de sesión). */
+    public function liberarEspera(User $u, string $proposito): void
+    {
+        Cache::forget($this->clave($u, $proposito).':espera');
     }
 
     /** @throws ValidationException con el campo `codigo` */

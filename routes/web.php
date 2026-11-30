@@ -67,6 +67,8 @@ Route::prefix('api')->group(function () {
     Route::middleware('throttle:otp-throttle')->group(function () {
         Route::post('/registro-organizador', [AuthController::class, 'registerOrganizador']);
         Route::post('/verificar-codigo', [AuthController::class, 'verificarCodigo']);
+        Route::post('/login/segundo-factor', [AuthController::class, 'segundoFactor']);
+        Route::post('/login/reenviar-codigo', [AuthController::class, 'reenviarSegundoFactor']);
         Route::post('/reset-password', [AuthController::class, 'resetPassword']);
     });
 

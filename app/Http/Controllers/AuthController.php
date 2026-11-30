@@ -10,7 +10,10 @@ use App\Models\User;
 use App\Rules\CorreoConDominio;
 use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
+use App\Services\BloqueoCuentaService;
 use App\Services\CodigoCuentaService;
+use App\Services\OtpService;
+use App\Services\SegundoFactorService;
 use App\Services\SolicitudOrganizadorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -124,9 +128,21 @@ class AuthController extends Controller
             'contrasena' => 'required|string|max:128',
         ]);
 
+        $bloqueo = app(BloqueoCuentaService::class);
+        if ($segundos = $bloqueo->espera($request->correo)) {
+            return response()->json([
+                'message' => "Demasiados intentos para esta cuenta. Espera {$segundos} segundos o restablece tu contraseña.",
+            ], 429, ['Retry-After' => (string) $segundos]);
+        }
+
         $usuario = User::where('correo', $request->correo)->first();
 
-        if (! $usuario || ! Hash::check($request->contrasena, $usuario->contrasena)) {
+        // Sin cuenta se compara contra un hash de relleno: el tiempo de respuesta no delata qué correos existen.
+        $correcta = Hash::check($request->contrasena, $usuario?->contrasena ?? $this->hashDeRelleno());
+
+        if (! $usuario || ! $correcta) {
+            $bloqueo->fallo($request->correo, $usuario);
+
             // 🛡️ Auditoría: nunca se registra la contraseña recibida, solo el correo
             // intentado — suficiente para detectar fuerza bruta sin guardar secretos.
             app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_LOGIN', 'Intento de login fallido', [
@@ -152,6 +168,56 @@ class AuthController extends Controller
             ], 403);
         }
 
+        $bloqueo->limpiar($request->correo);
+
+        $segundo = app(SegundoFactorService::class);
+        if ($segundo->exige($usuario)) {
+            return response()->json([
+                'message' => 'Te enviamos un código de 6 dígitos para terminar de entrar.',
+                'requiere_segundo_factor' => true,
+            ] + $segundo->iniciar($usuario), 202);
+        }
+
+        return $this->abrirSesion($request, $usuario);
+    }
+
+    /** POST /api/login/segundo-factor — confirma el código y abre la sesión. */
+    public function segundoFactor(Request $request, SegundoFactorService $segundo)
+    {
+        $datos = $request->validate(['desafio' => 'required|string|max:100', 'codigo' => 'required|string|size:6']);
+
+        if (! $usuario = $segundo->usuarioDe($datos['desafio'])) {
+            return response()->json(['message' => 'Tu inicio de sesión venció. Escribe tu contraseña de nuevo.', 'codigo' => 'desafio_vencido'], 401);
+        }
+
+        $segundo->confirmar($usuario, $datos['desafio'], $datos['codigo']);
+
+        return $this->abrirSesion($request, $usuario);
+    }
+
+    /** POST /api/login/reenviar-codigo — otro código para el mismo intento (uno por minuto). */
+    public function reenviarSegundoFactor(Request $request, SegundoFactorService $segundo, OtpService $otp)
+    {
+        $datos = $request->validate(['desafio' => 'required|string|max:100']);
+
+        if (! $usuario = $segundo->usuarioDe($datos['desafio'])) {
+            return response()->json(['message' => 'Tu inicio de sesión venció. Escribe tu contraseña de nuevo.', 'codigo' => 'desafio_vencido'], 401);
+        }
+
+        $otp->enviar($usuario, SegundoFactorService::PROPOSITO);
+
+        return response()->json(['message' => 'Te enviamos un código nuevo.']);
+    }
+
+    private function hashDeRelleno(): string
+    {
+        static $hash = null;
+
+        return $hash ??= Hash::make(Str::random(32));
+    }
+
+    private function abrirSesion(Request $request, User $usuario)
+    {
         Auth::login($usuario);
         $request->session()->regenerate();
 
@@ -242,24 +308,21 @@ class AuthController extends Controller
         return response()->json($request->user());
     }
 
+    /** Responde igual exista o no la cuenta (mismo texto, mismo límite); el código solo sale si existe. */
     public function forgotPassword(Request $request)
     {
-        $request->validate([
-            'correo' => ['bail', 'required', 'string', 'max:255', new CorreoConDominio, 'exists:usuarios,correo'],
-        ], [
-            'correo.exists' => 'No encontramos ninguna cuenta registrada con este correo electrónico.',
-        ]);
+        $correo = $request->validate(['correo' => ['bail', 'required', 'string', 'max:255', new CorreoConDominio]])['correo'];
 
-        $usuario = User::where('correo', $request->correo)->firstOrFail();
-
-        if ($espera = $this->codigos->reservarEnvio($usuario->correo, CodigoCuentaService::RECUPERACION)) {
+        if ($espera = $this->codigos->reservarEnvio($correo, CodigoCuentaService::RECUPERACION)) {
             return response()->json($espera, 429);
         }
 
-        $this->enviarCodigoPorCorreo($usuario, CodigoCuentaService::RECUPERACION);
+        if ($usuario = User::where('correo', $correo)->first()) {
+            $this->enviarCodigoPorCorreo($usuario, CodigoCuentaService::RECUPERACION);
+        }
 
         return response()->json([
-            'message' => 'Código de recuperación enviado a tu correo.',
+            'message' => 'Si el correo pertenece a una cuenta, te enviamos un código para restablecer la contraseña.',
         ], 200);
     }
 
@@ -282,6 +345,7 @@ class AuthController extends Controller
         // El cambio de hash cierra las demás sesiones (InvalidarSesionSiCambiaContrasena); aquí no se inicia ninguna.
         $usuario->contrasena = Hash::make($request->contrasena);
         $usuario->save();
+        app(BloqueoCuentaService::class)->limpiar($usuario->correo);
 
         app(AuditoriaService::class)->registrar('AUDITORIA_AUTH_PASSWORD', 'Contraseña restablecida con código', [
             'usuario_id' => $usuario->id,

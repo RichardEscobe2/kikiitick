@@ -8,6 +8,12 @@ return [
     'otp' => env('KIKITICK_OTP', 'auto'),
 
     /*
+    | Segundo factor al iniciar sesión para administradores y organizadores (código de 6 dígitos por correo y Telegram):
+    | auto (se exige en producción), obligatorio o desactivado. «desactivado» es la salida de emergencia si el correo falla.
+    */
+    'segundo_factor' => env('KIKITICK_SEGUNDO_FACTOR', 'auto'),
+
+    /*
     | Exigir que el dominio de cada correo capturado tenga registro MX (consulta DNS). En `testing` no se usa la red.
     */
     // Contraseñas de las cuentas que crean los sembradores (App\Support\ClaveDeSiembra). Nunca en Git.

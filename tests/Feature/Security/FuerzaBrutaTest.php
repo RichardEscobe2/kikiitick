@@ -32,7 +32,8 @@ class FuerzaBrutaTest extends TestCase
 
     public function test_el_login_se_bloquea_con_429_tras_demasiados_intentos(): void
     {
-        $e = $this->repetir(11, fn () => $this->postJson('/api/login', ['correo' => 'victima@gmail.com', 'contrasena' => 'incorrecta']));
+        // Un correo distinto cada vez: aquí se mide el límite por IP (el freno por cuenta tiene su propia prueba).
+        $e = $this->repetir(11, fn (int $i) => $this->postJson('/api/login', ['correo' => "victima{$i}@gmail.com", 'contrasena' => 'incorrecta']));
         $this->assertSame(429, end($e), 'el 11.º intento fallido recibe 429 (límite de 10/min fuera de producción)');
         $this->assertNotContains(429, array_slice($e, 0, 10));
     }

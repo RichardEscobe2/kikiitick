@@ -39,6 +39,8 @@ class EstabilizacionFase2Test extends TestCase
         'api/documentos-solicitud/{documento}/descargar',
         // Enlace firmado de corta vida y webhook del bot autenticado por cabecera secreta.
         'api/cambios-expediente/{cambio}/descargar', 'api/telegram/webhook',
+        // Segundo paso del inicio de sesión: exigen el desafío de un solo uso que entrega la contraseña correcta.
+        'api/login/segundo-factor', 'api/login/reenviar-codigo',
     ];
 
     /** Solo `auth:sanctum`: cada una autoriza dentro del controlador por propiedad o rol (revisadas una por una). */
@@ -94,7 +96,7 @@ class EstabilizacionFase2Test extends TestCase
     public function test_los_verbos_sensibles_de_las_rutas_publicas_estan_limitados_por_tasa(): void
     {
         foreach ($this->rutasApi() as $r) {
-            if (in_array($r->uri(), ['api/login', 'api/registro', 'api/verificar-codigo', 'api/enviar-codigo', 'api/forgot-password', 'api/reset-password', 'api/registro-organizador'], true)) {
+            if (in_array($r->uri(), ['api/login', 'api/registro', 'api/verificar-codigo', 'api/enviar-codigo', 'api/forgot-password', 'api/reset-password', 'api/registro-organizador', 'api/login/segundo-factor', 'api/login/reenviar-codigo'], true)) {
                 $this->assertTrue((bool) array_filter($r->gatherMiddleware(), fn ($m) => is_string($m) && str_starts_with($m, 'throttle:')), "{$r->uri()} sin límite de intentos");
             }
         }

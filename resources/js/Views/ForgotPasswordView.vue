@@ -28,7 +28,7 @@ const enviar = async () => {
 </script>
 
 <template>
-  <AuthCard titulo="¿Olvidaste tu contraseña?" subtitulo="Escribe tu correo y te enviaremos un código de 6 dígitos para restablecerla." :error="error">
+  <AuthCard titulo="¿Olvidaste tu contraseña?" subtitulo="Escribe tu correo. Si tiene una cuenta, te enviaremos un código de 6 dígitos para restablecerla." :error="error">
     <form class="space-y-4" novalidate @submit.prevent="enviar">
       <FormField v-slot="{ id, invalid }" label="Correo electrónico" requerido>
         <input :id="id" v-model="correo" type="email" autocomplete="email" required placeholder="correo@ejemplo.com" class="field" :aria-invalid="invalid" :disabled="cargando" />
