@@ -4,11 +4,13 @@ namespace Tests\Concerns;
 
 use App\Models\Asiento;
 use App\Models\Evento;
+use App\Models\Suscripcion;
 use App\Models\Teatro;
 use App\Models\User;
 use App\Models\ZonaEvento;
 use App\Services\EventoComercialService;
 use App\Services\LayoutRecintoService;
+use App\Services\SuscripcionService;
 
 /**
  * Construye, con los servicios reales, un evento del modelo por evento listo para vender:
@@ -23,6 +25,7 @@ trait CreaEventosModeloNuevo
     protected function crearEventoVendible(int $filas = 2, int $porFila = 3, float $precio = 300, float $comision = 10, ?User $organizador = null, string $nombreZona = 'General'): array
     {
         $organizador ??= User::factory()->organizador()->create();
+        $this->suscripcionVigente($organizador);
 
         $teatro = Teatro::create([
             'usuario_id' => $organizador->id, 'nombre' => 'Foro Compra', 'ubicacion' => 'CDMX',
@@ -47,5 +50,14 @@ trait CreaEventosModeloNuevo
             ->orderBy('fila_idx')->orderBy('col_idx')->pluck('id')->all();
 
         return compact('organizador', 'teatro', 'evento', 'zona', 'asientoIds');
+    }
+
+    /** Publicar exige la renta anual al corriente. */
+    protected function suscripcionVigente(User $organizador): Suscripcion
+    {
+        return app(SuscripcionService::class)->vigenteDe($organizador) ?? Suscripcion::create([
+            'usuario_id' => $organizador->id, 'monto_anual' => 12000, 'comision_por_boleto' => 10, 'comision_porcentaje' => 6,
+            'meses_contrato' => 12, 'vigente_desde' => today()->subDay(), 'vigente_hasta' => today()->addYear(), 'estatus' => 'activa',
+        ]);
     }
 }

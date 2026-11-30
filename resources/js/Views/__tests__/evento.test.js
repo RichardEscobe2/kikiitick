@@ -100,7 +100,7 @@ describe('EventoLanding', () => {
     it('respeta el tope por orden que fija el evento (no un 7 fijo)', async () => {
         const w = await montar();
         await elegir(w, 1, 2, 3, 4);
-        expect(w.text()).toMatch(/hasta 3 boletos por orden/i);
+        expect(w.text()).toMatch(/hasta 3 boletos por persona/i);
         expect(w.text()).toContain('0 / 3'.replace('0', '3'));
     });
 

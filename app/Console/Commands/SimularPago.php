@@ -47,7 +47,7 @@ class SimularPago extends Command
         }
 
         if (! $compra->confirmarPagoAprobado($venta)) {
-            $this->error("La venta #{$venta->id} ya había sido confirmada por otra vía.");
+            $this->error("La venta #{$venta->id} no quedó confirmada (estatus: {$venta->fresh()->estatus_pago}).");
 
             return self::FAILURE;
         }

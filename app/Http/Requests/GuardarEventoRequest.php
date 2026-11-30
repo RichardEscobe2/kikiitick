@@ -7,6 +7,7 @@ use App\Models\Evento;
 use App\Services\CompraService;
 use App\Services\ImagenEventoService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 /** Validación de crear (POST) y editar (PUT) un evento, incluida la imagen de portada (RF-28 / RNF-10). */
@@ -39,7 +40,12 @@ class GuardarEventoRequest extends FormRequest
                 }
             }],
             'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
-            'fecha_hora' => $crea ? 'required|date|after:now' : 'required|date',
+            'fecha_hora' => $crea ? ['required', 'date', function (string $atributo, mixed $valor, \Closure $fallar) {
+                // La hora tecleada es la local del recinto.
+                if (is_string($valor) && strtotime($valor) !== false && Carbon::parse($valor, config('kikitick.zona_horaria_eventos'))->lessThanOrEqualTo(now())) {
+                    $fallar('La fecha y hora del evento debe ser posterior a la fecha actual.');
+                }
+            }] : 'required|date',
             'apertura_puertas_minutos' => 'nullable|integer|min:0|max:720',
             'duracion_minutos' => 'nullable|integer|min:1|max:1440',
             'clasificacion' => ['nullable', 'string', Rule::in(Evento::CLASIFICACIONES)],
@@ -51,7 +57,6 @@ class GuardarEventoRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'fecha_hora.after' => 'La fecha y hora del evento debe ser posterior a la fecha actual.',
             'teatro_id.exists' => 'El recinto seleccionado no existe.',
             'imagen.file' => 'No pudimos recibir el archivo de la imagen.',
             'imagen.mimetypes' => 'La imagen debe ser PNG, JPG o WebP.',

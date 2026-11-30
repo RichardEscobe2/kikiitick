@@ -27,9 +27,20 @@ class Venta extends Model
         'metodo_pago',
         'requiere_factura',
         'fecha_venta',
+        'pago_id',
+        'pago_revisado_at',
+        'correo_comprador',
     ];
 
-    protected $casts = ['requiere_factura' => 'boolean'];
+    protected $casts = ['requiere_factura' => 'boolean', 'pago_revisado_at' => 'datetime', 'correo_comprador' => 'encrypted'];
+
+    /** El correo del comprador de mostrador no sale en ningún JSON. */
+    protected $hidden = ['correo_comprador'];
+
+    public function reembolsos(): HasMany
+    {
+        return $this->hasMany(Reembolso::class, 'venta_id');
+    }
 
     /** Folio visible de la orden («KT-000123»): se deriva del id, no se almacena. */
     protected function folio(): Attribute

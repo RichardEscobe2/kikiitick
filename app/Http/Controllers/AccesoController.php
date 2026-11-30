@@ -73,16 +73,17 @@ class AccesoController extends Controller
                 return $this->respuesta(409, 'evento_inactivo', 'El evento no está activo.', $acceso, $evento);
             }
 
-            if ($acceso->venta->estatus_pago !== 'pagado') {
-                $this->auditar('no_pagado', $acceso, $user);
-
-                return $this->respuesta(409, 'no_pagado', 'La compra de este boleto no está pagada.', $acceso, $evento);
-            }
-
+            // Primero la revocación (reembolso, contracargo, cancelación): es el motivo que la puerta debe leer.
             if ($acceso->estatus === 'revocado') {
                 $this->auditar('revocado', $acceso, $user);
 
                 return $this->respuesta(409, 'revocado', 'Este boleto fue revocado.', $acceso, $evento);
+            }
+
+            if ($acceso->venta->estatus_pago !== 'pagado') {
+                $this->auditar('no_pagado', $acceso, $user);
+
+                return $this->respuesta(409, 'no_pagado', 'La compra de este boleto no está pagada.', $acceso, $evento);
             }
 
             if ($acceso->estatus === 'validado') {

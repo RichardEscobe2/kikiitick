@@ -35,7 +35,7 @@ const validar = () => {
   if (!f.fecha_hora) e.fecha_hora = ['Indica fecha y hora.'];
   else if (!editando.value && new Date(f.fecha_hora) <= new Date()) e.fecha_hora = ['La fecha y hora del evento debe ser posterior a la fecha actual.'];
   const max = Number(f.max_boletos_por_orden);
-  if (!Number.isInteger(max) || max < 1 || max > TOPE) e.max_boletos_por_orden = [`Entre 1 y ${TOPE} boletos por orden.`];
+  if (!Number.isInteger(max) || max < 1 || max > TOPE) e.max_boletos_por_orden = [`Entre 1 y ${TOPE} boletos por persona.`];
   const ap = Number(f.apertura_puertas_minutos);
   if (!Number.isInteger(ap) || ap < 0 || ap > 720) e.apertura_puertas_minutos = ['Entre 0 y 720 minutos.'];
   return e;
@@ -140,7 +140,7 @@ const TOPE_LIMITE = ref(TOPE);
           <option v-for="c in clasificaciones" :key="c" :value="c">{{ c }}</option>
         </select>
       </FormField>
-      <FormField v-slot="{ id, describedby, invalid }" label="Máximo de boletos por orden" :ayuda="`Hasta ${TOPE_LIMITE}.`" :error="errores.max_boletos_por_orden?.[0]">
+      <FormField v-slot="{ id, describedby, invalid }" label="Máximo de boletos por persona" :ayuda="`Hasta ${TOPE_LIMITE}.`" :error="errores.max_boletos_por_orden?.[0]">
         <input :id="id" v-model="f.max_boletos_por_orden" type="number" min="1" :max="TOPE_LIMITE" class="field" :aria-invalid="invalid" :aria-describedby="describedby" />
       </FormField>
       <FormField v-slot="{ id, describedby }" label="Descripción" ayuda="Opcional." class="sm:col-span-2">

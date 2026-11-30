@@ -8,7 +8,9 @@ use App\Support\FrontendUrl;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use MercadoPago\Client\Common\RequestOptions;
 use MercadoPago\Client\Payment\PaymentClient;
+use MercadoPago\Client\Payment\PaymentRefundClient;
 use MercadoPago\Client\Preference\PreferenceClient;
 use MercadoPago\Exceptions\MPApiException;
 use MercadoPago\MercadoPagoConfig;
@@ -27,6 +29,9 @@ class MercadoPagoService
     private const TOLERANCIA_RELOJ_SEG = 120;
 
     private const DIAS_SIN_REPETIR_AVISO = 30;
+
+    /** ISO 8601 con milisegundos y desfase, como lo pide Mercado Pago. */
+    private const FORMATO_FECHA = 'Y-m-d\TH:i:s.vP';
 
     public function __construct()
     {
@@ -147,6 +152,24 @@ class MercadoPagoService
             ];
         }
 
+        if ($request['payment_methods'] ?? null) {
+            $efectivo = true;
+        } else {
+            // Con tarjeta no se ofrecen medios en efectivo: permitirían saltarse las reglas y plazos del efectivo.
+            $efectivo = false;
+            $request['payment_methods'] = ['excluded_payment_types' => [['id' => 'ticket'], ['id' => 'atm'], ['id' => 'bank_transfer']]];
+        }
+
+        // La preferencia caduca cuando vence el apartado de las butacas: después ya no se debe poder pagar.
+        if ($vence = $venta->pagoExpiraAt()) {
+            $request['expires'] = true;
+            $request['expiration_date_from'] = now()->format(self::FORMATO_FECHA);
+            $request['expiration_date_to'] = $vence->format(self::FORMATO_FECHA);
+            if ($efectivo) {
+                $request['date_of_expiration'] = $vence->format(self::FORMATO_FECHA);
+            }
+        }
+
         $preference = $this->enviarPreferencia($request);
 
         return [
@@ -249,7 +272,7 @@ class MercadoPagoService
         }
 
         $moneda = strtoupper((string) ($pago->currency_id ?? 'MXN'));
-        $coincide = $this->montoExacto($pago, $venta);
+        $coincide = $this->montoCoincide($pago, $venta);
 
         if (! $coincide && Cache::add('mp-monto-no-coincide:'.$venta->id.':'.($pago->id ?? 'sin-id'), true, now()->addDays(self::DIAS_SIN_REPETIR_AVISO))) {
             $monto = $pago->transaction_amount ?? null;
@@ -263,7 +286,7 @@ class MercadoPagoService
     }
 
     /** Igualdad al centavo (se compara en enteros) y en pesos mexicanos. */
-    private function montoExacto(object $pago, Venta $venta): bool
+    public function montoCoincide(object $pago, Venta $venta): bool
     {
         $monto = $pago->transaction_amount ?? null;
 
@@ -296,6 +319,38 @@ class MercadoPagoService
     public function obtenerPago(int $paymentId): Payment
     {
         return (new PaymentClient)->get($paymentId);
+    }
+
+    /**
+     * Devuelve completo un pago (`POST /v1/payments/{id}/refunds`). La clave de idempotencia evita devolver dos veces
+     * si se reintenta tras una respuesta perdida.
+     *
+     * @throws MPApiException
+     */
+    public function reembolsar(string $pagoId, string $clave): object
+    {
+        return (new PaymentRefundClient)->refundTotal((int) $pagoId, new RequestOptions(custom_headers: ['X-Idempotency-Key: '.$clave]));
+    }
+
+    /**
+     * Todos los pagos de ESTA orden, en cualquier estado.
+     *
+     * @return list<object>
+     *
+     * @throws MPApiException
+     */
+    public function buscarPagos(Venta $venta): array
+    {
+        $pagos = [];
+        foreach ($this->referenciasDe($venta) as $referencia) {
+            foreach ($this->consultarPagos($referencia)->results ?? [] as $pago) {
+                if ($this->esPagoDeLaOrden($pago, $venta)) {
+                    $pagos[] = $pago;
+                }
+            }
+        }
+
+        return $pagos;
     }
 
     /**
@@ -348,7 +403,7 @@ class MercadoPagoService
             if (($pago->status ?? null) !== 'approved' || ! $this->esPagoDeLaOrden($pago, $venta)) {
                 continue;
             }
-            if ($this->montoExacto($pago, $venta)) {
+            if ($this->montoCoincide($pago, $venta)) {
                 return $pago;
             }
             $otroMonto ??= $pago;

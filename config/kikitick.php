@@ -63,6 +63,26 @@ return [
         'clabe' => env('KIKITICK_PAGO_CLABE', ''),
     ],
 
+    /*
+    | Vigencia comercial. `fecha_hora` guarda la hora local del recinto (la que teclea el organizador): la venta se cierra
+    | cuando esa hora llega en esta zona. El evento se finaliza solo cuando termina más un margen para la puerta.
+    */
+    'zona_horaria_eventos' => env('KIKITICK_ZONA_HORARIA_EVENTOS', 'America/Mexico_City'),
+    'evento_duracion_defecto_minutos' => 180,
+    'evento_margen_cierre_minutos' => 360,
+
+    /*
+    | Anti-acaparamiento: veces seguidas que una persona puede apartar la misma butaca sin comprarla, y descanso después.
+    */
+    'apartados_por_butaca' => (int) env('KIKITICK_APARTADOS_POR_BUTACA', 2),
+    'enfriamiento_apartado_minutos' => (int) env('KIKITICK_ENFRIAMIENTO_APARTADO_MINUTOS', 15),
+
+    /*
+    | Pago en efectivo (OXXO): horas de apartado y anticipación mínima respecto al evento para ofrecerlo.
+    */
+    'efectivo_horas' => (int) env('KIKITICK_EFECTIVO_HORAS', 12),
+    'efectivo_cierre_horas_antes' => (int) env('KIKITICK_EFECTIVO_CIERRE_HORAS', 24),
+
     // Peticiones por minuto del límite estándar de la API (por usuario, o por IP sin sesión). Las pruebas E2E lo suben.
     'api_throttle_por_minuto' => (int) env('API_THROTTLE_POR_MINUTO', 120),   // API general autenticada
     // Fase 3 (seguridad): reserva/compra por usuario y escaneo de QR por escáner, por minuto.

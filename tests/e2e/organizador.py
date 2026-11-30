@@ -56,10 +56,10 @@ def flujo(browser):
     org.get_by_label(re.compile("^Título")).fill("Festival de Cierre E2E")
     org.get_by_label(re.compile("^Categoría")).select_option(index=1)
     org.get_by_label(re.compile("Fecha y hora")).fill("2099-06-01T20:00")
-    org.get_by_label(re.compile("Máximo de boletos por orden")).fill("9")
+    org.get_by_label(re.compile("Máximo de boletos por persona")).fill("9")
     org.get_by_test_id("siguiente").click()
-    ok(org.get_by_text("Entre 1 y 7 boletos por orden.").count() == 1, "el wizard rechaza más de 7 boletos por orden (R-06)")
-    org.get_by_label(re.compile("Máximo de boletos por orden")).fill("7")
+    ok(org.get_by_text("Entre 1 y 7 boletos por persona.").count() == 1, "el wizard rechaza más de 7 boletos por orden (R-06)")
+    org.get_by_label(re.compile("Máximo de boletos por persona")).fill("7")
     # O-04: portada por archivo (PNG real: el servidor la reprocesa con GD) con vista previa inmediata.
     png = os.path.join(tempfile.mkdtemp(), "portada.png")
     with open(png, "wb") as fh:

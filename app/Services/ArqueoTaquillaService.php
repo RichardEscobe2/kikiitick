@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * RN-29 · Única fuente de las reglas de arqueo de taquilla (la analítica de `KpiOrganizadorService` no se toca).
  *
- * «Hoy» es el día natural en la zona horaria de la app (S-D1). Se cuentan solo ventas de taquilla (con cajero) PAGADAS.
+ * «Hoy» es el día natural en la zona horaria de la app (S-D1). Se cuentan las ventas de taquilla (con cajero) cuyo dinero sigue en caja.
  * Invariante: total = efectivo + tarjeta (terminal). El efectivo de taquilla es del recinto: solo el organizador dueño cierra
  * cortes; el servidor RECALCULA lo esperado y nunca confía en importes enviados por el cliente.
  */
@@ -30,7 +30,8 @@ class ArqueoTaquillaService
     {
         $d = Carbon::parse($dia->toDateString(), config('app.timezone'));
 
-        return DB::table('ventas')->where('ventas.estatus_pago', 'pagado')->whereNotNull('ventas.vendido_por_usuario_id')
+        // Una venta cancelada cuyo dinero aún no se devuelve en mostrador sigue en la caja.
+        return DB::table('ventas')->whereIn('ventas.estatus_pago', ['pagado', 'reembolso_pendiente'])->whereNotNull('ventas.vendido_por_usuario_id')
             ->whereBetween('ventas.fecha_venta', [$d->copy()->startOfDay(), $d->copy()->endOfDay()]);
     }
 

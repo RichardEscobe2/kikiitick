@@ -37,10 +37,13 @@ describe('estadoOrden / vencimientoEfectivo', () => {
         expect(estadoOrden({ estatus_pago: 'pendiente', metodo_pago: 'oxxo' })).toBe('pendiente_oxxo');
         expect(estadoOrden({ estatus_pago: 'fallido' })).toBe('fallida');
         expect(estadoOrden({ estatus_pago: 'cancelado' })).toBe('cancelada');
+        expect(estadoOrden({ estatus_pago: 'reembolso_pendiente' })).toBe('reembolso');
+        expect(estadoOrden({ estatus_pago: 'reembolsado' })).toBe('reembolsada');
+        expect(estadoOrden({ estatus_pago: 'contracargo' })).toBe('contracargo');
     });
 
-    it('el efectivo vence 24 h después de crear la orden', () => {
-        expect(vencimientoEfectivo('2030-12-01T10:00:00Z').toISOString()).toBe('2030-12-02T10:00:00.000Z');
+    it('el efectivo vence 12 h después de crear la orden', () => {
+        expect(vencimientoEfectivo('2030-12-01T10:00:00Z').toISOString()).toBe('2030-12-01T22:00:00.000Z');
         expect(vencimientoEfectivo(null)).toBeNull();
     });
 });

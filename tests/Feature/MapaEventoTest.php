@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\EventoComercialService;
 use App\Services\LayoutRecintoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreaEventosModeloNuevo;
 use Tests\TestCase;
 
 /**
@@ -18,12 +19,13 @@ use Tests\TestCase;
  */
 class MapaEventoTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreaEventosModeloNuevo, RefreshDatabase;
 
     /** Recinto frontal de 2 filas × 6 asientos con pasillos en las columnas 3 y 6 → 8 columnas de plano. */
     private function eventoConPasillos(): Evento
     {
         $org = User::factory()->organizador()->create();
+        $this->suscripcionVigente($org);
         $teatro = Teatro::create(['usuario_id' => $org->id, 'nombre' => 'Foro', 'ubicacion' => 'CDMX', 'capacidad_total' => 100]);
         app(LayoutRecintoService::class)->crearInicial($teatro, ['tipo' => 'frontal', 'filas' => 2, 'asientos_por_fila' => 6, 'pasillos' => [3, 6]]);
         $teatro->refresh();

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,8 @@ class Evento extends Model
     public const CLASIFICACIONES = ['Público general', '+8', '+12', '+15', '+18'];
 
     protected $fillable = [
+        'cancelado_at',
+        'motivo_cancelacion',
         'teatro_id',
         'layout_id',
         'titulo',
@@ -42,7 +45,34 @@ class Evento extends Model
         'fecha_hora' => 'datetime',
         'comision_por_boleto' => 'decimal:2',
         'comision_porcentaje' => 'decimal:2',
+        'cancelado_at' => 'datetime',
     ];
+
+    /** «Ahora» como hora de pared de los recintos, comparable con la columna `fecha_hora` en cualquier motor. */
+    public static function ahoraLocal(): string
+    {
+        return now(config('kikitick.zona_horaria_eventos'))->format('Y-m-d H:i:s');
+    }
+
+    /** Instante real de inicio: los dígitos guardados son la hora local del recinto. */
+    public function inicio(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->fecha_hora->format('Y-m-d H:i:s'), config('kikitick.zona_horaria_eventos'));
+    }
+
+    /** Desde que empieza la función ya no se aparta ni se vende (en línea ni en taquilla). */
+    public function yaComenzo(): bool
+    {
+        return $this->inicio()->lessThanOrEqualTo(now());
+    }
+
+    /** ¿Terminó la función y pasó el margen de la puerta? */
+    public function yaTermino(): bool
+    {
+        $minutos = ($this->duracion_minutos ?: config('kikitick.evento_duracion_defecto_minutos')) + config('kikitick.evento_margen_cierre_minutos');
+
+        return $this->inicio()->addMinutes($minutos)->lessThanOrEqualTo(now());
+    }
 
     /**
      * RN-21 · Comisión de la plataforma por UN boleto. Con porcentaje (el modelo vigente) es `precio × % ÷ 100`, redondeada

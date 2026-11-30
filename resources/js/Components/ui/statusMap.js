@@ -30,12 +30,16 @@ const MAPA = {
         borrador: ['Borrador', 'neutral'],
         activo: ['En venta', 'ok'],
         finalizado: ['Finalizado', 'neutral'],
+        cancelado: ['Cancelado', 'danger'],
     },
     venta: {
         pendiente: ['Pendiente', 'warn'],
         pagado: ['Pagada', 'ok'],
         fallido: ['Fallida', 'danger'],
         cancelado: ['Cancelada', 'neutral'],
+        reembolso_pendiente: ['Reembolso en proceso', 'warn'],
+        reembolsado: ['Reembolsada', 'neutral'],
+        contracargo: ['Contracargo', 'danger'],
     },
     acceso: {
         pendiente: ['Vigente', 'brand'],

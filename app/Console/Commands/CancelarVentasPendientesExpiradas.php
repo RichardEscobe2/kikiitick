@@ -3,11 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Mail\ConfirmacionCompraMail;
+use App\Models\AsientoEvento;
 use App\Models\Venta;
 use App\Services\CompraService;
 use App\Services\MercadoPagoService;
-use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -16,12 +17,11 @@ use Illuminate\Support\Facades\Mail;
  * completado) para que no se acumulen como registros huérfanos ni dejen asientos
  * bloqueados indefinidamente.
  *
- * El umbral depende del método de pago porque cada uno tiene una ventana de
- * vigencia distinta (ver CompraService::MINUTOS_RESERVA / HORAS_RESERVA_EFECTIVO):
+ * La vigencia depende del método de pago:
  * - tarjeta: el bloqueo de asientos de RN-05 ya expiró a los 5 minutos, así que 15
  *   minutos de margen es tiempo de sobra para considerarlo abandonado.
- * - oxxo/efectivo: tiene 24h de gracia para pagarse en tienda — cancelar antes de
- *   eso invalidaría una ficha de pago todavía vigente para el cliente.
+ * - oxxo/efectivo: mientras la orden conserve butacas apartadas (su ficha sigue
+ *   vigente) no se toca; se cancela cuando ese apartado venció.
  *
  * Antes de cancelar cualquier Venta, se re-verifica contra la API de Mercado Pago
  * (igual que kikiitick:reconciliar-pagos-pendientes) — la antigüedad por sí sola
@@ -35,9 +35,7 @@ class CancelarVentasPendientesExpiradas extends Command
 
     protected $description = 'Cancela las Ventas pendientes abandonadas (checkout sin completar) y libera sus asientos, verificando primero contra Mercado Pago que el pago realmente no se aprobó.';
 
-    private const MINUTOS_TARJETA = 15;
-
-    private const HORAS_EFECTIVO = 24;
+    private const MINUTOS_MINIMOS = 15;
 
     public function __construct(
         private CompraService $compraService,
@@ -48,20 +46,25 @@ class CancelarVentasPendientesExpiradas extends Command
 
     public function handle(): int
     {
-        $canceladas = $this->procesarMetodo('tarjeta', now()->subMinutes(self::MINUTOS_TARJETA))
-            + $this->procesarMetodo('oxxo', now()->subHours(self::HORAS_EFECTIVO));
+        $antiguas = fn (string $metodo) => Venta::where('metodo_pago', $metodo)
+            ->where('estatus_pago', 'pendiente')
+            ->where('fecha_venta', '<=', now()->subMinutes(self::MINUTOS_MINIMOS));
+
+        $conApartadoVigente = AsientoEvento::where('estado', 'reservado')->where('reservado_hasta', '>=', now())
+            ->whereNotNull('venta_id')->select('venta_id');
+
+        $canceladas = $this->procesar($antiguas('tarjeta'))
+            + $this->procesar($antiguas('oxxo')->whereNotIn('id', $conApartadoVigente));
 
         $this->info("Ventas pendientes canceladas: {$canceladas}.");
 
         return self::SUCCESS;
     }
 
-    private function procesarMetodo(string $metodoPago, Carbon $umbral): int
+    /** @param Builder<Venta> $consulta */
+    private function procesar(Builder $consulta): int
     {
-        $ventas = Venta::where('metodo_pago', $metodoPago)
-            ->where('estatus_pago', 'pendiente')
-            ->where('fecha_venta', '<=', $umbral)
-            ->get();
+        $ventas = $consulta->get();
 
         $canceladas = 0;
 
@@ -86,7 +89,7 @@ class CancelarVentasPendientesExpiradas extends Command
                 // la reconciliación programada lo confirmaron todavía — se confirma
                 // aquí en vez de cancelar, y se envía el correo igual que en
                 // ReconciliarPagosPendientes para no dejar al comprador sin sus boletos.
-                if ($this->compraService->confirmarPagoAprobado($venta)) {
+                if ($this->compraService->confirmarPagoAprobado($venta, (string) $pago->id)) {
                     $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
 
                     if ($venta->usuario?->correo) {

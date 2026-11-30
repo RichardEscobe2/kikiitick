@@ -3,6 +3,8 @@
 use App\Console\Commands\ActualizarSuscripciones;
 use App\Console\Commands\ArchivosHuerfanos;
 use App\Console\Commands\CancelarVentasPendientesExpiradas;
+use App\Console\Commands\FinalizarEventosVencidos;
+use App\Console\Commands\ProcesarReembolsos;
 use App\Console\Commands\ReconciliarPagosPendientes;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -26,6 +28,16 @@ Schedule::command(ReconciliarPagosPendientes::class)
 // margen frente al umbral de 15 min de tarjeta, la ventana más corta de las dos.
 Schedule::command(CancelarVentasPendientesExpiradas::class)
     ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+// 💸 Reintenta los reembolsos que Mercado Pago aún no ha aceptado.
+Schedule::command(ProcesarReembolsos::class)
+    ->everyTenMinutes()
+    ->withoutOverlapping();
+
+// 🎬 Los eventos que ya terminaron salen de la venta.
+Schedule::command(FinalizarEventosVencidos::class)
+    ->hourly()
     ->withoutOverlapping();
 
 // 📅 Vigencia de las suscripciones anuales (SaaS): una vez al día basta, la granularidad es de días.

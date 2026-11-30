@@ -18,7 +18,7 @@ const error = ref('');
 const orden = ref(null);
 
 const estado = computed(() => (orden.value ? estadoOrden(orden.value) : null));
-// Límite real de pago que informa el servidor (butacas apartadas); respaldo: 24 h desde la compra.
+// Límite real de pago que informa el servidor (butacas apartadas); respaldo: el plazo de efectivo desde la compra.
 const vencimiento = computed(() => (orden.value?.pago_expira_at ? new Date(orden.value.pago_expira_at) : vencimientoEfectivo(orden.value?.fecha_venta)));
 const formatearFecha = (f) => (f ? f.toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
 
@@ -85,7 +85,7 @@ onMounted(async () => {
           </template>
 
           <p v-else-if="estado === 'pagada'" data-testid="estado" class="text-center text-sm font-semibold text-cta dark:text-emerald-300">Esta orden ya está pagada. Tus boletos están en Mis boletos.</p>
-          <p v-else data-testid="estado" class="text-center text-sm text-ink-muted">Esta orden ya no admite pago en efectivo ({{ estado === 'cancelada' ? 'se canceló y sus asientos se liberaron' : 'el pago no se completó' }}).</p>
+          <p v-else data-testid="estado" class="text-center text-sm text-ink-muted">Esta orden ya no admite pago en efectivo ({{ estado === 'cancelada' ? 'se canceló y sus asientos se liberaron' : ['reembolso', 'reembolsada', 'contracargo'].includes(estado) ? 'el pago se devolvió y los boletos quedaron sin efecto' : 'el pago no se completó' }}).</p>
         </div>
       </div>
 

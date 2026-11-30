@@ -24,6 +24,8 @@ const cargando = ref(true);
 const error = ref('');
 const aEliminar = ref(null);
 const aFinalizar = ref(null);
+const aCancelar = ref(null);
+const errorCancelar = ref('');
 const trabajando = ref(false);
 // Búsqueda y estatus viven en la URL (se conservan al volver de editar); la vista, en localStorage.
 const { q, estatus, vista, filtrados, grupos, hayFiltros, limpiar } = useFiltroEventos(eventos, { query: route.query, reemplazar: (query) => router.replace({ query }) });
@@ -37,6 +39,23 @@ const ejecutar = async (fn, ok) => {
 };
 const eliminar = () => ejecutar(() => api.del(`/api/organizador/eventos/${aEliminar.value.id}`, { silencioso: true }), 'Evento eliminado.');
 const finalizar = () => ejecutar(() => api.patch(`/api/organizador/eventos/${aFinalizar.value.id}/estatus`, { estatus: 'finalizado' }, { silencioso: true }), 'Evento finalizado.');
+
+// Cancelar es irreversible: pide el motivo (llega a los compradores) y muestra qué se devolvió.
+const cancelarEvento = async (motivo) => {
+  trabajando.value = true;
+  errorCancelar.value = '';
+  try {
+    const { resumen } = await api.post(`/api/organizador/eventos/${aCancelar.value.id}/cancelar`, { motivo }, { silencioso: true });
+    const mostrador = resumen.reembolsos_mostrador ? ` ${resumen.reembolsos_mostrador} venta(s) de taquilla se devuelven en mostrador.` : '';
+    toast.exito(`Evento cancelado: ${resumen.ordenes_reembolso} orden(es) en línea por reembolsar.${mostrador}`);
+    aCancelar.value = null;
+    await cargar();
+  } catch (e) {
+    errorCancelar.value = e.errores?.motivo?.[0] || e.message;
+  } finally {
+    trabajando.value = false;
+  }
+};
 
 onMounted(cargar);
 </script>
@@ -89,12 +108,13 @@ onMounted(cargar);
       <section v-for="g in grupos" :key="g.recinto" class="space-y-3" data-testid="grupo-recinto" :aria-label="`Eventos en ${g.recinto}`">
         <h2 class="flex items-center gap-2 text-sm font-bold text-ink"><MapPin class="size-4 text-brand-text" aria-hidden="true" /> {{ g.recinto }} <span class="font-normal text-ink-muted" data-testid="contador-grupo">· {{ g.eventos.length }} {{ g.eventos.length === 1 ? 'evento' : 'eventos' }}</span></h2>
         <ul class="aparece" :key="vista" :class="vista === 'lista' ? 'space-y-3' : esMovil ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'">
-          <EventoCard v-for="e in g.eventos" :key="e.id" :evento="e" :vista="vista" @eliminar="(ev) => (aEliminar = ev)" @finalizar="(ev) => (aFinalizar = ev)" />
+          <EventoCard v-for="e in g.eventos" :key="e.id" :evento="e" :vista="vista" @eliminar="(ev) => (aEliminar = ev)" @finalizar="(ev) => (aFinalizar = ev)" @cancelar="(ev) => { errorCancelar = ''; aCancelar = ev; }" />
         </ul>
       </section>
     </template>
 
     <ConfirmModal :model-value="!!aEliminar" titulo="¿Eliminar evento?" :mensaje="`Se eliminará «${aEliminar?.titulo}» y su configuración.`" confirmar="Eliminar" tono="danger" :cargando="trabajando" @update:model-value="(v) => { if (!v) aEliminar = null; }" @confirm="eliminar" />
     <ConfirmModal :model-value="!!aFinalizar" titulo="¿Finalizar evento?" mensaje="Dejará de estar a la venta." confirmar="Finalizar" :cargando="trabajando" @update:model-value="(v) => { if (!v) aFinalizar = null; }" @confirm="finalizar" />
+    <ConfirmModal :model-value="!!aCancelar" titulo="¿Cancelar el evento?" :mensaje="`«${aCancelar?.titulo}» dejará de venderse, sus boletos quedarán sin efecto, se reembolsará a quienes pagaron en línea y se avisará por correo a los compradores. No se puede deshacer.`" confirmar="Cancelar evento" cancelar="Volver" tono="danger" pedir-motivo motivo-requerido motivo-etiqueta="Motivo (se envía a los compradores)" :motivo-minimo="5" :error-externo="errorCancelar" :cargando="trabajando" @update:model-value="(v) => { if (!v) aCancelar = null; }" @confirm="cancelarEvento" />
   </div>
 </template>

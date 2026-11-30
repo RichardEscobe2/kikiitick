@@ -24,6 +24,7 @@ class RefinamientoBloque2Test extends TestCase
     private function compra(User $cliente, string $metodo, array $r, int $n = 1, bool $factura = false): Venta
     {
         $svc = app(CompraService::class);
+        $cliente->forceFill(['telefono_verificado_at' => now()])->save();
         $ids = array_slice($r['asientoIds'], 0, $n);
         $svc->reservarAsientos($cliente, $r['evento']->id, $ids);
 
@@ -50,7 +51,7 @@ class RefinamientoBloque2Test extends TestCase
         $this->assertArrayNotHasKey('token_qr', $detalle);
         $this->assertArrayNotHasKey('numero_control', $detalle);
         $this->assertSame($venta->folio, $orden['folio']);
-        $this->assertEqualsWithDelta(24 * 3600, now()->diffInSeconds($orden['pago_expira_at'], false), 15);
+        $this->assertEqualsWithDelta(12 * 3600, now()->diffInSeconds($orden['pago_expira_at'], false), 15);
     }
 
     public function test_no_listan_ordenes_de_tarjeta_pendientes_ni_oxxo_vencidas_ni_ajenas(): void

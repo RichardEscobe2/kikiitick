@@ -138,7 +138,7 @@ class PagoNoConfiguradoTest extends TestCase
     public function test_simular_pago_exige_confirm_y_confirma_la_venta_una_sola_vez(): void
     {
         Mail::fake();
-        $u = User::factory()->create();
+        $u = User::factory()->create(['telefono_verificado_at' => now()]);
         $r = $this->crearEventoVendible(1, 3);
         app(CompraService::class)->reservarAsientos($u, $r['evento']->id, [$r['asientoIds'][0]]);
         $venta = app(CompraService::class)->procesarCompra($u, $r['evento']->id, [$r['asientoIds'][0]], 'oxxo');

@@ -316,15 +316,15 @@ class CompraModeloPorEventoTest extends TestCase
         $this->assertSame(0, Venta::count()); // ninguna venta fantasma
     }
 
-    public function test_pago_en_efectivo_extiende_la_reserva_a_24_horas(): void
+    public function test_pago_en_efectivo_aparta_la_butaca_12_horas(): void
     {
         ['evento' => $e, 'asientoIds' => $ids] = $this->crearEventoVendible();
-        $cliente = User::factory()->create();
+        $cliente = User::factory()->create(['telefono_verificado_at' => now()]);
         $this->compra->reservarAsientos($cliente, $e->id, [$ids[0]]);
 
         $this->compra->procesarCompra($cliente, $e->id, [$ids[0]], 'oxxo');
 
-        $this->assertEqualsWithDelta(24 * 3600, now()->diffInSeconds($this->estado($e->id, $ids[0])->reservado_hasta, false), 10);
+        $this->assertEqualsWithDelta(12 * 3600, now()->diffInSeconds($this->estado($e->id, $ids[0])->reservado_hasta, false), 10);
     }
 
     public function test_la_comision_de_cada_boleto_es_la_del_evento_mas_la_de_su_zona_y_queda_congelada(): void
@@ -401,7 +401,7 @@ class CompraModeloPorEventoTest extends TestCase
         $this->assertSame('pendiente', Acceso::where('venta_id', $venta->id)->value('estatus')); // su boleto sigue vigente
     }
 
-    public function test_un_pago_tardio_no_le_roba_la_butaca_a_quien_la_tomo_y_revoca_el_boleto_perdido(): void
+    public function test_un_pago_tardio_no_le_roba_la_butaca_a_quien_la_tomo_y_se_reembolsa(): void
     {
         ['evento' => $e, 'asientoIds' => $ids] = $this->crearEventoVendible();
         [$cliente, $otro] = [User::factory()->create(), User::factory()->create()];
@@ -416,7 +416,8 @@ class CompraModeloPorEventoTest extends TestCase
         $a = $this->estado($e->id, $ids[0]);
         $this->assertSame(['reservado', $otro->id], [$a->estado, $a->reservado_por_usuario_id]); // intacta
         $this->assertSame('revocado', Acceso::where('venta_id', $venta->id)->value('estatus'));  // no se admite doble entrada
-        $this->assertStringContainsString('AUDITORIA_VENTA_CONFLICTO', $nuevo);                  // queda para reembolso manual
+        $this->assertSame('reembolso_pendiente', $venta->fresh()->estatus_pago);                  // nunca «pagado» sin boleto
+        $this->assertStringContainsString('AUDITORIA_PAGO_REEMBOLSO', $nuevo);
         $this->assertStringContainsString('"venta_id":'.$venta->id, $nuevo);
     }
 

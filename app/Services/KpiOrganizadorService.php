@@ -52,7 +52,8 @@ class KpiOrganizadorService
         $eventosPeriodo = $eventos->filter(function ($e) use ($desde, $hasta) {
             $fecha = Carbon::parse($e->fecha_hora);
 
-            return (! $desde || $fecha->gte($desde)) && (! $hasta || $fecha->lte($hasta));
+            // Un evento cancelado no aporta aforo ni ocupación.
+            return $e->estatus !== 'cancelado' && (! $desde || $fecha->gte($desde)) && (! $hasta || $fecha->lte($hasta));
         })->values();
         $idsPeriodo = $eventosPeriodo->pluck('id')->all();
 

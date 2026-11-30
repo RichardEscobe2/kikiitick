@@ -22,7 +22,7 @@ const formatearPrecio = (v) => { const n = Number(v); return isNaN(n) ? '0.00' :
     <div v-if="conEncabezado" class="flex items-center justify-between gap-2 pb-3 border-b border-line/50">
       <div>
         <h2 class="text-base font-bold text-ink">Tu Selección</h2>
-        <p class="text-xs text-ink-muted">Máximo {{ maxBoletos }} boletos por orden</p>
+        <p class="text-xs text-ink-muted">Máximo {{ maxBoletos }} boletos por persona</p>
       </div>
       <span class="badge-brand font-mono tabular-nums">{{ seleccionados.length }} / {{ maxBoletos }}</span>
     </div>

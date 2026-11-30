@@ -116,7 +116,9 @@ class DemoPobladoSeeder extends DatabaseSeeder
         // Compradores de relleno: contraseña aleatoria, nadie inicia sesión con ellos.
         $compradores = [$cliente];
         foreach (self::COMPRADORES as $i => $nombre) {
-            $compradores[] = $this->cuenta('ricardoescobedopereda+comprador'.($i + 1).'@gmail.com', $nombre, 'cliente', ['contrasena' => Hash::make(Str::random(32))]);
+            $comprador = $this->cuenta('ricardoescobedopereda+comprador'.($i + 1).'@gmail.com', $nombre, 'cliente', ['contrasena' => Hash::make(Str::random(32))]);
+            $comprador->forceFill(['telefono_verificado_at' => now()])->save();   // quien paga en OXXO lo necesita
+            $compradores[] = $comprador;
         }
 
         // [recinto, título, categoría, días respecto a hoy, ocupación objetivo %, imagen, precios por zona]
@@ -171,25 +173,37 @@ class DemoPobladoSeeder extends DatabaseSeeder
         // Ventana de venta: los últimos 8 días antes del evento; para los próximos, los últimos 8 días hasta hoy.
         $hasta = min($dias, 0);
 
+        // Tope por persona y evento: lo que cada comprador lleva en este evento.
+        $llevan = [];
+        $tope = min(CompraService::MAX_BOLETOS_POR_ORDEN, (int) ($evento->max_boletos_por_orden ?: CompraService::MAX_BOLETOS_POR_ORDEN));
+
         while ($porVender > 0) {
             $n = min($porVender, mt_rand(1, 5));
             $ids = array_splice($libres, 0, $n);
             $porVender -= $n;
             $this->ponerReloj($hoy, $hasta - mt_rand(0, 7));
 
-            if (mt_rand(1, 100) <= 45) {
+            $conCupo = array_values(array_filter($compradores, fn (User $c) => ($llevan[$c->id] ?? 0) + count($ids) <= $tope));
+
+            if (mt_rand(1, 100) <= 45 || $conCupo === []) {
                 $compras->comprarEnTaquilla($cajero, $evento->id, $ids, mt_rand(1, 100) <= 65 ? 'efectivo' : 'tarjeta_fisica');
 
                 continue;
             }
 
-            $comprador = $compradores[mt_rand(0, count($compradores) - 1)];
+            $comprador = $conCupo[mt_rand(0, count($conCupo) - 1)];
             $factura = $comprador->datosFiscales()->exists() && mt_rand(1, 100) <= 25;
             $compras->reservarAsientos($comprador, $evento->id, $ids);
-            $venta = $compras->procesarCompra($comprador, $evento->id, $ids, mt_rand(1, 100) <= 80 ? 'tarjeta' : 'oxxo', $factura);
+            $efectivo = mt_rand(1, 100) > 80 && $compras->motivoSinEfectivo($comprador, $evento) === null;
+            $venta = $compras->procesarCompra($comprador, $evento->id, $ids, $efectivo ? 'oxxo' : 'tarjeta', $factura);
             app(PrefacturaService::class)->registrarSolicitud($venta);
             // Una de cada diez órdenes en línea se abandona: aparece como venta cancelada y libera sus butacas.
-            mt_rand(1, 10) === 1 ? $compras->cancelarVentaPendiente($venta) : $compras->confirmarPagoAprobado($venta);
+            if (mt_rand(1, 10) === 1) {
+                $compras->cancelarVentaPendiente($venta);
+            } else {
+                $compras->confirmarPagoAprobado($venta);
+                $llevan[$comprador->id] = ($llevan[$comprador->id] ?? 0) + count($ids);
+            }
         }
     }
 

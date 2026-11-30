@@ -48,10 +48,12 @@ const alGuardarFiscales = (datos) => { fiscales.value = datos; facturaAbierta.va
 // Cerrar la hoja sin guardar deja la factura sin marcar: no se puede pedir sin datos.
 const alCerrarFactura = (abierta) => { facturaAbierta.value = abierta; if (!abierta && !tieneDatosFiscales.value) requiereFactura.value = false; };
 
-const METODOS = [
-  { id: 'tarjeta', icono: CreditCard, etiqueta: 'Tarjeta', apoyo: 'En Mercado Pago' },
-  { id: 'oxxo', icono: Store, etiqueta: 'Efectivo en OXXO', apoyo: 'Tienes 24 horas' },
-];
+// El servidor decide si el efectivo está disponible (teléfono verificado, antelación, orden pendiente) y por cuántas horas.
+const efectivo = ref({ disponible: true, codigo: null, motivo: null, horas: 12 });
+const METODOS = computed(() => [
+  { id: 'tarjeta', icono: CreditCard, etiqueta: 'Tarjeta', apoyo: 'En Mercado Pago', deshabilitado: false },
+  { id: 'oxxo', icono: Store, etiqueta: 'Efectivo en OXXO', apoyo: efectivo.value.disponible ? `Tienes ${efectivo.value.horas} horas` : 'No disponible', deshabilitado: !efectivo.value.disponible },
+]);
 
 const formatearFecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
 const subtotal = computed(() => reserva.asientos.reduce((a, s) => a + Number(s.precio_base || 0), 0));
@@ -104,10 +106,12 @@ onMounted(async () => {
   }
   reservaLista.value = true;
 
-  const [mapa, datos] = await Promise.allSettled([
+  const [mapa, datos, activa] = await Promise.allSettled([
     api.get(`/api/eventos/${route.params.id}/mapa`, { silencioso: true }),
     api.get('/api/perfil/datos-fiscales', { silencioso: true }),
+    api.get('/api/boletos/reserva-activa', { silencioso: true }),
   ]);
+  if (activa.status === 'fulfilled' && activa.value?.data?.efectivo) efectivo.value = activa.value.data.efectivo;
   if (mapa.status === 'fulfilled') {
     evento.value = mapa.value.evento;
     teatro.value = mapa.value.teatro;
@@ -151,14 +155,18 @@ onMounted(async () => {
       <section aria-labelledby="t-pago-movil">
         <h2 id="t-pago-movil" class="mb-1.5 text-sm font-bold text-ink">Método de pago</h2>
         <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Método de pago">
-          <button v-for="m in METODOS" :key="m.id" type="button" role="radio" :data-metodo="m.id" :aria-checked="metodoPago === m.id"
-            class="flex min-h-[76px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-1.5 py-2 text-center"
+          <button v-for="m in METODOS" :key="m.id" type="button" role="radio" :data-metodo="m.id" :aria-checked="metodoPago === m.id" :disabled="m.deshabilitado"
+            class="flex min-h-[76px] min-w-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-1.5 py-2 text-center"
             :class="metodoPago === m.id ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-surface text-ink'" @click="metodoPago = m.id">
             <component :is="m.icono" class="size-5" aria-hidden="true" />
             <span class="text-[13px] font-bold leading-tight">{{ m.etiqueta }}</span>
             <span class="w-full truncate text-[11px] text-ink-muted">{{ m.apoyo }}</span>
           </button>
         </div>
+        <p v-if="!efectivo.disponible" data-testid="motivo-efectivo" class="mt-1.5 text-xs text-ink-muted">
+          {{ efectivo.motivo }}
+          <router-link v-if="efectivo.codigo === 'telefono_no_verificado'" to="/perfil/datos" class="font-semibold text-brand-text underline">Verificar ahora</router-link>
+        </p>
       </section>
 
       <div class="card flex min-h-14 items-center gap-3 px-3 py-1.5" data-testid="factura-movil">
@@ -248,19 +256,26 @@ onMounted(async () => {
             :key="m.id"
             type="button"
             role="radio"
+            :data-metodo="m.id"
             :aria-checked="metodoPago === m.id"
-            :class="['flex items-center justify-center gap-1.5 rounded-xl border-2 py-2.5 text-xs font-bold transition-all', metodoPago === m.id ? 'border-brand bg-brand-soft text-brand-text' : 'border-line text-ink-muted hover:border-brand/40']"
+            :disabled="m.deshabilitado"
+            :class="['flex items-center justify-center gap-1.5 rounded-xl border-2 py-2.5 text-xs font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50', metodoPago === m.id ? 'border-brand bg-brand-soft text-brand-text' : 'border-line text-ink-muted hover:border-brand/40']"
             @click="metodoPago = m.id"
           >
             <component :is="m.icono" class="size-4" aria-hidden="true" /> {{ m.etiqueta }}
           </button>
         </div>
 
+        <p v-if="!efectivo.disponible" data-testid="motivo-efectivo" class="mb-4 text-xs text-ink-muted">
+          {{ efectivo.motivo }}
+          <router-link v-if="efectivo.codigo === 'telefono_no_verificado'" to="/perfil/datos" class="font-semibold text-brand-text underline">Verificar ahora</router-link>
+        </p>
+
         <p v-if="metodoPago === 'tarjeta'" class="mb-4 rounded-xl bg-surface-low p-3.5 text-xs leading-relaxed text-ink-muted">
           Te llevamos a la página de pago de <strong>Mercado Pago</strong>: ahí escribes los datos de tu tarjeta. KikiiTick no los recibe ni los guarda.
         </p>
         <p v-else class="mb-4 rounded-xl bg-surface-low p-3.5 text-xs leading-relaxed text-ink-muted">
-          Pagarás en efectivo en una tienda <strong>OXXO</strong> con la ficha que te muestra Mercado Pago. Tus asientos quedan apartados 24 horas.
+          Pagarás en efectivo en una tienda <strong>OXXO</strong> con la ficha que te muestra Mercado Pago. Tus asientos quedan apartados {{ efectivo.horas }} horas.
         </p>
 
         <div class="mb-4 text-sm">

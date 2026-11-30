@@ -20,6 +20,7 @@ def semilla():
     """Crea la cuenta, una orden OXXO pendiente y una pagada con los servicios reales (sin pasar por Mercado Pago)."""
     salida = tinker("""
 $u = App\\Models\\User::factory()->create(['correo' => '%s', 'contrasena' => '%s', 'nombre' => 'Rodrigo Prueba', 'telefono' => '5512345678', 'correo_verificado_at' => now()]);
+$u->forceFill(['telefono_verificado_at' => now()])->save();
 $svc = app(App\\Services\\CompraService::class);
 $evs = App\\Models\\Evento::where('estatus', 'activo')->orderBy('id')->get();
 $a = $evs[0]; $b = $evs[1];

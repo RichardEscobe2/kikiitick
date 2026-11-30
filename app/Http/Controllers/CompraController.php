@@ -17,6 +17,7 @@ use App\Services\CompraService;
 use App\Services\MercadoPagoService;
 use App\Services\PosService;
 use App\Services\PrefacturaService;
+use App\Services\ReembolsoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -59,7 +60,7 @@ class CompraController extends Controller
         // confía en el parámetro "status"/"collection_status" de la query string en sí
         // (viene del navegador, controlado por el usuario). Mismo patrón de
         // verificación server-to-server que webhookMercadoPago().
-        if ($venta->estatus_pago === 'pendiente') {
+        if (in_array($venta->estatus_pago, ['pendiente', 'cancelado'], true)) {
             $paymentId = $request->query('payment_id') ?? $request->query('collection_id');
 
             if ($paymentId) {
@@ -126,15 +127,7 @@ class CompraController extends Controller
             return response()->json(['message' => 'Esta orden ya no está pendiente de pago.'], 422);
         }
 
-        $seConfirmoAhora = $this->compraService->confirmarPagoAprobado($venta);
-
-        if ($seConfirmoAhora) {
-            $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
-
-            if ($venta->usuario?->correo) {
-                Mail::to($venta->usuario->correo)->queue(new ConfirmacionCompraMail($venta));
-            }
-        }
+        $this->confirmarYAvisar($venta);
 
         return response()->json([
             'message' => 'Pago simulado y confirmado (solo entorno de pruebas).',
@@ -174,14 +167,23 @@ class CompraController extends Controller
             return;
         }
 
-        $seConfirmoAhora = $this->compraService->confirmarPagoAprobado($venta);
+        $this->confirmarYAvisar($venta, (string) $paymentId);
+    }
 
-        if ($seConfirmoAhora) {
-            $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
+    /**
+     * Confirma el pago y, solo si esta llamada fue la que dejó la orden pagada, encola el correo con los boletos
+     * (después de la transacción, nunca dentro).
+     */
+    private function confirmarYAvisar(Venta $venta, ?string $pagoId = null): void
+    {
+        if (! $this->compraService->confirmarPagoAprobado($venta, $pagoId)) {
+            return;
+        }
 
-            if ($venta->usuario?->correo) {
-                Mail::to($venta->usuario->correo)->queue(new ConfirmacionCompraMail($venta));
-            }
+        $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
+
+        if ($venta->usuario?->correo) {
+            Mail::to($venta->usuario->correo)->queue(new ConfirmacionCompraMail($venta));
         }
     }
 
@@ -194,16 +196,19 @@ class CompraController extends Controller
      */
     public function misBoletos(Request $request)
     {
+        // Las devueltas siguen visibles (sin QR) para que se vea qué pasó con el dinero.
+        $devueltas = ['reembolso_pendiente', 'reembolsado', 'contracargo'];
         // Pagadas + órdenes de efectivo (OXXO) todavía pendientes con butacas apartadas: sin estas últimas, quien cierra la
         // pestaña pierde el acceso a su ficha y a su cuenta regresiva (la reserva de efectivo dura 24 h).
         $ventas = Venta::with(['accesos.detalleVenta', 'evento.teatro'])
             ->where('usuario_id', $request->user()->id)
             ->where(fn ($q) => $q->where('estatus_pago', 'pagado')
+                ->orWhere(fn ($d) => $d->whereIn('estatus_pago', $devueltas)->whereNull('vendido_por_usuario_id'))
                 ->orWhere(fn ($p) => $p->where('estatus_pago', 'pendiente')->where('metodo_pago', 'oxxo')))
             ->orderByDesc('fecha_venta')
             ->get()
             ->map(fn (Venta $v) => [$v, $v->estatus_pago === 'pendiente' ? $v->pagoExpiraAt() : null])
-            ->filter(fn ($par) => $par[0]->estatus_pago === 'pagado' || $par[1]?->isFuture());
+            ->filter(fn ($par) => $par[0]->estatus_pago !== 'pendiente' || $par[1]?->isFuture());
 
         $conPrefactura = Prefactura::whereIn('venta_id', $ventas->map(fn ($par) => $par[0]->id))->whereNotNull('hash')->pluck('venta_id')->flip();
 
@@ -476,24 +481,16 @@ class CompraController extends Controller
             return response()->json(['received' => true], 200);
         }
 
-        if ($pago->status === 'approved' && $pago->external_reference) {
-            $venta = $this->mercadoPago->ventaDeReferencia((string) $pago->external_reference);
+        $venta = $pago->external_reference ? $this->mercadoPago->ventaDeReferencia((string) $pago->external_reference) : null;
 
+        if ($venta && $pago->status === 'approved') {
             // Idempotente y a prueba de montos manipulados: solo confirma si lo cobrado es el total de la orden.
-            if ($venta && $this->mercadoPago->coincideConVenta($pago, $venta)) {
-                $seConfirmoAhora = $this->compraService->confirmarPagoAprobado($venta);
-
-                // El correo de confirmación se despacha DESPUÉS de la transacción (nunca
-                // dentro), y solo si esta llamada fue la que realmente confirmó el pago
-                // (evita reenviarlo ante notificaciones duplicadas de Mercado Pago).
-                if ($seConfirmoAhora) {
-                    $venta->refresh()->load(['usuario', 'accesos', 'evento.teatro']);
-
-                    if ($venta->usuario?->correo) {
-                        Mail::to($venta->usuario->correo)->queue(new ConfirmacionCompraMail($venta));
-                    }
-                }
+            if ($this->mercadoPago->coincideConVenta($pago, $venta)) {
+                $this->confirmarYAvisar($venta, (string) ($pago->id ?? $dataId));
             }
+        } elseif ($venta && in_array($pago->status, ReembolsoService::ESTADOS_REVERTIDOS, true)) {
+            // Devolución, contracargo o anulación: los boletos dejan de ser válidos.
+            app(ReembolsoService::class)->aplicarReversion($venta, $pago);
         }
 
         return response()->json(['received' => true], 200);
@@ -531,7 +528,8 @@ class CompraController extends Controller
                 $user,
                 $validated['evento_id'],
                 $validated['asiento_ids'],
-                $validated['metodo_pago']
+                $validated['metodo_pago'],
+                $validated['cliente_email']
             );
 
             $venta->load(['accesos', 'evento.teatro']);

@@ -55,7 +55,7 @@ class PosService
         }
 
         $eventos = Evento::query()->with('teatro:id,nombre,ubicacion')
-            ->where('estatus', 'activo')->where('fecha_hora', '>=', now()->startOfDay())
+            ->where('estatus', 'activo')->where('fecha_hora', '>', Evento::ahoraLocal())
             ->whereHas('teatro', fn ($q) => $organizadorId ? $q->where('usuario_id', $organizadorId) : $q)
             ->orderBy('fecha_hora')->get();
 

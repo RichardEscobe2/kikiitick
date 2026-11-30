@@ -159,7 +159,7 @@ def flujo(browser):
     ctx, page = contexto(browser)
     login(page, CLIENTE)
     ev, asientos = reservar_por_api(page, 1)
-    venta = tinker(f"$u = App\\Models\\User::where('correo','{CLIENTE}')->first(); echo app(App\\Services\\CompraService::class)->procesarCompra($u, {ev['id']}, [{asientos[0]}], 'oxxo')->id;")
+    venta = tinker(f"$u = App\\Models\\User::where('correo','{CLIENTE}')->first(); $u->forceFill(['telefono_verificado_at' => now()])->save(); echo app(App\\Services\\CompraService::class)->procesarCompra($u, {ev['id']}, [{asientos[0]}], 'oxxo')->id;")
     ok(venta.isdigit(), f"venta OXXO pendiente creada (#{venta})")
     codigo, salida = artisan("kikiitick:simular-pago", venta)
     ok(codigo == 1 and "--confirm" in salida, "simular-pago: exige --confirm")

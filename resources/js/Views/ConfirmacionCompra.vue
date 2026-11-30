@@ -29,6 +29,14 @@ const formatearFecha = (f) => {
   return d ? d.toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '';
 };
 
+// Dinero devuelto o por devolver: los boletos ya no sirven.
+const DEVUELTAS = {
+  reembolso: { titulo: 'Te reembolsaremos esta orden', texto: 'Los boletos no son válidos. Pedimos la devolución de tu pago; el abono puede tardar según tu banco o medio de pago.' },
+  reembolsada: { titulo: 'Esta orden se reembolsó', texto: 'El pago se devolvió y los boletos ya no permiten el ingreso.' },
+  contracargo: { titulo: 'Esta orden tiene un contracargo', texto: 'El cobro fue desconocido ante el banco, así que los boletos ya no permiten el ingreso.' },
+};
+const devuelta = computed(() => DEVUELTAS[estado.value] ?? null);
+
 const detener = () => { clearInterval(timer); timer = null; };
 
 const cargar = async () => {
@@ -69,12 +77,12 @@ onUnmounted(detener);
       <!-- Estado de la orden -->
       <section class="mb-6 rounded-2xl border p-6 text-center print:hidden" :class="{
         'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950': estado === 'pagada',
-        'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950': estado === 'pendiente' || estado === 'pendiente_oxxo',
-        'border-danger/30 bg-danger-soft': estado === 'fallida',
-        'border-line bg-surface-low': estado === 'cancelada',
+        'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950': ['pendiente', 'pendiente_oxxo', 'reembolso'].includes(estado),
+        'border-danger/30 bg-danger-soft': estado === 'fallida' || estado === 'contracargo',
+        'border-line bg-surface-low': estado === 'cancelada' || estado === 'reembolsada',
       }" data-testid="estado" :data-estado="estado" aria-live="polite">
         <CircleCheck v-if="estado === 'pagada'" class="mx-auto mb-2 size-10 text-cta dark:text-emerald-300" aria-hidden="true" />
-        <Clock v-else-if="estado === 'pendiente' || estado === 'pendiente_oxxo'" class="mx-auto mb-2 size-10 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+        <Clock v-else-if="['pendiente', 'pendiente_oxxo', 'reembolso'].includes(estado)" class="mx-auto mb-2 size-10 text-amber-700 dark:text-amber-300" aria-hidden="true" />
         <CircleX v-else class="mx-auto mb-2 size-10 text-danger dark:text-rose-300" aria-hidden="true" />
 
         <template v-if="estado === 'pagada'">
@@ -87,8 +95,12 @@ onUnmounted(detener);
         </template>
         <template v-else-if="estado === 'pendiente_oxxo'">
           <h1 class="text-xl font-black text-ink">Tu orden espera el pago en OXXO</h1>
-          <p class="mt-1 text-sm text-ink-muted">Orden {{ orden.folio }} · Paga con la ficha de Mercado Pago antes del <strong>{{ formatearFecha(vencimiento) }}</strong>. La confirmación puede tardar hasta 24 horas y esta página se actualiza sola.</p>
+          <p class="mt-1 text-sm text-ink-muted">Orden {{ orden.folio }} · Paga con la ficha de Mercado Pago antes del <strong>{{ formatearFecha(vencimiento) }}</strong>. La confirmación puede tardar algunas horas y esta página se actualiza sola.</p>
           <router-link :to="{ name: 'FichaOxxo', params: { ordenId: orden.id } }" class="btn-primary mt-4 px-4 py-2 text-sm">Ver cómo pagar en OXXO</router-link>
+        </template>
+        <template v-else-if="devuelta">
+          <h1 class="text-xl font-black text-ink">{{ devuelta.titulo }}</h1>
+          <p class="mt-1 text-sm text-ink-muted">Orden {{ orden.folio }} · {{ devuelta.texto }}</p>
         </template>
         <template v-else-if="estado === 'cancelada'">
           <h1 class="text-xl font-black text-ink">Esta orden se canceló</h1>
@@ -129,7 +141,7 @@ onUnmounted(detener);
           <li v-for="(b, i) in orden.boletos" :key="i">{{ b.seccion_pasillo }} · Fila {{ b.fila_palco }} · Asiento {{ b.numero_asiento }}</li>
         </ul>
         <DesgloseOrden :lineas="orden.lineas" :neto="orden.monto_neto" :comisiones="orden.total_comisiones" :total="orden.monto_total" />
-        <p>Los códigos QR aparecen aquí cuando se confirme el pago.</p>
+        <p v-if="!devuelta">Los códigos QR aparecen aquí cuando se confirme el pago.</p>
       </section>
 
       <div class="flex flex-col gap-3 sm:flex-row print:hidden">

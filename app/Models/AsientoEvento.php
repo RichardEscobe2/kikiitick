@@ -21,10 +21,14 @@ class AsientoEvento extends Model
         'reservas_expiradas',
         'reservado_por_usuario_id',
         'reservado_hasta',
+        'hold_usuario_id',
+        'hold_hasta',
+        'hold_consecutivos',
     ];
 
     protected $casts = [
         'reservado_hasta' => 'datetime',
+        'hold_hasta' => 'datetime',
     ];
 
     public function evento()

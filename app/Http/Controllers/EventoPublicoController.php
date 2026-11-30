@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\EventoPublicoResource;
+use App\Models\Evento;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class EventoPublicoController extends Controller
 {
-    /** GET /api/eventos — catálogo de eventos activos (no archivados), ordenado por fecha. */
+    /** GET /api/eventos — catálogo de eventos activos (no archivados) que aún no empiezan, ordenado por fecha. */
     public function index(): JsonResponse
     {
         return response()->json(EventoPublicoResource::collection($this->consulta()->orderBy('eventos.fecha_hora')->get())->resolve());
@@ -50,6 +51,7 @@ class EventoPublicoController extends Controller
                 ->where(fn ($w) => $w->where('asientos_evento.estado', 'disponible')
                     ->orWhere(fn ($r) => $r->where('asientos_evento.estado', 'reservado')->where('asientos_evento.reservado_hasta', '<', now()))), 'butacas_disponibles')
             ->where('eventos.estatus', 'activo')
+            ->where('eventos.fecha_hora', '>', Evento::ahoraLocal())
             ->whereNull('eventos.deleted_at')
             ->whereNull('teatros.deleted_at');
     }

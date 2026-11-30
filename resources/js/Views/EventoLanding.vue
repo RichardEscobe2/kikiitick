@@ -295,7 +295,7 @@ const alternarAsiento = (a) => {
   const i = seleccionados.value.findIndex((s) => String(s.id) === String(a.id));
   if (i !== -1) { seleccionados.value.splice(i, 1); return; }
   if (seleccionados.value.length >= maxBoletos.value) {
-    mensaje.value = `Solo puedes seleccionar hasta ${maxBoletos.value} boletos por orden.`;
+    mensaje.value = `Solo puedes seleccionar hasta ${maxBoletos.value} boletos por persona.`;
     return;
   }
   const z = zonas.value.find((x) => String(x.id) === String(a.zona_evento_id));

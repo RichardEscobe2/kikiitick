@@ -299,7 +299,7 @@ describe('Wizard de evento', () => {
         await w.find('input[max="7"]').setValue(9);
         await w.find('form').trigger('submit');
         expect(w.text()).toContain('posterior a la fecha actual');
-        expect(w.text()).toContain('Entre 1 y 7 boletos por orden.');
+        expect(w.text()).toContain('Entre 1 y 7 boletos por persona.');
         expect(api.post).not.toHaveBeenCalled();
         await w.find('input[type="datetime-local"]').setValue('2099-01-01T10:00');
         await w.find('input[max="7"]').setValue(5);

@@ -8,6 +8,7 @@ use App\Models\AsientoEvento;
 use App\Models\DetalleVenta;
 use App\Models\Evento;
 use App\Models\LayoutRecinto;
+use App\Models\Teatro;
 use App\Models\ZonaEvento;
 use Illuminate\Support\Facades\DB;
 
@@ -224,7 +225,27 @@ class EventoComercialService
             $errores[] = 'Estas zonas tienen butacas pero no tienen tarifa (precio mayor a 0): '.implode(', ', $sinPrecio).'.';
         }
 
+        // Vigencia: solo se vende una función futura y con la renta anual del recinto al corriente.
+        if ($evento->estatus === 'cancelado') {
+            $errores[] = 'El evento está cancelado.';
+        }
+        $detalle['fecha_vigente'] = ! $evento->yaComenzo();
+        if (! $detalle['fecha_vigente']) {
+            $errores[] = 'La fecha y hora del evento ya pasaron: corrígelas antes de publicarlo.';
+        }
+        $detalle['suscripcion_vigente'] = $this->suscripcionVigente($evento);
+        if (! $detalle['suscripcion_vigente']) {
+            $errores[] = 'No hay una suscripción anual vigente para este recinto. Renueva tu suscripción para publicar eventos.';
+        }
+
         return ['errores' => $errores, 'detalle' => $detalle];
+    }
+
+    private function suscripcionVigente(Evento $evento): bool
+    {
+        $teatro = Teatro::find($evento->teatro_id);
+
+        return $teatro !== null && app(SuscripcionService::class)->vigenteParaRecinto($teatro) !== null;
     }
 
     /**
@@ -253,6 +274,8 @@ class EventoComercialService
                 'Todas las butacas tienen zona asignada.', $d['butacas'] === 0 ? 'No hay butacas.' : "Faltan {$d['asientos_sin_zona']} butaca(s) por asignar a una zona."),
             $item('tarifas', 'Toda zona usada tiene precio mayor a $0', $d['zonas_sin_precio'] === [],
                 'Todas las zonas tienen tarifa.', 'Sin tarifa: '.implode(', ', $d['zonas_sin_precio']).'.'),
+            $item('fecha_vigente', 'La función es futura', $d['fecha_vigente'] ?? false, 'La fecha del evento está vigente.', 'La fecha y hora del evento ya pasaron.'),
+            $item('suscripcion', 'Suscripción anual vigente', $d['suscripcion_vigente'] ?? false, 'La suscripción del recinto está al corriente.', 'Renueva la suscripción anual de este recinto.'),
         ];
 
         return ['publicable' => $r['errores'] === [], 'items' => $items];

@@ -143,7 +143,7 @@ class EventoConfiguracionTest extends TestCase
     {
         $r = $this->crearEventoVendible(1, 3);
         $this->actingAs($r['organizador'])->getJson("/api/organizador/eventos/{$r['evento']->id}/checklist")->assertOk()
-            ->assertJsonPath('publicable', true)->assertJson(fn ($j) => $j->has('items', 5)->etc());
+            ->assertJsonPath('publicable', true)->assertJson(fn ($j) => $j->has('items', 7)->etc());
     }
 
     public function test_checklist_solo_para_el_dueno_o_admin(): void

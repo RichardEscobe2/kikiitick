@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { BarChart3, CircleCheck, MapPin, Pencil, Settings2, Trash2 } from 'lucide-vue-next';
+import { Ban, BarChart3, CircleCheck, MapPin, Pencil, Settings2, Trash2 } from 'lucide-vue-next';
 import StatusBadge from '../ui/StatusBadge.vue';
 import FilaCompacta from '../movil/FilaCompacta.vue';
 import HojaAcciones from '../movil/HojaAcciones.vue';
@@ -13,11 +13,14 @@ const props = defineProps({
   evento: { type: Object, required: true },
   vista: { type: String, default: 'lista', validator: (v) => ['lista', 'cuadricula'].includes(v) },
 });
-const emit = defineEmits(['eliminar', 'finalizar']);
+const emit = defineEmits(['eliminar', 'finalizar', 'cancelar']);
 
 const fecha = (f) => new Date(f).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 // RN-14: con butacas reservadas o vendidas no se elimina (y el servidor lo vuelve a verificar).
 const bloqueado = (e) => (e.resumen?.butacas_comprometidas ?? 0) > 0;
+const editable = (e) => !['finalizado', 'cancelado'].includes(e.estatus);
+// Se cancela lo que está a la venta, o lo que ya vendió y aún no ocurre (el servidor decide al final).
+const cancelable = (e) => e.estatus === 'activo' || (e.estatus !== 'cancelado' && bloqueado(e) && new Date(e.fecha_hora) > new Date());
 
 // Móvil: fila compacta; las mismas acciones (y las mismas reglas) viven en la hoja inferior.
 const esMovil = useEsMovil();
@@ -28,15 +31,16 @@ const acciones = computed(() => {
 
   return [
     ...(e.estatus === 'borrador' ? [{ id: 'configurar', etiqueta: 'Configurar zonas y tarifas', icono: Settings2 }] : []),
-    ...(e.estatus !== 'finalizado' ? [{ id: 'editar', etiqueta: 'Editar evento', icono: Pencil }] : []),
+    ...(editable(e) ? [{ id: 'editar', etiqueta: 'Editar evento', icono: Pencil }] : []),
     { id: 'ventas', etiqueta: 'Ver ventas', icono: BarChart3 },
     ...(e.estatus === 'activo' ? [{ id: 'finalizar', etiqueta: 'Finalizar venta', icono: CircleCheck }] : []),
+    ...(cancelable(e) ? [{ id: 'cancelar', etiqueta: 'Cancelar evento', icono: Ban, peligro: true }] : []),
     { id: 'eliminar', etiqueta: 'Eliminar evento', icono: Trash2, peligro: true, deshabilitada: bloqueado(e), nota: bloqueado(e) ? `${e.resumen.butacas_comprometidas} butacas reservadas o vendidas` : '' },
   ];
 });
 const elegir = (id) => {
   const e = props.evento;
-  if (id === 'eliminar' || id === 'finalizar') { emit(id, e); return; }
+  if (['eliminar', 'finalizar', 'cancelar'].includes(id)) { emit(id, e); return; }
   router.push({ name: { configurar: 'EventoZonas', editar: 'EventoEditar', ventas: 'OrganizadorVentasEvento' }[id], params: { id: e.id } });
 };
 </script>
@@ -63,9 +67,10 @@ const elegir = (id) => {
     </div>
     <div :class="['flex flex-wrap gap-2', vista === 'cuadricula' ? 'border-t border-line p-3' : '']">
       <router-link v-if="evento.estatus === 'borrador'" :to="{ name: 'EventoZonas', params: { id: evento.id } }" class="btn-ghost px-3 py-1.5 text-xs"><Settings2 class="size-4" aria-hidden="true" /> Configurar</router-link>
-      <router-link v-if="evento.estatus !== 'finalizado'" :to="{ name: 'EventoEditar', params: { id: evento.id } }" class="btn-ghost px-3 py-1.5 text-xs" :aria-label="`Editar ${evento.titulo}`"><Pencil class="size-4" aria-hidden="true" /> Editar</router-link>
+      <router-link v-if="editable(evento)" :to="{ name: 'EventoEditar', params: { id: evento.id } }" class="btn-ghost px-3 py-1.5 text-xs" :aria-label="`Editar ${evento.titulo}`"><Pencil class="size-4" aria-hidden="true" /> Editar</router-link>
       <router-link :to="{ name: 'OrganizadorVentasEvento', params: { id: evento.id } }" class="btn-ghost px-3 py-1.5 text-xs"><BarChart3 class="size-4" aria-hidden="true" /> Ventas</router-link>
       <button v-if="evento.estatus === 'activo'" type="button" class="btn-ghost px-3 py-1.5 text-xs" @click="emit('finalizar', evento)">Finalizar</button>
+      <button v-if="cancelable(evento)" type="button" data-testid="cancelar-evento" class="btn-ghost px-3 py-1.5 text-xs text-danger dark:text-rose-300" :aria-label="`Cancelar ${evento.titulo}`" @click="emit('cancelar', evento)"><Ban class="size-4" aria-hidden="true" /> Cancelar</button>
       <button type="button" class="btn-ghost px-3 py-1.5 text-xs" :disabled="bloqueado(evento)" :aria-label="`Eliminar ${evento.titulo}`" @click="emit('eliminar', evento)"><Trash2 class="size-4" aria-hidden="true" /></button>
     </div>
   </li>

@@ -21,6 +21,12 @@ final class ReservaActivaResource extends JsonResource
             'asientos' => $r['asientos'],
             'expira_en' => $r['expira_en']->toIso8601String(),
             'segundos_restantes' => $r['segundos_restantes'],
+            'efectivo' => [
+                'disponible' => $r['sin_efectivo'] === null,
+                'codigo' => $r['sin_efectivo']['codigo'] ?? null,
+                'motivo' => $r['sin_efectivo']['mensaje'] ?? null,
+                'horas' => (int) config('kikitick.efectivo_horas'),
+            ],
         ];
     }
 }

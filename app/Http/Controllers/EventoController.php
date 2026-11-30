@@ -10,6 +10,7 @@ use App\Models\Evento;
 use App\Models\LayoutRecinto;
 use App\Models\Teatro;
 use App\Models\ZonaEvento;
+use App\Services\CancelacionEventoService;
 use App\Services\CompraService;
 use App\Services\EventoComercialService;
 use App\Services\ImagenEventoService;
@@ -159,8 +160,13 @@ class EventoController extends Controller
             if ($evento->layout_id && (int) $validated['teatro_id'] !== (int) $evento->teatro_id) {
                 throw new ConfiguracionComercialException('No se puede cambiar el recinto de un evento que ya tiene un plano asignado.', 422);
             }
+            $this->exigirNoCancelado($evento);
+            // Las reglas se aplican sobre los datos NUEVOS: reactivar con otra fecha es válido; publicar en el pasado, no.
+            $propuesto = (clone $evento)->fill(['fecha_hora' => $validated['fecha_hora']]);
             if ($validated['estatus'] !== $evento->estatus) {
-                $this->aplicarReglasDeEstatus($evento, $validated['estatus']);
+                $this->aplicarReglasDeEstatus($propuesto, $validated['estatus']);
+            } elseif ($evento->estatus === 'activo' && ! $propuesto->fecha_hora->equalTo($evento->fecha_hora) && $propuesto->yaComenzo()) {
+                throw new ConfiguracionComercialException('La fecha y hora del evento debe ser posterior a la fecha actual.', 422);
             }
         } catch (ConfiguracionComercialException $e) {
             return $this->respuestaConfiguracion($e);
@@ -183,6 +189,8 @@ class EventoController extends Controller
      */
     private function aplicarReglasDeEstatus(Evento $evento, string $nuevo): void
     {
+        $this->exigirNoCancelado($evento);
+
         if ($nuevo === 'activo' && $evento->estatus !== 'activo') {
             app(EventoComercialService::class)->exigirPublicable($evento);
         }
@@ -194,6 +202,39 @@ class EventoController extends Controller
                 throw new ConfiguracionComercialException('No se puede regresar a borrador: el evento ya tiene ventas.', 409);
             }
         }
+    }
+
+    /** La cancelación es definitiva: no se edita ni vuelve a la venta. */
+    private function exigirNoCancelado(Evento $evento): void
+    {
+        if ($evento->estatus === 'cancelado') {
+            throw new ConfiguracionComercialException('Un evento cancelado no se puede modificar.', 409);
+        }
+    }
+
+    /**
+     * POST /organizador/eventos/{id}/cancelar — detiene la venta, revoca boletos, pide los reembolsos y avisa.
+     */
+    public function cancelar(Request $request, $id, CancelacionEventoService $cancelacion)
+    {
+        $evento = $this->buscarEventoAutorizado($request->user(), $id);
+
+        if (! $evento) {
+            return response()->json(['message' => 'Evento no encontrado o no autorizado.'], 404);
+        }
+
+        $validated = $request->validate(
+            ['motivo' => 'required|string|min:5|max:500'],
+            ['motivo.required' => 'Escribe el motivo de la cancelación: se envía a los compradores.', 'motivo.min' => 'Describe el motivo en al menos 5 caracteres.']
+        );
+
+        try {
+            $resumen = $cancelacion->cancelar($evento, $request->user(), $validated['motivo']);
+        } catch (ConfiguracionComercialException $e) {
+            return $this->respuestaConfiguracion($e);
+        }
+
+        return response()->json(['message' => 'Evento cancelado.', 'resumen' => $resumen, 'evento' => $evento->fresh()], 200);
     }
 
     private function respuestaConfiguracion(ConfiguracionComercialException $e)
@@ -271,7 +312,7 @@ class EventoController extends Controller
     {
         $evento = Evento::find($id);
 
-        if (! $evento || $evento->estatus !== 'activo') {
+        if (! $evento || $evento->estatus !== 'activo' || $evento->yaComenzo()) {
             return response()->json(['message' => 'El evento no se encuentra activo o no existe.'], 404);
         }
 

@@ -3,6 +3,7 @@ import Esqueleto from '../Components/ui/Esqueleto.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Armchair, CircleCheck, Share2, Ticket, TriangleAlert } from 'lucide-vue-next';
 import OrdenCard from '../Components/boletos/OrdenCard.vue';
+import OrdenDevueltaCard from '../Components/boletos/OrdenDevueltaCard.vue';
 import OrdenPendienteCard from '../Components/boletos/OrdenPendienteCard.vue';
 import QrBoleto from '../Components/QrBoleto.vue';
 import BotonCopiar from '../Components/ui/BotonCopiar.vue';
@@ -126,6 +127,12 @@ onMounted(cargar);
     </div>
 
     <template v-else>
+      <section v-if="grupos.devueltas.length" class="mb-6 space-y-3" aria-labelledby="t-devueltas">
+        <h2 id="t-devueltas" class="text-sm font-bold text-ink">Reembolsos</h2>
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <OrdenDevueltaCard v-for="orden in grupos.devueltas" :key="orden.id" :orden="orden" />
+        </div>
+      </section>
       <ControlSegmentado v-if="esMovil" v-model="pestana" rol="tablist" etiqueta="Mis órdenes" :opciones="SEGMENTOS" class="mb-4" />
       <div v-else role="tablist" aria-label="Mis órdenes" class="mb-6 flex gap-2 overflow-x-auto">
         <button

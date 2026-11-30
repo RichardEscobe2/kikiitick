@@ -31,6 +31,7 @@ class AuditoriaService
         'AUDITORIA_VENTA_CONFLICTO' => ['conflicto_venta', 'Conflicto de venta'],
         'AUDITORIA_VENTA' => ['compra_boleto', 'Compra de boletos'],
         'AUDITORIA_ACCESO' => ['acceso', 'Control de acceso'],
+        'AUDITORIA_PAGO' => ['pagos', 'Pagos y reembolsos'],
         'AUDITORIA_SEGURIDAD' => ['seguridad', 'Seguridad'],
     ];
 

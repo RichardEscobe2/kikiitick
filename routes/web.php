@@ -231,6 +231,7 @@ Route::prefix('api')->group(function () {
         Route::put('/organizador/eventos/{id}', [EventoController::class, 'update']);
         Route::delete('/organizador/eventos/{id}', [EventoController::class, 'destroy']);
         Route::patch('/organizador/eventos/{id}/estatus', [EventoController::class, 'cambiarEstatus']);
+        Route::post('/organizador/eventos/{id}/cancelar', [EventoController::class, 'cancelar'])->middleware('throttle:api-estandar');
 
         // 💲 Configuración comercial del evento: zonas, tarifas, asignación sobre el plano y publicación.
         Route::get('/organizador/eventos/{id}/configuracion', [EventoComercialController::class, 'configuracion']);

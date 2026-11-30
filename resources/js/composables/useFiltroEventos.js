@@ -8,7 +8,7 @@ import { computed, ref, watch } from 'vue';
 import { permitePreferencias } from './useConsentimiento';
 export const CLAVE_VISTA = 'kikiitick_org_events_view';
 const CLAVE_ANTERIOR = 'kikiitick.eventos.vista';
-export const ESTATUS_FILTRO = [['', 'Todos'], ['borrador', 'Borrador'], ['activo', 'En venta'], ['finalizado', 'Finalizado']];
+export const ESTATUS_FILTRO = [['', 'Todos'], ['borrador', 'Borrador'], ['activo', 'En venta'], ['finalizado', 'Finalizado'], ['cancelado', 'Cancelado']];
 
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const leerVista = () => { try { return (localStorage.getItem(CLAVE_VISTA) ?? localStorage.getItem(CLAVE_ANTERIOR)) === 'cuadricula' ? 'cuadricula' : 'lista'; } catch { return 'lista'; } };
@@ -27,7 +27,7 @@ export function useFiltroEventos(eventos, { query = {}, reemplazar = () => {} } 
         return eventos.value.filter((e) => (!estatus.value || e.estatus === estatus.value) && (!t || normalizar(e.titulo).includes(t) || normalizar(e.teatro?.nombre).includes(t)));
     });
 
-    /** Secciones por recinto (orden alfabético); dentro, por fecha ascendente y los finalizados al final. */
+    /** Secciones por recinto (orden alfabético); dentro, por fecha ascendente; finalizados y cancelados al final. */
     const grupos = computed(() => {
         const mapa = new Map();
         for (const e of filtrados.value) {
@@ -35,7 +35,7 @@ export function useFiltroEventos(eventos, { query = {}, reemplazar = () => {} } 
             if (!mapa.has(nombre)) mapa.set(nombre, []);
             mapa.get(nombre).push(e);
         }
-        const rango = (e) => (e.estatus === 'finalizado' ? 1 : 0);
+        const rango = (e) => ({ finalizado: 1, cancelado: 2 }[e.estatus] ?? 0);
 
         return [...mapa.entries()]
             .sort(([a], [b]) => a.localeCompare(b, 'es'))
