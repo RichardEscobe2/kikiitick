@@ -77,14 +77,16 @@ export function useOrganizadorTour() {
     await irAPaso(0);
   };
 
-  const cerrar = (idUsuario) => {
+  // Al terminar (Finalizar u Omitir) siempre se regresa al Dashboard, el punto de partida natural del panel.
+  const cerrar = async (idUsuario) => {
     estado.activo = false;
     if (idUsuario) marcarVisto(idUsuario);
+    if (router.currentRoute.value.name !== 'DashboardOrganizador') await router.push({ name: 'DashboardOrganizador' });
   };
 
   const siguiente = async (idUsuario) => {
     if (estado.paso >= PASOS_TOUR_ORGANIZADOR.length - 1) {
-      cerrar(idUsuario);
+      await cerrar(idUsuario);
 
       return;
     }
