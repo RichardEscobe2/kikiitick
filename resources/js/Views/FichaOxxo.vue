@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../utils/zona';
 import Esqueleto from '../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -20,7 +21,7 @@ const orden = ref(null);
 const estado = computed(() => (orden.value ? estadoOrden(orden.value) : null));
 // Límite real de pago que informa el servidor (butacas apartadas); respaldo: el plazo de efectivo desde la compra.
 const vencimiento = computed(() => (orden.value?.pago_expira_at ? new Date(orden.value.pago_expira_at) : vencimientoEfectivo(orden.value?.fecha_venta)));
-const formatearFecha = (f) => (f ? f.toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
+const formatearFecha = (f) => (f ? f.toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'long', timeStyle: 'short' }) : '');
 
 const imprimir = () => window.print();
 

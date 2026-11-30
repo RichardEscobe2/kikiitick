@@ -43,6 +43,7 @@ Schedule::command(FinalizarEventosVencidos::class)
 // 📅 Vigencia de las suscripciones anuales (SaaS): una vez al día basta, la granularidad es de días.
 Schedule::command(ActualizarSuscripciones::class)
     ->dailyAt('00:10')
+    ->timezone(config('kikitick.zona_horaria'))
     ->withoutOverlapping();
 
 // 🧹 Higiene del almacenamiento: informe semanal de archivos privados sin registro (borrar es una decisión manual).

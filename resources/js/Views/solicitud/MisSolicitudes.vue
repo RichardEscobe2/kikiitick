@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { FileText, TriangleAlert } from 'lucide-vue-next';
@@ -17,7 +18,7 @@ const cargando = ref(true);
 const error = ref('');
 const abierta = computed(() => lista.value.find((s) => ABIERTAS.includes(s.estatus)) ?? null);
 const etiquetaNueva = computed(() => (user.value?.rol === 'organizador' ? 'Ampliar recintos' : 'Nueva solicitud'));
-const fecha = (f) => (f ? new Date(f).toLocaleDateString('es-MX', { dateStyle: 'long' }) : '');
+const fecha = (f) => (f ? new Date(f).toLocaleDateString('es-MX', { timeZone: ZONA, dateStyle: 'long' }) : '');
 
 onMounted(async () => {
   try {

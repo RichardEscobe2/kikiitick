@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { Download, Info, OctagonAlert, TriangleAlert } from 'lucide-vue-next';
 import DataTable from '../../Components/ui/DataTable.vue';
@@ -32,7 +33,7 @@ const params = () => Object.fromEntries(Object.entries(f).filter(([, v]) => v !=
 // La descarga es un enlace del navegador a la ruta real (la cookie de sesión viaja sola): mismos filtros que la tabla.
 const urlCsv = computed(() => `/api/admin/auditoria/export?${new URLSearchParams(params()).toString()}`);
 const rangoInvalido = computed(() => f.desde && f.hasta && f.hasta < f.desde);
-const fecha = (iso) => new Date(iso).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'medium' });
+const fecha = (iso) => new Date(iso).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'short', timeStyle: 'medium' });
 
 const cargar = async () => {
   if (rangoInvalido.value) { error.value = 'La fecha final no puede ser anterior a la inicial.'; return; }

@@ -5,6 +5,8 @@ import vue from '@vitejs/plugin-vue';
 export default defineConfig({
     plugins: [vue()],
     test: {
+        // La zona no debe depender del equipo: las pruebas corren en la del negocio (zona.test.js verifica otra).
+        env: { TZ: 'America/Mexico_City' },
         environment: 'jsdom',
         include: ['resources/js/**/*.test.js'],
         setupFiles: ['./vitest.setup.js'],

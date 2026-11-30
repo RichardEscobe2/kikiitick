@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -39,7 +40,7 @@ const comprobante = ref(null);
 const errorComprobante = ref('');
 
 const formatoMxn = (n) => (n === null || n === undefined ? '' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n));
-const fecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
+const fecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'long', timeStyle: 'short' }) : '');
 const contrato = computed(() => s.value?.documentos?.find((d) => d.tipo === 'contrato') ?? null);
 const docsFaltantes = Number(route.query.docs ?? 0);
 const aceptando = ref(false);

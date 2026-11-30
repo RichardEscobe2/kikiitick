@@ -1,4 +1,5 @@
 <script setup>
+import { aCampoLocal } from '../../../utils/zona';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import EventoPasos from '../../../Components/organizador/EventoPasos.vue';
@@ -25,7 +26,6 @@ const imagenActual = ref('');   // la portada ya guardada (se conserva si no se 
 
 // Solo recintos con plano publicado pueden recibir eventos.
 const teatrosDisponibles = computed(() => teatros.value.filter((t) => t.layout_activo));
-const aLocal = (iso) => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
 
 const validar = () => {
   const e = {};
@@ -33,7 +33,7 @@ const validar = () => {
   if (!f.titulo.trim()) e.titulo = ['Escribe el título.'];
   if (!f.categoria) e.categoria = ['Elige la categoría.'];
   if (!f.fecha_hora) e.fecha_hora = ['Indica fecha y hora.'];
-  else if (!editando.value && new Date(f.fecha_hora) <= new Date()) e.fecha_hora = ['La fecha y hora del evento debe ser posterior a la fecha actual.'];
+  else if (!editando.value && f.fecha_hora <= aCampoLocal(new Date())) e.fecha_hora = ['La fecha y hora del evento debe ser posterior a la fecha actual.'];
   const max = Number(f.max_boletos_por_orden);
   if (!Number.isInteger(max) || max < 1 || max > TOPE) e.max_boletos_por_orden = [`Entre 1 y ${TOPE} boletos por persona.`];
   const ap = Number(f.apertura_puertas_minutos);
@@ -89,7 +89,7 @@ onMounted(async () => {
   if (editando.value && e.status === 'fulfilled') {
     const ev = e.value.find((x) => String(x.id) === String(route.params.id));
     if (ev) {
-      Object.assign(f, { teatro_id: ev.teatro_id, titulo: ev.titulo, subtitulo: ev.subtitulo ?? '', duracion_minutos: ev.duracion_minutos ?? '', clasificacion: ev.clasificacion ?? '', descripcion: ev.descripcion ?? '', categoria: ev.categoria, fecha_hora: aLocal(ev.fecha_hora), apertura_puertas_minutos: ev.apertura_puertas_minutos ?? 60, max_boletos_por_orden: ev.max_boletos_por_orden ?? TOPE });
+      Object.assign(f, { teatro_id: ev.teatro_id, titulo: ev.titulo, subtitulo: ev.subtitulo ?? '', duracion_minutos: ev.duracion_minutos ?? '', clasificacion: ev.clasificacion ?? '', descripcion: ev.descripcion ?? '', categoria: ev.categoria, fecha_hora: aCampoLocal(ev.fecha_hora), apertura_puertas_minutos: ev.apertura_puertas_minutos ?? 60, max_boletos_por_orden: ev.max_boletos_por_orden ?? TOPE });
       imagenActual.value = ev.imagen_url ?? '';
       if (/^https?:\/\//.test(imagenActual.value)) imagen.value = { modo: 'url', archivo: null, url: imagenActual.value };
       estatusActual.value = ev.estatus;

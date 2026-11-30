@@ -178,6 +178,7 @@
 </template>
 
 <script setup>
+import { ZONA } from '../utils/zona';
 import Esqueleto from '../Components/ui/Esqueleto.vue';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -221,7 +222,7 @@ const seleccionados = ref([]);
 const reservando = ref(false);
 
 const formatearPrecio = (v) => { const n = Number(v); return isNaN(n) ? '0.00' : n.toFixed(2); };
-const formatearFecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
+const formatearFecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'long', timeStyle: 'short' }) : '');
 
 const precioDesde = computed(() => {
   const precios = zonas.value.map((z) => Number(z.precio_base)).filter((p) => p > 0);
@@ -255,8 +256,8 @@ const ficha = computed(() => {
 const fechaCorta = computed(() => {
   const f = evento.value?.fecha_hora ? new Date(evento.value.fecha_hora) : null;
   if (!f || Number.isNaN(f.getTime())) return '';
-  const dia = f.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]/g, '').replace(/ de /g, ' ');
-  const hora = f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const dia = f.toLocaleDateString('es-MX', { timeZone: ZONA, weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]/g, '').replace(/ de /g, ' ');
+  const hora = f.toLocaleTimeString('es-MX', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} · ${hora} hrs`;
 });

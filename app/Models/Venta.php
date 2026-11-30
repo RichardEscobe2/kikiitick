@@ -32,7 +32,7 @@ class Venta extends Model
         'correo_comprador',
     ];
 
-    protected $casts = ['requiere_factura' => 'boolean', 'pago_revisado_at' => 'datetime', 'correo_comprador' => 'encrypted'];
+    protected $casts = ['requiere_factura' => 'boolean', 'fecha_venta' => 'datetime', 'pago_revisado_at' => 'datetime', 'correo_comprador' => 'encrypted'];
 
     /** El correo del comprador de mostrador no sale en ningún JSON. */
     protected $hidden = ['correo_comprador'];

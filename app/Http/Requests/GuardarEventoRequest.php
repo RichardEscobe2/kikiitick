@@ -6,6 +6,7 @@ use App\Enums\CategoriaEvento;
 use App\Models\Evento;
 use App\Services\CompraService;
 use App\Services\ImagenEventoService;
+use App\Support\Negocio;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -42,7 +43,7 @@ class GuardarEventoRequest extends FormRequest
             'categoria' => ['required', Rule::enum(CategoriaEvento::class)],
             'fecha_hora' => $crea ? ['required', 'date', function (string $atributo, mixed $valor, \Closure $fallar) {
                 // La hora tecleada es la local del recinto.
-                if (is_string($valor) && strtotime($valor) !== false && Carbon::parse($valor, config('kikitick.zona_horaria_eventos'))->lessThanOrEqualTo(now())) {
+                if (is_string($valor) && strtotime($valor) !== false && Carbon::parse($valor, Negocio::zona())->lessThanOrEqualTo(now())) {
                     $fallar('La fecha y hora del evento debe ser posterior a la fecha actual.');
                 }
             }] : 'required|date',

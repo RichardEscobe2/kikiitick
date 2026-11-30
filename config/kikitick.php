@@ -64,10 +64,11 @@ return [
     ],
 
     /*
-    | Vigencia comercial. `fecha_hora` guarda la hora local del recinto (la que teclea el organizador): la venta se cierra
-    | cuando esa hora llega en esta zona. El evento se finaliza solo cuando termina más un margen para la puerta.
+    | Zona horaria del NEGOCIO. La aplicación y la base guardan instantes en UTC; esta zona define qué es «un día» (cortes,
+    | indicadores, auditoría, suscripciones) y cómo se interpreta `eventos.fecha_hora`, que guarda la hora local del recinto
+    | tal como la teclea el organizador. El navegador la espeja en `resources/js/utils/zona.js`.
     */
-    'zona_horaria_eventos' => env('KIKITICK_ZONA_HORARIA_EVENTOS', 'America/Mexico_City'),
+    'zona_horaria' => env('KIKITICK_ZONA_HORARIA', 'America/Mexico_City'),
     'evento_duracion_defecto_minutos' => 180,
     'evento_margen_cierre_minutos' => 360,
 
@@ -82,6 +83,10 @@ return [
     */
     'efectivo_horas' => (int) env('KIKITICK_EFECTIVO_HORAS', 12),
     'efectivo_cierre_horas_antes' => (int) env('KIKITICK_EFECTIVO_CIERRE_HORAS', 24),
+
+    // Nombres de host adicionales al de APP_URL que se aceptan en producción (separados por comas).
+    'hosts_adicionales' => env('KIKITICK_HOSTS', ''),
+    'api_autenticada_por_minuto' => (int) env('API_AUTENTICADA_POR_MINUTO', 300),
 
     // Peticiones por minuto del límite estándar de la API (por usuario, o por IP sin sesión). Las pruebas E2E lo suben.
     'api_throttle_por_minuto' => (int) env('API_THROTTLE_POR_MINUTO', 120),   // API general autenticada

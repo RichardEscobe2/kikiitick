@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import { computed } from 'vue';
 import { Calendar, CircleCheck, DoorOpen, Download, FileText, MapPin, QrCode } from 'lucide-vue-next';
 import { useEsMovil } from '../../composables/useDispositivo';
@@ -13,7 +14,7 @@ const esMovil = useEsMovil();
 
 const lugar = computed(() => [props.orden.evento?.teatro?.nombre, props.orden.evento?.teatro?.ciudad].filter(Boolean).join(', ') || 'Recinto');
 const puertas = computed(() => horaApertura(props.orden.evento?.fecha_hora, props.orden.evento?.apertura_puertas_minutos));
-const usadoEl = (b) => (b.escaneado_at ? new Date(b.escaneado_at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const usadoEl = (b) => (b.escaneado_at ? new Date(b.escaneado_at).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'medium', timeStyle: 'short' }) : '');
 </script>
 
 <template>

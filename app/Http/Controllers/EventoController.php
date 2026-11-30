@@ -364,7 +364,7 @@ class EventoController extends Controller
         return response()->json([
             'evento' => [
                 'id' => $evento->id, 'titulo' => $evento->titulo, 'subtitulo' => $evento->subtitulo, 'descripcion' => $evento->descripcion,
-                'categoria' => $evento->categoria, 'clasificacion' => $evento->clasificacion, 'duracion_minutos' => $evento->duracion_minutos, 'imagen_url' => $evento->imagen_url, 'fecha_hora' => $evento->fecha_hora,
+                'categoria' => $evento->categoria, 'clasificacion' => $evento->clasificacion, 'duracion_minutos' => $evento->duracion_minutos, 'imagen_url' => $evento->imagen_url, 'fecha_hora' => $evento->fecha_hora?->toIso8601String(),
                 // Con porcentaje el cargo de cada boleto viaja ya calculado en cada zona (`comision_unitaria`): el cliente no recalcula.
                 'comision_por_boleto' => $evento->comision_porcentaje !== null ? 0.0 : (float) $evento->comision_por_boleto,
                 'comision_porcentaje' => $evento->comision_porcentaje !== null ? (float) $evento->comision_porcentaje : null,

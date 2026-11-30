@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Ban, BarChart3, CircleCheck, MapPin, Pencil, Settings2, Trash2 } from 'lucide-vue-next';
@@ -15,7 +16,7 @@ const props = defineProps({
 });
 const emit = defineEmits(['eliminar', 'finalizar', 'cancelar']);
 
-const fecha = (f) => new Date(f).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+const fecha = (f) => new Date(f).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'medium', timeStyle: 'short' });
 // RN-14: con butacas reservadas o vendidas no se elimina (y el servidor lo vuelve a verificar).
 const bloqueado = (e) => (e.resumen?.butacas_comprometidas ?? 0) > 0;
 const editable = (e) => !['finalizado', 'cancelado'].includes(e.estatus);

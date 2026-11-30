@@ -1,7 +1,8 @@
+import { diaNegocio } from '../utils/zona';
 import { computed, reactive, ref } from 'vue';
 
 /** Fecha de hoy en la zona local del navegador (YYYY-MM-DD). */
-export const hoyISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+export const hoyISO = () => diaNegocio();
 
 /** Diferencia = contado − esperado: positiva sobrante, negativa faltante. Redondeada a centavos. */
 export const diferenciaDe = (contado, esperado) => (contado === null || contado === undefined || contado === '' ? null : Math.round((Number(contado) - Number(esperado)) * 100) / 100);

@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { Bell, CheckCheck } from 'lucide-vue-next';
 import Dropdown from './Dropdown.vue';
@@ -13,7 +14,7 @@ const { items, noLeidas, hayNoLeidas, marcarLeida, marcarTodas, iniciar, detener
 onMounted(iniciar);
 onBeforeUnmount(detener);
 
-const fecha = (iso) => (iso ? new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '');
+const fecha = (iso) => (iso ? new Date(iso).toLocaleDateString('es-MX', { timeZone: ZONA, day: 'numeric', month: 'short' }) : '');
 const recientes = () => items.value.slice(0, 10);
 </script>
 

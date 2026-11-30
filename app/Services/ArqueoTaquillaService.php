@@ -8,6 +8,7 @@ use App\Exceptions\CorteTaquillaException;
 use App\Models\CorteTaquilla;
 use App\Models\Taquilla;
 use App\Models\User;
+use App\Support\Negocio;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * RN-29 · Única fuente de las reglas de arqueo de taquilla (la analítica de `KpiOrganizadorService` no se toca).
  *
- * «Hoy» es el día natural en la zona horaria de la app (S-D1). Se cuentan las ventas de taquilla (con cajero) cuyo dinero sigue en caja.
+ * «Hoy» es el día natural en la zona del negocio (S-D1; ver App\Support\Negocio). Se cuentan las ventas de taquilla (con cajero) cuyo dinero sigue en caja.
  * Invariante: total = efectivo + tarjeta (terminal). El efectivo de taquilla es del recinto: solo el organizador dueño cierra
  * cortes; el servidor RECALCULA lo esperado y nunca confía en importes enviados por el cliente.
  */
@@ -28,11 +29,11 @@ class ArqueoTaquillaService
     /** Ventas pagadas de taquilla del día natural indicado. */
     private function ventasDelDia(CarbonInterface $dia): Builder
     {
-        $d = Carbon::parse($dia->toDateString(), config('app.timezone'));
+        $fecha = $dia->toDateString();
 
         // Una venta cancelada cuyo dinero aún no se devuelve en mostrador sigue en la caja.
         return DB::table('ventas')->whereIn('ventas.estatus_pago', ['pagado', 'reembolso_pendiente'])->whereNotNull('ventas.vendido_por_usuario_id')
-            ->whereBetween('ventas.fecha_venta', [$d->copy()->startOfDay(), $d->copy()->endOfDay()]);
+            ->whereBetween('ventas.fecha_venta', [Negocio::inicioDelDia($fecha), Negocio::finDelDia($fecha)]);
     }
 
     /** Totales por (taquilla, cajero): ventas, boletos, total, efectivo y terminal. @return array<string,array<string,mixed>> clave «taquilla:cajero» */
@@ -75,7 +76,7 @@ class ArqueoTaquillaService
             ->selectRaw('ventas.id, ventas.fecha_venta, eventos.titulo as evento, ventas.metodo_pago, ventas.monto_total, (SELECT COUNT(*) FROM detalles_venta d WHERE d.venta_id = ventas.id) as boletos')
             ->orderBy('ventas.fecha_venta')->orderBy('ventas.id')->get()
             ->map(fn ($v) => [
-                'folio' => 'KT-'.str_pad((string) $v->id, 6, '0', STR_PAD_LEFT), 'hora' => Carbon::parse($v->fecha_venta)->format('H:i'), 'evento' => $v->evento,
+                'folio' => 'KT-'.str_pad((string) $v->id, 6, '0', STR_PAD_LEFT), 'hora' => Negocio::local($v->fecha_venta)->format('H:i'), 'evento' => $v->evento,
                 'boletos' => (int) $v->boletos, 'metodo_pago' => $v->metodo_pago, 'total' => round((float) $v->monto_total, 2),
             ])->all();
 
@@ -152,7 +153,7 @@ class ArqueoTaquillaService
      */
     public function cerrarCorte(User $organizador, array $d): CorteTaquilla
     {
-        $dia = Carbon::parse($d['fecha'], config('app.timezone'));
+        $dia = Carbon::parse($d['fecha']);
         $taquilla = $this->taquillasDe($organizador, (int) $d['taquilla_id'])->first();
         if (! $taquilla) {
             throw new CorteTaquillaException('Taquilla no encontrada.', 404);

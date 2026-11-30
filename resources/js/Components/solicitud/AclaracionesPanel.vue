@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { MessageSquareText, Send } from 'lucide-vue-next';
@@ -25,7 +26,7 @@ const cargando = ref(true);
 const enviando = ref(false);
 const error = ref('');
 
-const hora = (iso) => (iso ? new Date(iso).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const hora = (iso) => (iso ? new Date(iso).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'medium', timeStyle: 'short' }) : '');
 const esMio = (m) => m.rol_autor === props.autor;
 
 async function cargar() {

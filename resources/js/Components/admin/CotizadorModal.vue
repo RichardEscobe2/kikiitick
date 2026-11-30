@@ -1,4 +1,5 @@
 <script setup>
+import { diaNegocio } from '../../utils/zona';
 import { computed, reactive, ref, watch } from 'vue';
 import FormField from '../ui/FormField.vue';
 import InputMoneda from '../ui/InputMoneda.vue';
@@ -95,8 +96,9 @@ const iva = computed(() => Math.round(subtotal.value * IVA * 100) / 100);
 const total = computed(() => subtotal.value + iva.value);
 const periodo = computed(() => {
   if (!meses.value || errorMeses.value) return null;
-  const ini = new Date();
-  const fin = new Date(ini.getFullYear(), ini.getMonth() + meses.value, ini.getDate());
+  // El contrato empieza hoy en el negocio; a mediodía para que ningún huso cambie el día al formatear.
+  const ini = new Date(`${diaNegocio()}T12:00:00`);
+  const fin = new Date(ini.getFullYear(), ini.getMonth() + meses.value, ini.getDate(), 12);
   const fmt = (d) => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
 
   return `${fmt(ini)} al ${fmt(fin)}`;

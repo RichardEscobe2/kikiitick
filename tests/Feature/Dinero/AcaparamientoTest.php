@@ -179,7 +179,7 @@ class AcaparamientoTest extends TestCase
 
     public function test_el_efectivo_se_desactiva_a_menos_de_24_horas_del_evento(): void
     {
-        $this->r['evento']->update(['fecha_hora' => now(config('kikitick.zona_horaria_eventos'))->addHours(23)->format('Y-m-d H:i:s')]);
+        $this->r['evento']->update(['fecha_hora' => now(config('kikitick.zona_horaria'))->addHours(23)->format('Y-m-d H:i:s')]);
         $this->reservar($this->ids(0, 1))->assertOk();
         $this->comprar($this->ids(0, 1), 'oxxo')->assertStatus(422);
         $this->actingAs($this->cliente)->getJson('/api/boletos/reserva-activa')->assertJsonPath('data.efectivo.codigo', 'evento_proximo');

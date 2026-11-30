@@ -46,7 +46,7 @@ class VigenciaYCancelacionTest extends TestCase
     /** Fecha como la guarda el sistema: hora local del recinto. */
     private function local(int $minutos): string
     {
-        return now(config('kikitick.zona_horaria_eventos'))->addMinutes($minutos)->format('Y-m-d H:i:s');
+        return now(config('kikitick.zona_horaria'))->addMinutes($minutos)->format('Y-m-d H:i:s');
     }
 
     private function cajero(): User

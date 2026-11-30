@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Casts\HoraLocal;
+use App\Support\Negocio;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -42,7 +44,7 @@ class Evento extends Model
     ];
 
     protected $casts = [
-        'fecha_hora' => 'datetime',
+        'fecha_hora' => HoraLocal::class,
         'comision_por_boleto' => 'decimal:2',
         'comision_porcentaje' => 'decimal:2',
         'cancelado_at' => 'datetime',
@@ -51,13 +53,13 @@ class Evento extends Model
     /** «Ahora» como hora de pared de los recintos, comparable con la columna `fecha_hora` en cualquier motor. */
     public static function ahoraLocal(): string
     {
-        return now(config('kikitick.zona_horaria_eventos'))->format('Y-m-d H:i:s');
+        return Negocio::ahora()->format('Y-m-d H:i:s');
     }
 
-    /** Instante real de inicio: los dígitos guardados son la hora local del recinto. */
+    /** Instante real de inicio. */
     public function inicio(): CarbonImmutable
     {
-        return CarbonImmutable::parse($this->fecha_hora->format('Y-m-d H:i:s'), config('kikitick.zona_horaria_eventos'));
+        return $this->fecha_hora->toImmutable();
     }
 
     /** Desde que empieza la función ya no se aparta ni se vende (en línea ni en taquilla). */

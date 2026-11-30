@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Negocio;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -18,7 +19,7 @@ class CerrarCorteRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'fecha' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'fecha' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.Negocio::hoy()->toDateString()],
             'taquilla_id' => ['required', 'integer'],
             'vendedor_id' => ['required', 'integer'],
             'efectivo_contado' => ['required', 'numeric', 'min:0', 'max:99999999'],

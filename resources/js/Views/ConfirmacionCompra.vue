@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../utils/zona';
 import Esqueleto from '../Components/ui/Esqueleto.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -26,7 +27,7 @@ const vencimiento = computed(() => (orden.value?.pago_expira_at ? new Date(orden
 const formatearFecha = (f) => {
   const d = f instanceof Date ? f : f ? new Date(f) : null;
 
-  return d ? d.toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '';
+  return d ? d.toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'long', timeStyle: 'short' }) : '';
 };
 
 // Dinero devuelto o por devolver: los boletos ya no sirven.

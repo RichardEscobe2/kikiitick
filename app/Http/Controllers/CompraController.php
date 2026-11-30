@@ -236,7 +236,7 @@ class CompraController extends Controller
             'titulo' => $evento->titulo,
             'subtitulo' => $evento->subtitulo,
             'imagen_url' => $evento->imagen_url,
-            'fecha_hora' => $evento->fecha_hora,
+            'fecha_hora' => $evento->fecha_hora?->toIso8601String(),
             'apertura_puertas_minutos' => $evento->apertura_puertas_minutos,
             'teatro' => [
                 'nombre' => $evento->teatro->nombre ?? '',

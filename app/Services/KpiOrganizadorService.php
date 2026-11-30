@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\Negocio;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -26,8 +27,11 @@ class KpiOrganizadorService
      */
     public function calcular(User $user, array $f = []): ?array
     {
-        $desde = ! empty($f['desde']) ? Carbon::parse($f['desde'])->startOfDay() : null;
-        $hasta = ! empty($f['hasta']) ? Carbon::parse($f['hasta'])->endOfDay() : null;
+        // Los días pedidos son del negocio: a `ventas` y `accesos` (instantes UTC) se les aplica el rango equivalente.
+        $diaDesde = ! empty($f['desde']) ? Carbon::parse($f['desde'])->toDateString() : null;
+        $diaHasta = ! empty($f['hasta']) ? Carbon::parse($f['hasta'])->toDateString() : null;
+        $desde = $diaDesde ? Negocio::inicioDelDia($diaDesde) : null;
+        $hasta = $diaHasta ? Negocio::finDelDia($diaHasta) : null;
 
         // ── Alcance: recintos y eventos del organizador ──────────────────────────
         $teatros = DB::table('teatros')->when($user->rol !== 'admin', fn ($q) => $q->where('usuario_id', $user->id))->get();
@@ -49,11 +53,11 @@ class KpiOrganizadorService
         $eventoIds = $eventos->pluck('id')->all();
 
         // Eventos cuyo inventario entra al periodo.
-        $eventosPeriodo = $eventos->filter(function ($e) use ($desde, $hasta) {
-            $fecha = Carbon::parse($e->fecha_hora);
+        $eventosPeriodo = $eventos->filter(function ($e) use ($diaDesde, $diaHasta) {
+            $dia = substr((string) $e->fecha_hora, 0, 10);   // hora de pared: su día ya es el del negocio
 
             // Un evento cancelado no aporta aforo ni ocupación.
-            return $e->estatus !== 'cancelado' && (! $desde || $fecha->gte($desde)) && (! $hasta || $fecha->lte($hasta));
+            return $e->estatus !== 'cancelado' && (! $diaDesde || $dia >= $diaDesde) && (! $diaHasta || $dia <= $diaHasta);
         })->values();
         $idsPeriodo = $eventosPeriodo->pluck('id')->all();
 
@@ -65,7 +69,7 @@ class KpiOrganizadorService
 
         return [
             'filtros' => [
-                'desde' => $desde?->toDateString(), 'hasta' => $hasta?->toDateString(),
+                'desde' => $diaDesde, 'hasta' => $diaHasta,
                 'evento_id' => ! empty($f['evento_id']) ? (int) $f['evento_id'] : null,
                 'teatro_id' => ! empty($f['teatro_id']) ? (int) $f['teatro_id'] : null,
             ],
@@ -172,7 +176,7 @@ class KpiOrganizadorService
 
             return [
                 'evento_id' => $e->id, 'titulo' => $e->titulo, 'teatro_id' => $e->teatro_id, 'estatus' => $e->estatus,
-                'fecha_hora' => $e->fecha_hora, 'capacidad_publicada' => $cap, 'vendidos' => $ven, 'reservados' => $res,
+                'fecha_hora' => Negocio::isoDePared($e->fecha_hora), 'capacidad_publicada' => $cap, 'vendidos' => $ven, 'reservados' => $res,
                 'disponibles' => max(0, $cap - $ven - $res), 'tasa_ocupacion' => $tasa($ven, $cap),
             ];
         })->values();

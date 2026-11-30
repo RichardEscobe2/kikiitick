@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Support\Negocio;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -26,7 +27,7 @@ final class EventoPublicoResource extends JsonResource
             'categoria' => $this->categoria,
             'clasificacion' => $this->clasificacion,
             'imagen_url' => $this->imagen_url,
-            'fecha_hora' => $this->fecha_hora,
+            'fecha_hora' => Negocio::isoDePared($this->fecha_hora),
             'apertura_puertas_minutos' => $this->apertura_puertas_minutos !== null ? (int) $this->apertura_puertas_minutos : null,
             'duracion_minutos' => $this->duracion_minutos !== null ? (int) $this->duracion_minutos : null,
             'max_boletos_por_orden' => (int) ($this->max_boletos_por_orden ?: 7),

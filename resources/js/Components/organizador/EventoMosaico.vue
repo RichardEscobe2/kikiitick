@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import { computed } from 'vue';
 import BarraProgreso from '../ui/BarraProgreso.vue';
 import StatusBadge from '../ui/StatusBadge.vue';
@@ -7,7 +8,7 @@ import StatusBadge from '../ui/StatusBadge.vue';
 const props = defineProps({ evento: { type: Object, required: true } });
 defineEmits(['abrir']);
 
-const fecha = computed(() => new Date(props.evento.fecha_hora).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }));
+const fecha = computed(() => new Date(props.evento.fecha_hora).toLocaleDateString('es-MX', { timeZone: ZONA, day: 'numeric', month: 'short', year: 'numeric' }));
 const total = computed(() => props.evento.resumen?.butacas ?? 0);
 // Butacas reservadas o vendidas: las mismas que impiden eliminar el evento.
 const ocupadas = computed(() => props.evento.resumen?.butacas_comprometidas ?? 0);

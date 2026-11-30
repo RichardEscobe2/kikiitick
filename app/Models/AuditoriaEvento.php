@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\Negocio;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 use LogicException;
 
 /** Bitácora de solo inserción: una vez escrita, una fila no se edita ni se borra desde la aplicación. */
@@ -30,8 +30,8 @@ class AuditoriaEvento extends Model
             ->when(! empty($f['categoria']), fn ($q) => $q->where('categoria', $f['categoria']))
             ->when(! empty($f['nivel']), fn ($q) => $q->where('nivel', $f['nivel']))
             ->when(! empty($f['usuario_id']), fn ($q) => $q->where('usuario_id', $f['usuario_id']))
-            ->when(! empty($f['desde']), fn ($q) => $q->where('ocurrido_en', '>=', Carbon::parse($f['desde'])->startOfDay()))
-            ->when(! empty($f['hasta']), fn ($q) => $q->where('ocurrido_en', '<=', Carbon::parse($f['hasta'])->endOfDay()));
+            ->when(! empty($f['desde']), fn ($q) => $q->where('ocurrido_en', '>=', Negocio::inicioDelDia($f['desde'])))
+            ->when(! empty($f['hasta']), fn ($q) => $q->where('ocurrido_en', '<=', Negocio::finDelDia($f['hasta'])));
     }
 
     public function usuario(): BelongsTo

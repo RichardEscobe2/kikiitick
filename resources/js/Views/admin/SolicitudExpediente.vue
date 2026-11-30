@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -35,7 +36,7 @@ const rechazandoRecinto = ref(null);
 const contrato = ref(null);
 const firmaUrl = ref('');
 
-const fecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
+const fecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'long', timeStyle: 'short' }) : '');
 const puedeCotizar = computed(() => ['pendiente_cotizacion', 'cotizada'].includes(s.value?.estatus));
 // RN-27: el servidor decide; aquí solo se muestra qué falta.
 const requeridos = computed(() => s.value?.documentos_requeridos ?? []);

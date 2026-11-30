@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import { computed } from 'vue';
 import { Ticket } from 'lucide-vue-next';
 import MoneyText from '../ui/MoneyText.vue';
@@ -10,8 +11,8 @@ const props = defineProps({
 });
 defineEmits(['vender']);
 
-const fechaLarga = computed(() => new Date(props.evento.fecha_hora).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }));
-const fechaCorta = computed(() => new Date(props.evento.fecha_hora).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(/\./g, '').replace(/ de /g, ' '));
+const fechaLarga = computed(() => new Date(props.evento.fecha_hora).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'medium', timeStyle: 'short' }));
+const fechaCorta = computed(() => new Date(props.evento.fecha_hora).toLocaleString('es-MX', { timeZone: ZONA, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(/\./g, '').replace(/ de /g, ' '));
 const disponibilidad = computed(() => {
   const n = Number(props.evento.disponibles);
   if (n <= 0) return { texto: 'Agotado', clase: 'badge-danger' };

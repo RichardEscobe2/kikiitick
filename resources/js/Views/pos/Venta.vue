@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../../utils/zona';
 import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -44,7 +45,7 @@ const cambio = computed(() => Math.round((Number(recibido.value) - total.value) 
 const emailValido = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()));
 const efectivoSuficiente = computed(() => metodo.value !== 'efectivo' || (recibido.value !== '' && cambio.value >= 0));
 const puedeVender = computed(() => seleccionados.value.length > 0 && emailValido.value && efectivoSuficiente.value && !vendiendo.value);
-const fecha = (f) => new Date(f).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+const fecha = (f) => new Date(f).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'medium', timeStyle: 'short' });
 
 const cargar = async () => {
   cargando.value = true;

@@ -10,6 +10,7 @@ use App\Models\Teatro;
 use App\Models\User;
 use App\Rules\ReglasContrasena;
 use App\Services\AuditoriaService;
+use App\Support\Negocio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -48,7 +49,7 @@ class AdminController extends Controller
             'por_rol' => collect(Rol::values())->mapWithKeys(fn ($r) => [$r => (int) ($porRol[$r] ?? 0)]),
             'organizadores' => collect(['ninguno', 'pendiente', 'aprobado', 'rechazado'])->mapWithKeys(fn ($e) => [$e => (int) ($organizadores[$e] ?? 0)]),
             'recintos_activos' => Teatro::count(),
-            'eventos_auditoria_hoy' => AuditoriaEvento::where('ocurrido_en', '>=', now()->startOfDay())->count(),
+            'eventos_auditoria_hoy' => AuditoriaEvento::where('ocurrido_en', '>=', Negocio::inicioDelDia(Negocio::ahora()->toDateString()))->count(),
         ]);
     }
 

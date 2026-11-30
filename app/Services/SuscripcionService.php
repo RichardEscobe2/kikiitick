@@ -9,6 +9,7 @@ use App\Models\SolicitudRecinto;
 use App\Models\Suscripcion;
 use App\Models\Teatro;
 use App\Models\User;
+use App\Support\Negocio;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -37,7 +38,7 @@ class SuscripcionService
     {
         // La fecha manda: el comando diario puede no haber corrido todavía y el estatus guardado quedar desfasado.
         return Suscripcion::where('usuario_id', $usuario->id)
-            ->whereIn('estatus', ['activa', 'por_vencer'])->whereDate('vigente_hasta', '>=', today())
+            ->whereIn('estatus', ['activa', 'por_vencer'])->whereDate('vigente_hasta', '>=', Negocio::hoy())
             ->orderByDesc('vigente_hasta')->orderByDesc('id')->first();
     }
 
@@ -49,7 +50,7 @@ class SuscripcionService
 
     public function estaVigente(Suscripcion $s): bool
     {
-        return $s->estatus !== 'vencida' && $s->vigente_hasta->copy()->startOfDay()->gte(today());
+        return $s->estatus !== 'vencida' && $s->vigente_hasta->copy()->startOfDay()->gte(Negocio::hoy());
     }
 
     /**
@@ -67,7 +68,7 @@ class SuscripcionService
             ? round((float) $recintosAprobados->sum(fn ($r) => (float) $r->renta_anual_cotizada), 2)
             : (float) $solicitud->monto_anual_cotizado;
 
-        $desde = today();
+        $desde = Negocio::hoy();
         $meses = (int) ($solicitud->meses_contrato ?: config('kikitick.contrato_meses_defecto'));
         $suscripcion = Suscripcion::create([
             'usuario_id' => $solicitud->usuario_id,
@@ -90,7 +91,7 @@ class SuscripcionService
     /** Estatus que corresponde a una fecha de fin: el último día todavía está vigente. */
     public function estatusPara(CarbonInterface $vigenteHasta, ?CarbonInterface $hoy = null): string
     {
-        $hoy ??= today();
+        $hoy ??= Negocio::hoy();
         if ($vigenteHasta->copy()->startOfDay()->lt($hoy->copy()->startOfDay())) {
             return 'vencida';
         }

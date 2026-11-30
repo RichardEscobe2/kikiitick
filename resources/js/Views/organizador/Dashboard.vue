@@ -1,4 +1,5 @@
 <script setup>
+import { diaNegocio } from '../../utils/zona';
 import Esqueleto from '../../Components/ui/Esqueleto.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { Banknote, Building2, CalendarDays, DoorOpen, Receipt, Ticket, TrendingDown, UserRound } from 'lucide-vue-next';
@@ -65,13 +66,15 @@ const PERIODOS = [
   { valor: 'semana', etiqueta: 'Últimos 7 días', corta: '7 días' }, { valor: 'mes', etiqueta: 'Este mes', corta: 'Mes' },
 ];
 const FECHAS = [{ campo: 'desde', id: 'd-des', etiqueta: 'Desde' }, { campo: 'hasta', id: 'd-has', etiqueta: 'Hasta' }];
-const diaLocal = (d2) => `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, '0')}-${String(d2.getDate()).padStart(2, '0')}`;
+// Los periodos se cuentan en días del negocio: se opera sobre la fecha «AAAA-MM-DD» a mediodía UTC, sin husos de por medio.
 const rangoDe = (valor) => {
   if (valor === 'todo') return { desde: '', hasta: '' };
-  const hoy = new Date();
-  const dia = { hoy: hoy.getDate(), semana: hoy.getDate() - 6, mes: 1 }[valor];
+  const hasta = diaNegocio();
+  const dia = new Date(`${hasta}T12:00:00Z`);
+  if (valor === 'semana') dia.setUTCDate(dia.getUTCDate() - 6);
+  if (valor === 'mes') dia.setUTCDate(1);
 
-  return { desde: diaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), dia)), hasta: diaLocal(hoy) };
+  return { desde: dia.toISOString().slice(0, 10), hasta };
 };
 const elegido = ref('todo');
 const coincide = (valor) => { const r = rangoDe(valor); return r.desde === f.desde && r.hasta === f.hasta; };

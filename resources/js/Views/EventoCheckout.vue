@@ -1,4 +1,5 @@
 <script setup>
+import { ZONA } from '../utils/zona';
 import Esqueleto from '../Components/ui/Esqueleto.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -55,7 +56,7 @@ const METODOS = computed(() => [
   { id: 'oxxo', icono: Store, etiqueta: 'Efectivo en OXXO', apoyo: efectivo.value.disponible ? `Tienes ${efectivo.value.horas} horas` : 'No disponible', deshabilitado: !efectivo.value.disponible },
 ]);
 
-const formatearFecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' }) : '');
+const formatearFecha = (f) => (f ? new Date(f).toLocaleString('es-MX', { timeZone: ZONA, dateStyle: 'long', timeStyle: 'short' }) : '');
 const subtotal = computed(() => reserva.asientos.reduce((a, s) => a + Number(s.precio_base || 0), 0));
 // Cargo por boleto congelado al elegirlo (fijo del evento + el de su zona); respaldo: el del evento.
 const comisionTotal = computed(() => reserva.asientos.reduce((a, s) => a + Number(s.comision ?? evento.value?.comision_por_boleto ?? 0), 0));
