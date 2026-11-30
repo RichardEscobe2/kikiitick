@@ -1,0 +1,53 @@
+# Nginx de producción (TLS). La imagen oficial sustituye ${KIKITICK_DOMINIO} al arrancar (deploy/produccion/compose.yml).
+include /etc/nginx/kikiitick/http.conf;
+
+map $host $esquema_real {
+    default $scheme;
+}
+
+# Un nombre que no es el nuestro no recibe nada (ni redirección ni certificado).
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+    return 444;   # SNI propio con un `Host` ajeno: tampoco se atiende
+}
+
+server {
+    listen 80;
+    server_name ${KIKITICK_DOMINIO};
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    # Destino fijo: nunca el `Host` recibido.
+    location / { return 301 https://${KIKITICK_DOMINIO}$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    server_name ${KIKITICK_DOMINIO};
+    ssl_certificate /etc/letsencrypt/live/${KIKITICK_DOMINIO}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${KIKITICK_DOMINIO}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:TLS:5m;
+    ssl_session_timeout 1h;
+    include /etc/nginx/kikiitick/sitio.conf;
+}
+
+# Salud del contenedor (solo dentro de él): Nginx → PHP-FPM → Laravel.
+server {
+    listen 127.0.0.1:8081;
+    server_name 127.0.0.1;
+    root /var/www/html/public;
+    resolver 127.0.0.11 valid=10s;
+    location = /up {
+        include /etc/nginx/kikiitick/php.conf;
+        fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+    }
+    location / { return 404; }
+}

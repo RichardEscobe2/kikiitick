@@ -9,9 +9,27 @@
 
 name: kikiitick
 
+# Común a los tres: registros con rotación y sin escalada de privilegios.
+x-endurecido: &endurecido
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
 services:
   db:
+    <<: *endurecido
     image: mariadb:12.3
+    # La base guarda instantes en UTC: se fija para que no dependa del reloj del anfitrión.
+    command: ["--default-time-zone=+00:00"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: ${DB_MEMORIA:-640m}
+    cpus: ${DB_CPUS:-1.0}
+    pids_limit: 200
     container_name: kikiitick-db
     restart: unless-stopped
     environment:
@@ -20,6 +38,8 @@ services:
       MARIADB_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD en .env.docker}
       # Contraseña de root DISTINTA a la del usuario de la aplicación.
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?define DB_ROOT_PASSWORD en .env.docker}
+      # Root solo desde dentro del contenedor (no se crea `root@%`).
+      MARIADB_ROOT_HOST: localhost
       MARIADB_AUTO_UPGRADE: "1"
     volumes:
       - mariadb_data:/var/lib/mysql
@@ -37,6 +57,11 @@ services:
       start_period: 30s
 
   backend:
+    <<: *endurecido
+    cap_drop: [ALL]
+    mem_limit: ${BACKEND_MEMORIA:-768m}
+    cpus: ${BACKEND_CPUS:-1.5}
+    pids_limit: 200
     build:
       context: .
       dockerfile: Dockerfile
@@ -58,6 +83,12 @@ services:
     # El HEALTHCHECK (php-fpm escuchando en 9000) está definido en el Dockerfile.
 
   frontend:
+    <<: *endurecido
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID, NET_BIND_SERVICE]
+    mem_limit: ${FRONTEND_MEMORIA:-128m}
+    cpus: ${FRONTEND_CPUS:-0.75}
+    pids_limit: 100
     build:
       context: .
       dockerfile: Dockerfile

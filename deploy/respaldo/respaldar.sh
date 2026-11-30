@@ -70,7 +70,7 @@ gzip -t "$TMP/archivos.tar.gz"
 
 config=()
 for f in .env.docker docker-compose.override.yml docker/nginx-ssl.conf; do [ -f "$f" ] && config+=("$f"); done
-tar -czf "$TMP/config.tar.gz" "${config[@]}"
+tar -chzf "$TMP/config.tar.gz" "${config[@]}"   # -h: el override puede ser un enlace al archivo versionado
 
 {
     echo "fecha=$(date -u +%Y-%m-%dT%H:%M:%SZ)"

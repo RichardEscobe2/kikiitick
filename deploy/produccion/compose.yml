@@ -1,0 +1,20 @@
+# Ajustes de producción (TLS). En el servidor se enlaza como `docker-compose.override.yml`:
+#   ln -sfn deploy/produccion/compose.yml docker-compose.override.yml
+# Requiere en .env.docker: KIKITICK_DOMINIO (nombre con certificado en /etc/letsencrypt/live/<dominio>/).
+services:
+  db:
+    # En producción la base no publica ningún puerto.
+    ports: !reset []
+
+  frontend:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    environment:
+      KIKITICK_DOMINIO: ${KIKITICK_DOMINIO:?define KIKITICK_DOMINIO en .env.docker}
+    volumes:
+      - ./docker/nginx/produccion.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/up >/dev/null || exit 1"]

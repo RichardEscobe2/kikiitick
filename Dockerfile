@@ -41,6 +41,9 @@ RUN apk add --no-cache libzip libpng libjpeg-turbo libwebp icu-libs netcat-openb
 # Composer disponible dentro del contenedor (diagnóstico y `composer audit`); la app ya trae su vendor optimizado.
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+COPY docker/php/seguridad.ini /usr/local/etc/php/conf.d/zz-seguridad.ini
+COPY docker/php/fpm-kikiitick.conf /usr/local/etc/php-fpm.d/zz-kikiitick.conf
 COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
 COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
 COPY docker/php/supervisord.conf /etc/supervisord.conf
@@ -67,6 +70,7 @@ CMD ["supervisord", "-n", "-c", "/etc/supervisord.conf"]
 
 # ── Destino FRONTEND · Nginx (assets de Vue + reverse proxy FastCGI) ────────
 FROM nginx:1.27-alpine AS frontend
+COPY docker/nginx/kikiitick/ /etc/nginx/kikiitick/
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 # Raíz idéntica a la del backend (/var/www/html/public): SCRIPT_FILENAME apunta a /var/www/html/public/index.php dentro de `backend`.
 COPY public/ /var/www/html/public/
