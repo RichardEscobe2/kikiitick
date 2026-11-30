@@ -33,7 +33,7 @@ const OPCIONES = [
 <template>
   <section v-if="pendiente && !configurando" data-testid="aviso-cookies" aria-labelledby="t-cookies" class="aparece fixed z-[45] rounded-2xl border border-line/70 bg-surface p-4 shadow-pop print:hidden" :class="posicion">
     <h2 id="t-cookies" class="flex items-center gap-2 text-sm font-extrabold text-ink"><ShieldCheck class="size-5 shrink-0 text-brand-text" aria-hidden="true" /> Aviso de privacidad y cookies</h2>
-    <p class="mt-1.5 text-xs leading-relaxed text-ink-muted">Usamos cookies esenciales para tu sesión y la seguridad. Con tu permiso, recordamos preferencias como tu ciudad y, si algún día la hay, mediremos el uso.</p>
+    <p class="mt-1.5 text-xs leading-relaxed text-ink-muted">Usamos cookies esenciales para tu sesión y la seguridad. Con tu permiso, recordamos preferencias como tu ciudad y, si algún día la hay, mediremos el uso. <router-link to="/privacidad" class="font-bold text-brand-text underline">Aviso de privacidad</router-link></p>
     <div class="mt-3 grid grid-cols-2 gap-2">
       <button type="button" data-testid="cookies-esenciales" class="btn-ghost min-h-11 px-3 text-sm" @click="soloEsenciales">Solo esenciales</button>
       <button type="button" data-testid="cookies-todas" class="btn-primary min-h-11 px-3 text-sm" @click="aceptarTodas">Aceptar todas</button>

@@ -90,6 +90,15 @@ return [
     'efectivo_horas' => (int) env('KIKITICK_EFECTIVO_HORAS', 12),
     'efectivo_cierre_horas_antes' => (int) env('KIKITICK_EFECTIVO_CIERRE_HORAS', 24),
 
+    /*
+    | Datos del responsable para el aviso de privacidad (`/privacidad`). Mientras falten, la página lo dice: no se inventan.
+    */
+    'privacidad' => [
+        'responsable' => env('KIKITICK_RESPONSABLE', ''),
+        'domicilio' => env('KIKITICK_RESPONSABLE_DOMICILIO', ''),
+        'correo' => env('KIKITICK_PRIVACIDAD_CORREO', ''),
+    ],
+
     // Nombres de host adicionales al de APP_URL que se aceptan en producción (separados por comas).
     'hosts_adicionales' => env('KIKITICK_HOSTS', ''),
     'api_autenticada_por_minuto' => (int) env('API_AUTENTICADA_POR_MINUTO', 300),

@@ -118,6 +118,7 @@ async function enviar() {
             <router-link :to="contratoRuta" target="_blank" rel="noopener" data-testid="enlace-contrato" class="font-bold text-brand-text underline">{{ contratoNombre }}</router-link><span v-if="terminosVersion" class="text-ink-muted"> (versión {{ terminosVersion }})</span>.</span>
         </label>
         <p class="text-xs text-ink-muted">Al continuar podrás firmar el contrato que acabas de revisar.</p>
+        <p class="text-xs text-ink-muted">El tratamiento de tus datos y documentos se describe en el <router-link to="/privacidad" target="_blank" rel="noopener" class="font-bold text-brand-text underline">Aviso de privacidad</router-link>.</p>
         <p v-if="errores.acepta_terminos" role="alert" class="text-xs font-semibold text-danger dark:text-rose-300">{{ errores.acepta_terminos[0] }}</p>
       </section>
 

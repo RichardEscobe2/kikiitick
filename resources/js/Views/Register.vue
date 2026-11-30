@@ -84,7 +84,8 @@ const registrar = async () => {
           <input v-model="form.acepta_terminos" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-brand" data-testid="acepta-terminos" />
           <span>Acepto los <router-link to="/terminos" target="_blank" rel="noopener" class="font-bold text-brand-text underline">Términos y condiciones</router-link> de KikiiTick <span aria-hidden="true" class="text-danger">*</span></span>
         </label>
-        <p v-if="(terminosTocado && !form.acepta_terminos) || errores.acepta_terminos" role="alert" class="-mt-2 text-xs font-semibold text-danger dark:text-rose-300">errores.acepta_terminos?.[0] || 'Debes aceptar los Términos y condiciones para crear tu cuenta.'</p>
+        <p v-if="(terminosTocado && !form.acepta_terminos) || errores.acepta_terminos" role="alert" class="-mt-2 text-xs font-semibold text-danger dark:text-rose-300">{{ errores.acepta_terminos?.[0] || 'Debes aceptar los Términos y condiciones para crear tu cuenta.' }}</p>
+      <p class="text-xs text-ink-muted">Conoce cómo tratamos tus datos en el <router-link to="/privacidad" target="_blank" rel="noopener" data-testid="enlace-privacidad" class="font-bold text-brand-text underline">Aviso de privacidad</router-link>.</p>
 
       <button type="submit" class="btn-primary w-full py-3" :disabled="!todoValido || cargando">
         {{ cargando ? 'Procesando…' : 'Crear cuenta' }}

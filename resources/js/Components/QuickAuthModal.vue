@@ -138,6 +138,7 @@
                 <input v-model="registerForm.acepta_terminos" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-brand" data-testid="acepta-terminos" />
                 <span>Acepto los <a href="/terminos" target="_blank" rel="noopener" class="font-bold text-brand-text underline">Términos y condiciones</a> de KikiiTick <span aria-hidden="true" class="text-danger">*</span></span>
               </label>
+              <p class="text-xs text-ink-muted">Conoce cómo tratamos tus datos en el <a href="/privacidad" target="_blank" rel="noopener" data-testid="enlace-privacidad" class="font-bold text-brand-text underline">Aviso de privacidad</a>.</p>
               <button
                 type="submit"
                 :disabled="cargando"

@@ -1,4 +1,4 @@
-import { CONTRATO_AMPLIACION, CONTRATO_ORGANIZADORES, TERMINOS_USO } from '../utils/textosLegales';
+import { CONTRATO_AMPLIACION, CONTRATO_ORGANIZADORES, AVISO_PRIVACIDAD, TERMINOS_USO } from '../utils/textosLegales';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuth } from '../composables/useAuth';
 import { homeParaRol } from '../config/navConfig';
@@ -41,6 +41,7 @@ const routes = [
             ...rutasPerfil(() => import('../Views/Perfil.vue')),
             // Textos legales públicos (se abren en pestaña nueva desde los formularios).
             { path: '/terminos', name: 'Terminos', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Términos y Condiciones de Uso de KikiiTick', subtitulo: 'Para compradores y usuarios de la plataforma', secciones: TERMINOS_USO }, meta: { tituloMovil: 'Términos'} },
+            { path: '/privacidad', name: 'Privacidad', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Aviso de privacidad integral', subtitulo: 'Cómo tratamos tus datos personales', secciones: AVISO_PRIVACIDAD, conContacto: true }, meta: { tituloMovil: 'Privacidad' } },
             { path: '/contrato-organizadores', name: 'ContratoOrganizadores', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Contrato de Prestación de Servicios de Boletaje y Gestión de Recintos', subtitulo: 'Para organizadores de eventos', secciones: CONTRATO_ORGANIZADORES, conVersion: true }, meta: {} },
             { path: '/contrato-ampliacion', name: 'ContratoAmpliacion', component: () => import('../Views/PaginaLegal.vue'), props: { titulo: 'Adenda / Contrato de Ampliación de Recintos y Capacidad', subtitulo: 'Para organizadores que amplían sus recintos', secciones: CONTRATO_AMPLIACION, conVersion: true }, meta: {} },
             { path: '/terminos-organizadores', redirect: '/contrato-organizadores' },

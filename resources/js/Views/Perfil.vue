@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Cookie, FileText, FolderOpen, Inbox, LogOut, Phone, QrCode, Receipt, ShoppingBag, Store, Ticket } from 'lucide-vue-next';
+import { ShieldCheck, Cookie, FileText, FolderOpen, Inbox, LogOut, Phone, QrCode, Receipt, ShoppingBag, Store, Ticket } from 'lucide-vue-next';
 import OpcionPerfil from '../Components/perfil/OpcionPerfil.vue';
 import HeroCuenta from '../Components/perfil/HeroCuenta.vue';
 import MenuLateral from '../Components/perfil/MenuLateral.vue';
@@ -157,6 +157,7 @@ onMounted(() => {
         </div>
       </nav>
 
+      <router-link to="/privacidad" data-testid="privacidad-perfil" class="card flex min-h-[56px] w-full items-center gap-3 px-4 text-sm font-bold text-ink active:bg-surface-low"><ShieldCheck class="size-5 shrink-0 text-brand-text" aria-hidden="true" /> Aviso de privacidad</router-link>
       <button type="button" data-testid="preferencias-cookies-perfil" class="card flex min-h-[56px] w-full cursor-pointer items-center gap-3 px-4 text-left text-sm font-bold text-ink active:bg-surface-low" @click="configurarCookies">
         <Cookie class="size-5 shrink-0 text-brand-text" aria-hidden="true" /> Preferencias de cookies
       </button>

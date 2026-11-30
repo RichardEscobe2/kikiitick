@@ -32,6 +32,8 @@ class CatalogoController extends Controller
                 'terminos_version' => (string) config('kikitick.terminos_version'),
                 'pago' => config('kikitick.pago'),
             ],
+            // Contacto público del aviso de privacidad (vacío mientras no se configure).
+            'privacidad' => config('kikitick.privacidad'),
             'limites' => [
                 'max_boletos_por_orden' => CompraService::MAX_BOLETOS_POR_ORDEN,
                 'minutos_reserva' => CompraService::MINUTOS_RESERVA,
