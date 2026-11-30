@@ -93,7 +93,7 @@ class OtpService
         $canales = [];
         if ($this->correoDisponible()) {
             try {
-                Mail::to($u->correo)->send(new CodigoVerificacionMail($codigo, $proposito));
+                Mail::to($u->correo)->queue(new CodigoVerificacionMail($codigo, $proposito));
                 $canales[] = 'correo';
             } catch (\Throwable $e) {
                 // Solo la clase: el mensaje del transporte puede incluir credenciales o el cuerpo del correo.

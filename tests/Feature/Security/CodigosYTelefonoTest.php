@@ -38,7 +38,7 @@ class CodigosYTelefonoTest extends TestCase
         $this->actingAs($this->u)->putJson('/api/user/contrasena', $this->cambio)->assertStatus(422)->assertJsonValidationErrors('codigo');
         $this->actingAs($this->u)->postJson('/api/perfil/codigo', ['proposito' => 'contrasena'])->assertOk()->assertJsonPath('canal', 'correo');
         $codigo = null;
-        Mail::assertSent(CodigoVerificacionMail::class, function ($m) use (&$codigo) {
+        Mail::assertQueued(CodigoVerificacionMail::class, function ($m) use (&$codigo) {
             $codigo = $m->codigo;
 
             return $m->hasTo($this->u->correo);
@@ -56,7 +56,7 @@ class CodigosYTelefonoTest extends TestCase
         config(['kikitick.otp' => 'obligatorio', 'kikitick.checkout_throttle_por_minuto' => 100]);
         Mail::fake();
         $this->actingAs($this->u)->postJson('/api/perfil/codigo', ['proposito' => 'contrasena'])->assertOk();
-        $codigo = Mail::sent(CodigoVerificacionMail::class)->first()->codigo;
+        $codigo = Mail::queued(CodigoVerificacionMail::class)->first()->codigo;
         $malo = $codigo === '000000' ? '111111' : '000000';
         $servicio = app(OtpService::class);
         for ($i = 0; $i < 5; $i++) {
@@ -91,7 +91,7 @@ class CodigosYTelefonoTest extends TestCase
         $r = $this->actingAs($this->u)->postJson('/api/perfil/codigo', ['proposito' => 'contrasena'])->assertOk()
             ->assertJsonPath('canales', ['correo'])->assertJsonPath('reenviar_en', 60)->assertJsonPath('expira_en', 600);
 
-        $correo = Mail::sent(CodigoVerificacionMail::class)->first();
+        $correo = Mail::queued(CodigoVerificacionMail::class)->first();
         $this->assertMatchesRegularExpression('/^\d{6}$/', $correo->codigo);
         $this->assertTrue($correo->hasTo($this->u->correo));
         $this->assertSame('contrasena', $correo->proposito);
@@ -119,12 +119,12 @@ class CodigosYTelefonoTest extends TestCase
 
         $pedir()->assertOk();
         $pedir()->assertStatus(429)->assertJsonPath('codigo', 'otp_en_espera')->assertHeader('Retry-After');
-        Mail::assertSentCount(1);
+        Mail::assertQueuedCount(1);
 
         $this->travel(61)->seconds();
         $pedir()->assertOk();
-        Mail::assertSentCount(2);
-        [$viejo, $nuevo] = Mail::sent(CodigoVerificacionMail::class)->pluck('codigo')->all();
+        Mail::assertQueuedCount(2);
+        [$viejo, $nuevo] = Mail::queued(CodigoVerificacionMail::class)->pluck('codigo')->all();
         if ($viejo !== $nuevo) {
             $this->actingAs($this->u)->putJson('/api/user/contrasena', $this->cambio + ['codigo' => $viejo])->assertStatus(422);
         }
@@ -155,7 +155,7 @@ class CodigosYTelefonoTest extends TestCase
         } catch (CodigoSeguridadException $e) {
             $this->assertSame([503, 'otp_sin_canal'], [$e->status, $e->codigo]);
         }
-        Mail::assertNothingSent();
+        Mail::assertNothingOutgoing();
         $this->assertNull(Cache::get("otp:contrasena:{$this->u->id}"));
     }
 
@@ -178,7 +178,7 @@ class CodigosYTelefonoTest extends TestCase
 
         $this->actingAs($this->u)->postJson('/api/perfil/codigo', ['proposito' => 'contrasena'])->assertOk()->assertJsonPath('canales', ['correo', 'telegram']);
 
-        $codigo = Mail::sent(CodigoVerificacionMail::class)->first()->codigo;
+        $codigo = Mail::queued(CodigoVerificacionMail::class)->first()->codigo;
         Http::assertSent(fn ($p) => str_contains($p['text'], $codigo));
     }
 

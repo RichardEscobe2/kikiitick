@@ -77,7 +77,7 @@ class CorreoRealYCodigosTest extends TestCase
         $this->postJson('/api/forgot-password', ['correo' => 'x@dominioquenoexiste999.com'])->assertStatus(422);
 
         $this->assertSame(0, User::count());
-        Mail::assertNothingSent();
+        Mail::assertNothingOutgoing();
     }
 
     public function test_un_dominio_con_mx_pasa_y_el_resultado_se_recuerda(): void
@@ -122,7 +122,7 @@ class CorreoRealYCodigosTest extends TestCase
 
         foreach (['contrasena', 'expediente'] as $proposito) {
             $r = $this->actingAs($u)->postJson('/api/perfil/codigo', ['proposito' => $proposito])->assertOk();
-            $codigo = Mail::sent(CodigoVerificacionMail::class)->last()->codigo;
+            $codigo = Mail::queued(CodigoVerificacionMail::class)->last()->codigo;
             $guardado = Cache::get("otp:{$proposito}:{$u->id}");
 
             $this->assertNotSame($codigo, $guardado['hash']);
@@ -131,7 +131,7 @@ class CorreoRealYCodigosTest extends TestCase
             $this->actingAs($u)->postJson('/api/perfil/codigo', ['proposito' => $proposito])->assertStatus(429);
         }
 
-        $bueno = Mail::sent(CodigoVerificacionMail::class)->first()->codigo;
+        $bueno = Mail::queued(CodigoVerificacionMail::class)->first()->codigo;
         $malo = $bueno === '000000' ? '000001' : '000000';
         for ($i = 0; $i < 5; $i++) {
             $this->travel(61)->seconds();   // el límite por minuto de la ruta no es lo que se prueba

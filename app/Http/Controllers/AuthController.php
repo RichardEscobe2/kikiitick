@@ -24,7 +24,7 @@ class AuthController extends Controller
     public function __construct(private readonly CodigoCuentaService $codigos) {}
 
     /**
-     * Genera un código y lo envía de forma síncrona. En la base queda solo su hash. Un fallo de envío se registra sin
+     * Genera un código y encola su envío. En la base queda solo su hash. Si no se puede encolar se registra sin
      * interrumpir el flujo y permite volver a pedirlo.
      */
     private function enviarCodigoPorCorreo(User $usuario, string $proposito): void
@@ -32,7 +32,7 @@ class AuthController extends Controller
         $codigo = $this->codigos->emitir($usuario, $proposito);
 
         try {
-            Mail::to($usuario->correo)->send(new CodigoVerificacionMail($codigo));
+            Mail::to($usuario->correo)->queue(new CodigoVerificacionMail($codigo));
         } catch (\Exception $e) {
             $this->codigos->liberarEnvio((string) $usuario->correo, $proposito);
             Log::error('Error al enviar el correo de código de verificación: '.$e->getMessage(), [

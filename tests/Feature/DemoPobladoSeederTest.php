@@ -42,7 +42,7 @@ class DemoPobladoSeederTest extends TestCase
         $this->assertSame($tras, [User::count(), Venta::count(), CorteTaquilla::count()]);
         $this->assertEquals($base[0], User::whereIn('id', array_column($base[0], 'id'))->orderBy('id')->get(['id', 'correo', 'contrasena'])->toArray());
         $this->assertSame(0, Venta::whereIn('evento_id', $base[1])->count());
-        Mail::assertNothingSent();
+        Mail::assertNothingOutgoing();
         Mail::assertNothingQueued();
     }
 

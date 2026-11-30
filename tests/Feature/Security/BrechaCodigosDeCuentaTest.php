@@ -42,7 +42,7 @@ class BrechaCodigosDeCuentaTest extends TestCase
 
     private function ultimoCodigo(): string
     {
-        return Mail::sent(CodigoVerificacionMail::class)->last()->codigo;
+        return Mail::queued(CodigoVerificacionMail::class)->last()->codigo;
     }
 
     private function otro(string $codigo): string
@@ -145,11 +145,11 @@ class BrechaCodigosDeCuentaTest extends TestCase
             }
             $this->desdeOtraIp('/api/enviar-codigo', ['correo' => $correo])->assertStatus(429)->assertJsonStructure(['message', 'reenviar_en']);
         }
-        Mail::assertSent(CodigoVerificacionMail::class, 1);
+        Mail::assertQueued(CodigoVerificacionMail::class, 1);
 
         $this->travel(61)->seconds();
         $this->desdeOtraIp('/api/enviar-codigo', ['correo' => $u->correo])->assertOk();
-        Mail::assertSent(CodigoVerificacionMail::class, 2);
+        Mail::assertQueued(CodigoVerificacionMail::class, 2);
     }
 
     public function test_hay_un_tope_de_envios_por_hora_y_cuenta(): void
@@ -161,7 +161,7 @@ class BrechaCodigosDeCuentaTest extends TestCase
             $this->travel(61)->seconds();
         }
         $this->desdeOtraIp('/api/forgot-password', ['correo' => $u->correo])->assertStatus(429);
-        Mail::assertSent(CodigoVerificacionMail::class, CodigoCuentaService::ENVIOS_POR_HORA);
+        Mail::assertQueued(CodigoVerificacionMail::class, CodigoCuentaService::ENVIOS_POR_HORA);
     }
 
     // ───────── Cierre de la puerta de entrada ─────────
@@ -172,7 +172,7 @@ class BrechaCodigosDeCuentaTest extends TestCase
 
         // Ni pidiéndolo por el reenvío…
         $this->desdeOtraIp('/api/enviar-codigo', ['correo' => $admin->correo])->assertOk();
-        Mail::assertNothingSent();
+        Mail::assertNothingOutgoing();
 
         // …ni usando un código de recuperación válido…
         $this->desdeOtraIp('/api/forgot-password', ['correo' => $admin->correo])->assertOk();

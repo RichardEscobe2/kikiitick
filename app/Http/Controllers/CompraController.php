@@ -543,16 +543,12 @@ class CompraController extends Controller
                 'asiento_ids' => $validated['asiento_ids'],
             ], 'INFO');
 
-            // 📧 Envío SÍNCRONO (no encolado): la venta de taquilla ya nace 'pagado'
-            // (RN-09) y el cliente está esperando en el mostrador — no puede depender
-            // de que un worker de colas (`queue:work`) esté corriendo en ese momento,
-            // a diferencia del correo de confirmación en línea que sí puede esperar.
-            // Un fallo de envío se registra pero NO revierte la venta ya cobrada: el
-            // recibo impreso en el momento (POSTaquilla.vue) sigue siendo válido.
+            // El recibo sale por la cola: el mostrador no espera al servidor de correo. Un fallo no revierte la venta
+            // cobrada (el recibo impreso sigue siendo válido) y la cola reintenta.
             try {
-                Mail::to($validated['cliente_email'])->send(new ConfirmacionCompraMail($venta));
+                Mail::to($validated['cliente_email'])->queue(new ConfirmacionCompraMail($venta));
             } catch (\Throwable $e) {
-                Log::error('Error al enviar el recibo de venta de taquilla: '.$e->getMessage(), [
+                Log::error('Error al encolar el recibo de venta de taquilla: '.$e->getMessage(), [
                     'venta_id' => $venta->id,
                     'exception' => $e,
                 ]);

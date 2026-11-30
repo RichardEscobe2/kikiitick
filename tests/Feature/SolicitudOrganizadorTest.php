@@ -245,7 +245,7 @@ class SolicitudOrganizadorTest extends TestCase
         $this->assertSame(['rechazado', 'Aforo no conforme', null], [$rechazado->estatus_revision, $rechazado->motivo_rechazo, $rechazado->teatro_generado_id]);
         $this->assertSame(3, LayoutRecinto::count());
 
-        Mail::assertSent(OrganizadorAprobadoMail::class, 1);
+        Mail::assertQueued(OrganizadorAprobadoMail::class, 1);
 
         // Ya organizador, opera solo lo que le asignaron.
         $this->actingAs($cliente->fresh())->getJson('/api/organizador/teatros')->assertOk()->assertJsonCount(3);
@@ -387,7 +387,7 @@ class SolicitudOrganizadorTest extends TestCase
         $this->actingAs($admin)->putJson("/api/admin/solicitudes-organizador/{$id2}/aprobar")->assertOk();
 
         $this->assertSame(3, Teatro::where('usuario_id', $cliente->id)->count());
-        Mail::assertSent(OrganizadorAprobadoMail::class, 1);   // el correo de bienvenida solo se envía al promover
+        Mail::assertQueued(OrganizadorAprobadoMail::class, 1);   // el correo de bienvenida solo se envía al promover
     }
 
     public function test_un_organizador_no_puede_crear_recintos_directamente(): void

@@ -517,7 +517,7 @@ class SolicitudOrganizadorService
         $this->auditar('Solicitud aprobada', $s, ['recintos_aprobados' => $s->recintos->where('estatus_revision', 'aprobado')->count(), 'recintos_rechazados' => $s->recintos->where('estatus_revision', 'rechazado')->count()]);
         if ($promovido) {
             try {
-                Mail::to($dueno->correo)->send(new OrganizadorAprobadoMail($dueno));
+                Mail::to($dueno->correo)->queue(new OrganizadorAprobadoMail($dueno));
             } catch (\Throwable $e) {
                 Log::error('Error al enviar el correo de aprobación de organizador: '.$e->getMessage(), ['usuario_id' => $dueno->id]);
             }
