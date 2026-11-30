@@ -2,6 +2,7 @@
   <router-view />
   <QuickAuthModal />
   <CookieConsentBanner />
+  <OrganizadorOnboardingTour v-if="isOrganizador" />
   <ToastHost />
 </template>
 
@@ -14,9 +15,10 @@ import { useTheme } from './composables/useTheme';
 import QuickAuthModal from './Components/QuickAuthModal.vue';
 import ToastHost from './Components/ui/ToastHost.vue';
 import CookieConsentBanner from './Components/privacidad/CookieConsentBanner.vue';
+import OrganizadorOnboardingTour from './Components/organizador/OrganizadorOnboardingTour.vue';
 import { sincronizarConApp } from './composables/useConsentimiento';
 
-const { fetchUser, isAuthenticated } = useAuth();
+const { fetchUser, isAuthenticated, isOrganizador } = useAuth();
 // En la app, la decisión ya se tomó en la pantalla nativa de privacidad.
 sincronizarConApp();
 const api = useApi();

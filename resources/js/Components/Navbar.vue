@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { Plus, Wallet } from 'lucide-vue-next';
+import { Compass, Plus, Wallet } from 'lucide-vue-next';
 import { useAuth } from '../composables/useAuth';
 import { useEsMovil } from '../composables/useDispositivo';
+import { useOrganizadorTour } from '../composables/useOrganizadorTour';
 import MenuCuenta from './layout/MenuCuenta.vue';
 import BarraSuperior from './movil/BarraSuperior.vue';
 import BrandLogo from './ui/BrandLogo.vue';
@@ -18,6 +19,7 @@ import ThemeToggle from './ui/ThemeToggle.vue';
  */
 const { isAuthenticated, userRole } = useAuth();
 const esMovil = useEsMovil();
+const tour = useOrganizadorTour();
 
 // Móvil: la vista puede declarar su acción principal (`meta.accionMovil`) para no gastar una fila propia.
 const route = useRoute();
@@ -38,6 +40,17 @@ const accion = computed(() => {
         <router-link v-if="accion" :to="{ name: accion.ruta }" data-testid="accion-barra" :aria-label="accion.nombre" class="h-11 gap-1 rounded-full px-3 text-sm" :class="accion.tono === 'primaria' ? 'btn-primary' : 'btn-secondary'">
           <component :is="accion.tono === 'primaria' ? Plus : Wallet" class="size-4" aria-hidden="true" /> {{ accion.etiqueta }}
         </router-link>
+        <button
+          v-if="!esMovil && userRole === 'organizador'"
+          type="button"
+          data-testid="relanzar-tour"
+          aria-label="Guía rápida del panel de organizador"
+          title="Guía rápida"
+          class="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface-low"
+          @click="tour.iniciar()"
+        >
+          <Compass class="size-5" aria-hidden="true" />
+        </button>
         <ThemeToggle />
         <NotificacionesMenu v-if="isAuthenticated" />
 

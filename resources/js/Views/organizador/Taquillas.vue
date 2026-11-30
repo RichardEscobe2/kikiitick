@@ -134,7 +134,7 @@ onMounted(async () => {
 
     <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm font-medium text-danger dark:text-rose-200">{{ error }}</p>
 
-    <section class="card space-y-4 p-6" aria-labelledby="t-cajas">
+    <section class="card space-y-4 p-6" data-tour="taquillas" aria-labelledby="t-cajas">
       <h2 id="t-cajas" class="font-bold text-ink">Taquillas físicas</h2>
       <form class="grid gap-3 sm:grid-cols-3" novalidate @submit.prevent="crear">
         <FormField v-slot="{ id }" label="Recinto" requerido :error="errores.teatro_id?.[0]"><select :id="id" v-model="nueva.teatro_id" class="field"><option value="">Elige un recinto</option><option v-for="t in teatros" :key="t.id" :value="t.id">{{ t.nombre }}</option></select></FormField>

@@ -73,7 +73,7 @@ onMounted(async () => {
     <template v-else>
       <h2 class="px-1 text-sm font-bold text-ink" data-testid="conteo-recintos">Tus recintos ({{ teatros.length }})</h2>
       <Buscador v-if="teatros.length > 3" v-model="busqueda" etiqueta="Buscar recinto" />
-      <ul v-if="visibles.length" class="card divide-y divide-line/50 overflow-hidden">
+      <ul v-if="visibles.length" data-tour="recintos-lista" class="card divide-y divide-line/50 overflow-hidden">
         <li v-for="t in visibles" :key="t.id" data-testid="recinto">
           <router-link :to="{ name: 'OrganizadorEditorPlano', params: { id: t.id } }" class="flex min-h-[72px] items-center gap-3 px-3 py-2.5 active:bg-surface-low" :aria-label="`Editar plano de ${t.nombre}`">
             <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text" aria-hidden="true"><Building2 class="size-5" /></span>
@@ -100,7 +100,7 @@ onMounted(async () => {
         <h1 class="titulo-pagina text-2xl font-black text-ink">Mis recintos</h1>
         <p class="titulo-pagina text-sm text-ink-muted">Los recintos se habilitan al aprobarse tu solicitud.</p>
       </div>
-      <router-link :to="{ name: 'SolicitudNueva' }" class="btn-primary px-4 py-2 text-sm">Solicitar ampliación</router-link>
+      <router-link :to="{ name: 'SolicitudNueva' }" data-tour="solicitar-ampliacion" class="btn-primary px-4 py-2 text-sm">Solicitar ampliación</router-link>
     </header>
 
     <section v-if="sus" class="card space-y-3 p-6" data-testid="suscripcion" aria-labelledby="t-sus">
@@ -124,7 +124,7 @@ onMounted(async () => {
         <template #acciones><router-link :to="{ name: 'SolicitudNueva' }" class="btn-primary px-4 py-2 text-sm">Solicitar recintos</router-link></template>
       </EmptyState>
     </div>
-    <ul v-else class="grid gap-4 md:grid-cols-2">
+    <ul v-else data-tour="recintos-lista" class="grid gap-4 md:grid-cols-2">
       <li v-for="t in teatros" :key="t.id" data-testid="recinto" class="card flex flex-col gap-3 p-5">
         <div><h2 class="font-bold text-ink">{{ t.nombre }}</h2><p class="text-xs text-ink-muted">{{ t.ubicacion }}</p></div>
         <dl class="grid grid-cols-3 gap-2 text-center text-xs">

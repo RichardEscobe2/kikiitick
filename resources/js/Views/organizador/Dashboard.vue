@@ -151,8 +151,9 @@ onMounted(async () => {
     </div>
 
     <template v-else-if="d">
-      <ResumenEjecutivo v-if="esMovil" :datos="d" />
+      <ResumenEjecutivo v-if="esMovil" :datos="d" data-tour="kpis" />
       <template v-else>
+      <div data-tour="kpis" class="space-y-3 escritorio:space-y-6">
       <BentoGrid>
         <BentoKpiCard etiqueta="Ingresos brutos" :valor="formatMxn(fin.ingresos_brutos)" :icono="Banknote" tono="brand" />
         <BentoKpiCard etiqueta="Ingreso neto" :valor="formatMxn(fin.ingreso_neto)" ayuda="Sin comisiones de la plataforma" :icono="Banknote" tono="ok" />
@@ -167,6 +168,7 @@ onMounted(async () => {
         <article class="card p-5" data-testid="canal-online"><p class="text-sm font-bold text-ink">Ventas en línea</p><p class="text-xs text-ink-muted">{{ fin.canales.online.boletos }} boletos · {{ fin.canales.online.ordenes }} órdenes</p><p class="mt-1 text-xl font-black text-ink"><MoneyText :valor="fin.canales.online.total" /></p></article>
         <article class="card p-5" data-testid="canal-taquilla"><p class="text-sm font-bold text-ink">Taquilla</p><p class="text-xs text-ink-muted">{{ fin.canales.taquilla.boletos }} boletos · {{ fin.canales.taquilla.ordenes }} órdenes · sin comisión</p><p class="mt-1 text-xl font-black text-ink"><MoneyText :valor="fin.canales.taquilla.total" /></p></article>
       </section>
+      </div>
 
       <section class="card space-y-3 p-5" aria-labelledby="t-perd" data-testid="perdidas">
         <h2 id="t-perd" class="flex items-center gap-2 text-sm font-bold text-ink"><TrendingDown class="size-4" aria-hidden="true" /> Pérdidas y oportunidad</h2>
