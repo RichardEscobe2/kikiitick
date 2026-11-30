@@ -48,6 +48,25 @@ class SesionesContrasenaTest extends TestCase
         return [Auth::guard('web')->user(), $store->get('password_hash_web')];
     }
 
+    public function test_la_sesion_recien_iniciada_por_el_guard_sigue_valida(): void
+    {
+        $u = $this->usuario();
+        $request = Request::create('/api/user');
+        $store = app('session')->driver();
+        $store->start();
+        $request->setLaravelSession($store);
+        $guard = Auth::guard('web');
+        $guard->setRequest($request);
+        $guard->login($u);                     // escribe la huella con el formato del framework
+        $huella = $store->get('password_hash_web');
+        $guard->setUser($u);
+
+        app(InvalidarSesionSiCambiaContrasena::class)->handle($request, fn () => response('ok'));
+
+        $this->assertSame($u->id, $guard->user()?->id);
+        $this->assertSame($huella, $store->get('password_hash_web'));
+    }
+
     public function test_una_sesion_con_el_hash_de_una_contrasena_anterior_se_cierra(): void
     {
         [$usuario, $hash] = $this->pasar($this->usuario(), 'hash-de-la-contrasena-anterior');
@@ -84,7 +103,7 @@ class SesionesContrasenaTest extends TestCase
         });
 
         $this->assertNotSame($hashViejo, $store->get('password_hash_web'));
-        $this->assertSame($u->fresh()->getAuthPassword(), $store->get('password_hash_web'));
+        $this->assertSame(Auth::guard('web')->hashPasswordForCookie($u->fresh()->getAuthPassword()), $store->get('password_hash_web'));
     }
 
     public function test_la_primera_peticion_de_una_sesion_guarda_el_hash_actual(): void
@@ -93,6 +112,6 @@ class SesionesContrasenaTest extends TestCase
 
         $this->actingAs($u)->getJson('/api/user')->assertOk();
 
-        $this->assertSame($u->getAuthPassword(), session('password_hash_web'));
+        $this->assertSame(Auth::guard('web')->hashPasswordForCookie($u->getAuthPassword()), session('password_hash_web'));
     }
 }
